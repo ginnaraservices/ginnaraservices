@@ -4,6 +4,7 @@ import "./globals.css";
 import { ToastProvider } from "@/components/common/Toast";
 import { WhatsAppFloat } from "@/components/common/WhatsApp";
 import { CookieConsent } from "@/components/common/CookieConsent";
+import { AuthSync } from "@/components/common/AuthSync";
 
 // Fonts are bundled locally (no Google Fonts request at build/start)
 const body = localFont({ src: "./fonts/work-sans-latin-wght-normal.woff2", variable: "--font-body-src", weight: "100 900", display: "swap" });
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en-GB" className={`${body.variable} ${display.variable} antialiased`}>
       <body className="min-h-dvh">
         <ToastProvider>
+          <AuthSync />
           {children}
           <CookieConsent />
           <WhatsAppFloat />

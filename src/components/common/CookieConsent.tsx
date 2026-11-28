@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/layout/Logo";
-import { useHydrated, useStore } from "@/hooks/useStore";
+import { useMounted, useStore } from "@/hooks/useStore";
 import { write } from "@/lib/storage";
 import { cn, formatDateTime } from "@/lib/utils";
 
@@ -28,7 +28,7 @@ const CATEGORIES: { key: keyof Choice | "necessary"; title: string; text: string
 ];
 
 export function CookieConsent() {
-  const hydrated = useHydrated();
+  const hydrated = useMounted();
   const consent = useStore("consent");
   const [reopened, setReopened] = useState(false);
   const [tab, setTab] = useState<Tab>("consent");

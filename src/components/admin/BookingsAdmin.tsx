@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Eye, List, Plus } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Download, Eye, List, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Booking, BookingStatus } from "@/types";
 import { Button, LinkButton } from "@/components/common/Button";
@@ -15,6 +15,9 @@ import { downloadCsv, logActivity, PAYMENT_LABEL, paymentStatusOf } from "@/lib/
 import { patch } from "@/lib/storage";
 import { cn, formatDate, gbp2, toISODate } from "@/lib/utils";
 import { STATUS_COLORS } from "./Dashboard";
+import { AssignPartner } from "./AssignPartner";
+import { isUrgent, needsPartner } from "@/lib/assign";
+import { POLICY } from "@/lib/policy";
 
 const STATUSES: BookingStatus[] = ["pending", "confirmed", "completed", "cancelled"];
 
@@ -23,31 +26,15 @@ export function setStatus(b: Booking, status: BookingStatus) {
   logActivity("Bookings", `Changed status to ${status}`, b.ref);
 }
 
-function ProSelect({ b }: { b: Booking }) {
+function PartnerCell({ b, onOpen }: { b: Booking; onOpen: () => void }) {
   const pros = useStore("pros");
-  const { success } = useToast();
+  const pro = pros.find((p) => p.id === b.proId);
+  if (pro) return <span className="text-sm font-semibold">{pro.name}</span>;
+  if (!needsPartner(b)) return <span className="text-xs text-muted">—</span>;
   return (
-    <select
-      aria-label={`Assign cleaner for ${b.ref}`}
-      value={b.proId ?? ""}
-      onChange={(e) => {
-        const pro = pros.find((p) => p.id === e.target.value);
-        patch("bookings", (x) => x.ref === b.ref, { proId: e.target.value || undefined });
-        logActivity("Bookings", pro ? `Assigned ${pro.name}` : "Unassigned cleaner", b.ref);
-        success(pro ? `${pro.name} assigned` : "Cleaner unassigned", b.ref);
-      }}
-      className="h-9 max-w-40 rounded-full border border-line bg-white px-3 text-xs font-semibold"
-    >
-      <option value="">Unassigned</option>
-      {pros
-        .filter((p) => p.status === "approved" || p.id === b.proId)
-        .map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-            {p.status !== "approved" ? ` (${p.status})` : ""}
-          </option>
-        ))}
-    </select>
+    <button onClick={onOpen} className={cn("rounded-full px-3 py-1.5 text-xs font-bold", isUrgent(b) ? "bg-danger text-white" : "bg-sun/40 text-ink hover:bg-sun/60")}>
+      {isUrgent(b) ? "Urgent · Assign" : "Assign partner"}
+    </button>
   );
 }
 
@@ -63,7 +50,7 @@ function StatusSelect({ b }: { b: Booking }) {
       }}
       className="h-9 rounded-full border border-line bg-white px-3 text-xs font-semibold capitalize"
     >
-      {STATUSES.map((s) => (
+      {STATUSES.filter((s) => b.proId || s === b.status || s === "pending" || s === "cancelled").map((s) => (
         <option key={s} value={s}>
           {s}
         </option>
@@ -159,14 +146,16 @@ export function BookingsAdmin() {
   const services = useStore("services");
   const { success } = useToast();
   const [view, setView] = useState<"list" | "calendar">("list");
-  const [filter, setFilter] = useState<"all" | BookingStatus>("all");
+  const [filter, setFilter] = useState<"waiting" | "all" | BookingStatus>("all");
   const [service, setService] = useState("all");
   const [viewingRef, setViewingRef] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ b: Booking; action: "cancel" | "refund" } | null>(null);
 
   const rows = bookings
-    .filter((b) => (filter === "all" || b.status === filter) && (service === "all" || b.serviceId === service))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .filter((b) => (filter === "all" || (filter === "waiting" ? needsPartner(b) : b.status === filter)) && (service === "all" || b.serviceId === service))
+    .sort((a, b) => (filter === "waiting" ? `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`) : b.createdAt.localeCompare(a.createdAt)));
+  const waiting = bookings.filter(needsPartner);
+  const urgent = waiting.filter(isUrgent);
   const viewing = bookings.find((b) => b.ref === viewingRef) ?? null;
 
   const exportCsv = () => {
@@ -180,11 +169,20 @@ export function BookingsAdmin() {
 
   return (
     <Panel>
+      {urgent.length > 0 && (
+        <button onClick={() => setFilter("waiting")} className="mb-5 flex w-full items-center gap-3 rounded-2xl bg-danger/10 px-4 py-3 text-left text-sm font-semibold text-danger">
+          <AlertTriangle className="size-5 shrink-0" />
+          {urgent.length} booking{urgent.length > 1 ? "s start" : " starts"} within {POLICY.confirmWithinHours} hours with no partner assigned — assign now.
+        </button>
+      )}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <PillTabs
           value={filter}
           onChange={setFilter}
-          tabs={(["all", ...STATUSES] as const).map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1), count: s === "all" ? bookings.length : bookings.filter((b) => b.status === s).length }))}
+          tabs={[
+            { value: "waiting" as const, label: "Waiting for partner", count: waiting.length },
+            ...(["all", ...STATUSES] as const).map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1), count: s === "all" ? bookings.length : bookings.filter((b) => b.status === s).length })),
+          ]}
         />
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Filter by service" value={service} onChange={(e) => setService(e.target.value)} className="h-10 rounded-full border border-line bg-white px-3 text-sm font-semibold">
@@ -230,7 +228,7 @@ export function BookingsAdmin() {
             { key: "customer", header: "Customer", sortValue: (b) => b.customer.name, render: (b) => <span>{b.customer.name}<br /><span className="text-xs text-muted">{b.address.postcode}</span></span> },
             { key: "date", header: "Date", sortValue: (b) => b.date + b.time, render: (b) => <span>{formatDate(b.date, { day: "numeric", month: "short" })}<br /><span className="text-xs text-muted">{b.time} · {b.options.hours}h</span></span> },
             { key: "total", header: "Total", sortValue: (b) => b.pricing.total, render: (b) => <span><span className="font-semibold">{gbp2(b.pricing.total)}</span><br /><span className="text-xs text-muted">{PAYMENT_LABEL[paymentStatusOf(b)]}</span></span> },
-            { key: "pro", header: "Cleaner", render: (b) => <ProSelect b={b} /> },
+            { key: "pro", header: "Partner", render: (b) => <PartnerCell b={b} onOpen={() => setViewingRef(b.ref)} /> },
             { key: "status", header: "Status", render: (b) => <StatusSelect b={b} /> },
             { key: "view", header: "", className: "text-right", render: (b) => <IconButton label="View booking" onClick={() => setViewingRef(b.ref)}><Eye className="size-4" /></IconButton> },
           ]}
@@ -255,16 +253,6 @@ export function BookingsAdmin() {
                   Refund {gbp2(viewing.pricing.total)}
                 </Button>
               )}
-              {viewing.status === "pending" && (
-                <Button
-                  onClick={() => {
-                    setStatus(viewing, "confirmed");
-                    success("Booking confirmed");
-                  }}
-                >
-                  Confirm booking
-                </Button>
-              )}
               {viewing.status === "confirmed" && (
                 <Button
                   onClick={() => {
@@ -281,9 +269,9 @@ export function BookingsAdmin() {
       >
         {viewing && (
           <div className="space-y-5">
+            <AssignPartner booking={viewing} />
             <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-cream-2 p-4 text-sm">
               <span className="font-semibold">Status</span> <StatusSelect b={viewing} />
-              <span className="ml-2 font-semibold">Cleaner</span> <ProSelect b={viewing} />
               <Badge tone={paymentStatusOf(viewing) === "refunded" || paymentStatusOf(viewing) === "partially_refunded" ? "danger" : paymentStatusOf(viewing) === "paid" ? "success" : "neutral"}>Payment: {PAYMENT_LABEL[paymentStatusOf(viewing)]}</Badge>
             </div>
             <BookingDetails booking={viewing} />

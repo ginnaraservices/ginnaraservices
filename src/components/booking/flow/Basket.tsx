@@ -7,6 +7,8 @@ import type { PriceBreakdown, Service } from "@/types";
 import { PriceLines } from "@/components/booking/PriceSummary";
 import { useStore } from "@/hooks/useStore";
 import { applyCoupon, calculatePrice } from "@/lib/pricing";
+import { checkCouponAction } from "@/lib/actions/bookings";
+import { upsertLocal } from "@/lib/storage";
 import { formatHours, type BookingDraft } from "@/lib/bookings";
 import { cn, fromISODate, gbp2 } from "@/lib/utils";
 
@@ -73,11 +75,14 @@ export function BasketRows({ draft, service, price, mode, onChange, onEdit }: Pr
       </button>
     );
 
-  const applyCode = () => {
+  const applyCode = async () => {
     if (!service || !draft.options) return;
     if (!code.trim()) return setCodeError("Enter a code");
     const subtotal = calculatePrice(service, draft.options, settings).total;
-    const res = applyCoupon(code, subtotal, coupons);
+    // Codes are checked on the server; the matching one is kept locally for the price preview
+    const found = coupons.find((c) => c.code.toUpperCase() === code.trim().toUpperCase()) ?? (await checkCouponAction(code));
+    if (found) upsertLocal("coupons", found);
+    const res = applyCoupon(code, subtotal, found ? [found] : []);
     if (!res.ok) return setCodeError(res.error);
     onChange?.({ couponCode: res.coupon.code });
     setCode("");
@@ -158,7 +163,6 @@ export function BasketRows({ draft, service, price, mode, onChange, onEdit }: Pr
               </button>
             )}
             {codeError && <p className="mt-2 text-left text-sm font-medium text-danger">{codeError}</p>}
-            {codeOpen && !draft.couponCode && <p className="mt-2 text-left text-xs text-muted">Demo codes: WELCOME10 · SPARKLE15 · FRESH20 · GINNARA5</p>}
           </div>
           ) : undefined
         }

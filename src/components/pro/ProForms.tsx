@@ -12,12 +12,11 @@ import { useToast } from "@/components/common/Toast";
 import { DemoNote } from "@/components/common/ui";
 import { AuthLayout } from "@/components/forms/AuthForms";
 import { IMG } from "@/data/images";
-import { DEMO_CREDENTIALS } from "@/data/mock-users";
 import { useActiveServices } from "@/hooks/useStore";
 import { loginPro } from "@/lib/auth";
 import { registerPro } from "@/lib/pros";
 import { loginSchema, normalisePostcode, proRegisterSchema, type LoginValues, type ProRegisterValues } from "@/lib/validation";
-import { cn, sleep } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const EXPERIENCE = ["Less than 1 year", "1-2 years", "3-5 years", "6+ years"];
@@ -100,10 +99,9 @@ export function ProRegisterForm() {
 
   const onSubmit = handleSubmit(async (v) => {
     setErr("");
-    await sleep(900);
-    const res = registerPro({ name: v.name, email: v.email, phone: v.phone, postcode: normalisePostcode(v.postcode), services: v.services, experience: v.experience, qualifications: v.qualifications, availability: v.availability, bio: v.bio, password: v.password, avatar });
+    const res = await registerPro({ name: v.name, email: v.email, phone: v.phone, postcode: normalisePostcode(v.postcode), services: v.services, experience: v.experience, qualifications: v.qualifications, availability: v.availability, bio: v.bio, password: v.password, avatar });
     if (!res.ok) return setErr(res.error);
-    success("Application submitted!", "We've added some demo booking requests to your dashboard.");
+    success("Application submitted!", "We'll review it and let you know. You can sign in to your dashboard any time.");
     router.push("/pro/dashboard");
   });
 
@@ -184,36 +182,15 @@ export function ProLoginForm() {
   const router = useRouter();
   const { success } = useToast();
   const [err, setErr] = useState("");
-  const { register, handleSubmit, formState, setValue } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
+  const { register, handleSubmit, formState } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
   return (
     <AuthLayout title="Pro sign in" subtitle="Manage requests, your schedule and earnings." image={IMG.proWindow} quote="“Weekly payouts and jobs near home. It just works.”">
-      <div className="mb-6 rounded-3xl border border-dashed border-brand/40 bg-brand/5 p-4">
-        <p className="text-sm font-bold">Demo pro account</p>
-        <p className="mt-1 text-sm text-ink-soft">
-          Email: <code className="font-semibold">{DEMO_CREDENTIALS.pro.email}</code>
-          <br />
-          Password: <code className="font-semibold">{DEMO_CREDENTIALS.pro.password}</code>
-        </p>
-        <Button
-          type="button"
-          size="sm"
-          variant="dark"
-          className="mt-3"
-          onClick={() => {
-            setValue("email", DEMO_CREDENTIALS.pro.email, { shouldValidate: true });
-            setValue("password", DEMO_CREDENTIALS.pro.password, { shouldValidate: true });
-          }}
-        >
-          Fill demo credentials
-        </Button>
-      </div>
       <form
         noValidate
         className="space-y-5"
         onSubmit={handleSubmit(async (v) => {
           setErr("");
-          await sleep(600);
-          const res = loginPro(v.email, v.password);
+          const res = await loginPro(v.email, v.password);
           if (!res.ok) return setErr(res.error);
           success(`Welcome back, ${res.pro.name.split(" ")[0]}!`);
           router.push("/pro/dashboard");

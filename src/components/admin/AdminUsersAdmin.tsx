@@ -1,5 +1,7 @@
 "use client";
 
+import { createAdminAction, deleteAdminAction, updateAdminAction } from "@/lib/actions/auth";
+import { upsertLocal } from "@/lib/storage";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -15,9 +17,9 @@ import { DataTable, IconButton } from "@/components/dashboard/DataTable";
 import { Panel } from "@/components/dashboard/DashboardShell";
 import { useSession, useStore } from "@/hooks/useStore";
 import { canAccess, logActivity, ROLE_LABEL, type AdminSection } from "@/lib/admin";
-import { insert, patch, removeWhere } from "@/lib/storage";
+import { removeWhere } from "@/lib/storage";
 import { emailField, nameField } from "@/lib/validation";
-import { formatDateTime, initials, uid } from "@/lib/utils";
+import { formatDateTime, initials } from "@/lib/utils";
 import { Switch } from "./ServicesAdmin";
 
 const MATRIX: { section: AdminSection; label: string }[] = [
@@ -86,10 +88,12 @@ export function AdminUsersAdmin() {
                 <Switch
                   on={a.active}
                   label={`Toggle ${a.name}`}
-                  onChange={() => {
+                  onChange={async () => {
                     if (a.id === session.adminId) return error("You can't deactivate yourself");
                     if (a.active && a.role === "owner" && activeOwners.length <= 1) return error("Keep at least one active owner");
-                    patch("admins", (x) => x.id === a.id, { active: !a.active });
+                    const res = await updateAdminAction(a.id, { active: !a.active });
+                    if (!res.ok) return error(res.error);
+                    upsertLocal("admins", res.admin);
                     logActivity("Admin users", a.active ? "Deactivated admin" : "Reactivated admin", a.name);
                     success(a.active ? `${a.name} can no longer sign in` : `${a.name} reactivated`);
                   }}
@@ -159,9 +163,11 @@ export function AdminUsersAdmin() {
         title="Delete admin user?"
         description={`${deleting?.name} will lose access to the admin panel.`}
         confirmLabel="Delete user"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deleting) return;
-          removeWhere("admins", (a) => a.id === deleting.id);
+          const res = await deleteAdminAction(deleting.id);
+          if (!res.ok) return error(res.error);
+          removeWhere("admins", (a) => a.id === deleting.id, { push: false });
           logActivity("Admin users", "Deleted admin user", deleting.name);
           success("Admin user deleted");
         }}
@@ -174,25 +180,29 @@ const adminSchema = z.object({
   name: nameField,
   email: emailField,
   role: z.enum(["owner", "manager", "staff"]),
-  password: z.string().min(8, "At least 8 characters"),
+  password: z.union([z.literal(""), z.string().min(8, "At least 8 characters").regex(/[A-Za-z]/, "Include a letter").regex(/\d/, "Include a number")]),
 });
 type AdminForm = z.infer<typeof adminSchema>;
 
 function AdminModal({ initial, onClose }: { initial?: AdminUser; onClose: () => void }) {
   const admins = useStore("admins");
   const session = useSession();
-  const { success } = useToast();
+  const { success, error } = useToast();
   const { register, handleSubmit, formState, setError } = useForm<AdminForm>({
     resolver: zodResolver(adminSchema),
-    defaultValues: initial ? { name: initial.name, email: initial.email, role: initial.role, password: initial.password } : { role: "staff", password: "Welcome123!" },
+    defaultValues: initial ? { name: initial.name, email: initial.email, role: initial.role, password: "" } : { role: "staff", password: "" },
   });
-  const save = handleSubmit((v) => {
+  const save = handleSubmit(async (v) => {
     if (admins.some((a) => a.id !== initial?.id && a.email.toLowerCase() === v.email.toLowerCase())) return setError("email", { message: "Email already in use" });
     const owners = admins.filter((a) => a.role === "owner" && a.active && a.id !== initial?.id);
     if (initial?.role === "owner" && v.role !== "owner" && owners.length === 0) return setError("role", { message: "Keep at least one active owner" });
     if (initial && initial.id === session.adminId && v.role !== initial.role) return setError("role", { message: "You can't change your own role" });
-    if (initial) patch("admins", (a) => a.id === initial.id, v);
-    else insert("admins", { ...v, id: uid("adm"), active: true, createdAt: new Date().toISOString() }, false);
+    if (!initial && !v.password) return setError("password", { message: "Set a starting password" });
+    const res = initial
+      ? await updateAdminAction(initial.id, { name: v.name, role: v.role, password: v.password || undefined })
+      : await createAdminAction({ name: v.name, email: v.email, role: v.role, password: v.password });
+    if (!res.ok) return error(res.error);
+    upsertLocal("admins", res.admin);
     logActivity("Admin users", initial ? `Edited admin (${ROLE_LABEL[v.role]})` : `Added admin (${ROLE_LABEL[v.role]})`, v.name);
     success(initial ? "Admin user updated" : "Admin user added", initial ? undefined : `They can sign in with ${v.email}`);
     onClose();
@@ -201,9 +211,9 @@ function AdminModal({ initial, onClose }: { initial?: AdminUser; onClose: () => 
     <Modal open onClose={onClose} title={initial ? "Edit admin user" : "Add admin user"} footer={<Button onClick={save}>Save user</Button>}>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={save} noValidate>
         <Input label="Full name" error={formState.errors.name?.message} {...register("name")} />
-        <Input label="Email" type="email" error={formState.errors.email?.message} {...register("email")} />
+        <Input label="Email" type="email" disabled={!!initial} error={formState.errors.email?.message} {...register("email")} />
         <Select label="Role" options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} error={formState.errors.role?.message} {...register("role")} />
-        <Input label="Demo password" error={formState.errors.password?.message} hint="Stored in this browser only" {...register("password")} />
+        <Input label={initial ? "New password (optional)" : "Starting password"} type="password" autoComplete="new-password" error={formState.errors.password?.message} hint={initial ? "Leave blank to keep their current password" : "Share it with them securely; they can change it in Settings"} {...register("password")} />
         <button type="submit" className="hidden" />
       </form>
     </Modal>

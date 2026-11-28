@@ -1,23 +1,42 @@
 /**
- * DEMO AUTHENTICATION — credentials live in localStorage in plain text.
- * This simulates sign-in for a prototype and is NOT secure production auth.
+ * Sign-in / sign-up for customers, cleaners and admins — Supabase Auth.
+ * Passwords are handled by Supabase (never stored in our tables).
  */
 import type { Address, Customer, Pro } from "@/types";
-import { insert, patch, read, update } from "./storage";
-import { uid } from "./utils";
-import { notify } from "./admin";
+import { supabaseBrowser } from "./supabase/client";
+import { currentRole, isStaffRole, read, syncAuth } from "./storage";
+import { adminLoginCheckAction, registerCustomerAction } from "./actions/auth";
 
+type Fail = { ok: false; error: string };
 const norm = (e: string) => e.trim().toLowerCase();
 
-export function loginCustomer(email: string, password: string): { ok: true; customer: Customer } | { ok: false; error: string } {
-  const c = read("customers").find((x) => norm(x.email) === norm(email));
-  if (!c || c.password !== password) return { ok: false, error: "Email or password is incorrect." };
-  if (c.status === "suspended") return { ok: false, error: "This account has been suspended. Contact support." };
-  update("session", (s) => ({ ...s, customerId: c.id }));
+async function signIn(email: string, password: string): Promise<string | null> {
+  const { error } = await supabaseBrowser().auth.signInWithPassword({ email: norm(email), password });
+  if (error) return /confirm/i.test(error.message) ? "Please confirm your email address first." : "Email or password is incorrect.";
+  await syncAuth();
+  return null;
+}
+
+async function signOutWith(error: string): Promise<Fail> {
+  await supabaseBrowser().auth.signOut();
+  await syncAuth();
+  return { ok: false, error };
+}
+
+const wrongPortal = (role: string | null) =>
+  role === "pro" ? "This is a cleaner account — please use the cleaner login." : isStaffRole(role) ? "This is an admin account — please use the admin login." : "Please use the customer login for this account.";
+
+export async function loginCustomer(email: string, password: string): Promise<{ ok: true; customer: Customer } | Fail> {
+  const err = await signIn(email, password);
+  if (err) return { ok: false, error: err };
+  if (currentRole() !== "customer") return signOutWith(wrongPortal(currentRole()));
+  const c = read("customers").find((x) => x.id === read("session").customerId);
+  if (!c) return signOutWith("We couldn't load your profile. Please try again.");
+  if (c.status === "suspended") return signOutWith("This account has been suspended. Contact support.");
   return { ok: true, customer: c };
 }
 
-export function registerCustomer(data: {
+export async function registerCustomer(data: {
   title?: Customer["title"];
   firstName: string;
   lastName: string;
@@ -26,69 +45,63 @@ export function registerCustomer(data: {
   password: string;
   marketing?: boolean;
   address?: Omit<Address, "id" | "label">;
-}) {
-  if (read("customers").some((x) => norm(x.email) === norm(data.email))) {
-    return { ok: false as const, error: "An account with this email already exists." };
-  }
-  const customer: Customer = {
-    id: uid("cus"),
-    title: data.title,
-    firstName: data.firstName.trim(),
-    lastName: data.lastName.trim(),
-    name: `${data.firstName.trim()} ${data.lastName.trim()}`,
-    email: data.email.trim(),
-    phone: data.phone.trim(),
-    password: data.password,
-    addresses: data.address ? [{ ...data.address, id: uid("adr"), label: "Home" }] : [],
-    createdAt: new Date().toISOString(),
-    marketing: !!data.marketing,
-    smsReminders: true,
-    status: "active",
-  };
-  insert("customers", customer);
-  notify({ type: "customer", title: "New customer account", body: `${customer.name} (${customer.email}) created an account.`, section: "customers" });
-  // Link guest bookings made with the same email
-  update("bookings", (bs) => bs.map((b) => (!b.customerId && norm(b.customer.email) === norm(customer.email) ? { ...b, customerId: customer.id } : b)));
-  update("session", (s) => ({ ...s, customerId: customer.id }));
-  return { ok: true as const, customer };
+}): Promise<{ ok: true; customer: Customer } | Fail> {
+  const res = await registerCustomerAction(data);
+  if (!res.ok) return res;
+  return loginCustomer(data.email, data.password);
 }
 
-export function resetCustomerPassword(email: string, password: string) {
-  const exists = read("customers").some((x) => norm(x.email) === norm(email));
-  if (!exists) return false;
-  patch("customers", (c) => norm(c.email) === norm(email), { password });
-  return true;
+/** Emails a password-reset link that opens /forgot-password in this browser. */
+export async function sendPasswordReset(email: string) {
+  const { error } = await supabaseBrowser().auth.resetPasswordForEmail(norm(email), { redirectTo: `${window.location.origin}/forgot-password` });
+  return error ? error.message : null;
 }
 
-export function customerExists(email: string) {
-  return read("customers").some((x) => norm(x.email) === norm(email));
+/** Finish a reset: the link's one-time code signs the visitor in so they can choose a new password. */
+export async function exchangeRecoveryCode(code: string) {
+  const { error } = await supabaseBrowser().auth.exchangeCodeForSession(code);
+  return error ? "This reset link has expired or was opened in a different browser. Please request a new one." : null;
 }
 
-export function logoutCustomer() {
-  update("session", (s) => ({ ...s, customerId: undefined }));
+export async function updatePassword(password: string) {
+  const { error } = await supabaseBrowser().auth.updateUser({ password });
+  if (!error) await syncAuth();
+  return error ? error.message : null;
 }
 
-export function loginPro(email: string, password: string): { ok: true; pro: Pro } | { ok: false; error: string } {
-  const p = read("pros").find((x) => norm(x.email) === norm(email));
-  if (!p || p.password !== password) return { ok: false, error: "Email or password is incorrect." };
-  if (p.status === "rejected") return { ok: false, error: "Your application was not approved. Contact pros@ginnaracleaning.com." };
-  update("session", (s) => ({ ...s, proId: p.id }));
+/** Re-checks the current password before allowing a change. */
+export async function verifyPassword(password: string) {
+  const sb = supabaseBrowser();
+  const { data } = await sb.auth.getUser();
+  if (!data.user?.email) return false;
+  const { error } = await sb.auth.signInWithPassword({ email: data.user.email, password });
+  return !error;
+}
+
+export async function logout() {
+  await supabaseBrowser().auth.signOut();
+  await syncAuth();
+}
+export const logoutCustomer = logout;
+export const logoutPro = logout;
+export const logoutAdmin = logout;
+
+export async function loginPro(email: string, password: string): Promise<{ ok: true; pro: Pro } | Fail> {
+  const err = await signIn(email, password);
+  if (err) return { ok: false, error: err };
+  if (currentRole() !== "pro") return signOutWith(wrongPortal(currentRole()));
+  const p = read("pros").find((x) => x.id === read("session").proId);
+  if (!p) return signOutWith("We couldn't load your cleaner profile.");
+  if (p.status === "rejected") return signOutWith("Your application was not approved. Contact us for more information.");
   return { ok: true, pro: p };
 }
 
-export function logoutPro() {
-  update("session", (s) => ({ ...s, proId: undefined }));
-}
-
-export function loginAdmin(email: string, password: string): { ok: true; name: string } | { ok: false; error: string } {
-  const admin = read("admins").find((a) => norm(a.email) === norm(email));
-  if (!admin || admin.password !== password) return { ok: false, error: "Invalid admin email or password." };
-  if (!admin.active) return { ok: false, error: "This admin account has been deactivated." };
-  patch("admins", (a) => a.id === admin.id, { lastLoginAt: new Date().toISOString() });
-  update("session", (s) => ({ ...s, adminId: admin.id }));
-  return { ok: true, name: admin.name };
-}
-
-export function logoutAdmin() {
-  update("session", (s) => ({ ...s, adminId: undefined }));
+export async function loginAdmin(email: string, password: string): Promise<{ ok: true; name: string } | Fail> {
+  const err = await signIn(email, password);
+  if (err) return { ok: false, error: "Invalid admin email or password." };
+  if (!isStaffRole(currentRole())) return signOutWith("This account doesn't have admin access.");
+  const check = await adminLoginCheckAction();
+  if (!check.ok) return signOutWith(check.error);
+  await syncAuth();
+  return { ok: true, name: check.name };
 }

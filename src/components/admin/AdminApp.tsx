@@ -32,16 +32,16 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/common/Button";
 import { Input } from "@/components/common/Field";
 import { useToast } from "@/components/common/Toast";
-import { DemoNote, Spinner } from "@/components/common/ui";
+import { Spinner } from "@/components/common/ui";
 import { DashboardShell, type NavItem } from "@/components/dashboard/DashboardShell";
 import { LogoMark } from "@/components/layout/Logo";
-import { ADMIN_CREDENTIALS } from "@/data/mock-admin";
 import { useHydrated, useSession, useStore } from "@/hooks/useStore";
 import { canAccess, logActivity, ROLE_LABEL, type AdminSection } from "@/lib/admin";
 import { loginAdmin, logoutAdmin } from "@/lib/auth";
 import { update } from "@/lib/storage";
 import { loginSchema, type LoginValues } from "@/lib/validation";
-import { cn, formatDateTime, initials, sleep } from "@/lib/utils";
+import { cn, formatDateTime, initials } from "@/lib/utils";
+import { needsPartner } from "@/lib/assign";
 import { Dashboard } from "./Dashboard";
 import { BookingsAdmin } from "./BookingsAdmin";
 import { CustomersAdmin } from "./CustomersAdmin";
@@ -88,11 +88,7 @@ const SECTION_DESCRIPTIONS: Record<AdminSection, string> = {
 function AdminLogin() {
   const { success } = useToast();
   const [err, setErr] = useState("");
-  const { register, handleSubmit, formState, setValue } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
-  const fill = (role: keyof typeof ADMIN_CREDENTIALS) => {
-    setValue("email", ADMIN_CREDENTIALS[role].email, { shouldValidate: true });
-    setValue("password", ADMIN_CREDENTIALS[role].password, { shouldValidate: true });
-  };
+  const { register, handleSubmit, formState } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
   return (
     <div className="grid min-h-dvh place-items-center bg-[#0f1f3d] px-4 py-10">
       <div className="w-full max-w-md rounded-[28px] bg-white p-7 shadow-lift sm:p-9">
@@ -106,24 +102,12 @@ function AdminLogin() {
         <h1 className="mt-7 flex items-center gap-2 text-2xl font-extrabold">
           <ShieldCheck className="size-6 text-brand" /> Sign in to the admin panel
         </h1>
-        <div className="mt-5 rounded-2xl border border-dashed border-brand/40 bg-brand/5 p-4 text-sm">
-          <p className="font-bold">Demo accounts — one per role</p>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {(Object.keys(ADMIN_CREDENTIALS) as (keyof typeof ADMIN_CREDENTIALS)[]).map((r) => (
-              <button key={r} type="button" onClick={() => fill(r)} className="rounded-xl bg-white px-2 py-2 text-xs font-semibold ring-1 ring-line hover:ring-ink">
-                {ROLE_LABEL[r]}
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-ink-soft">Owner sees everything · Manager can&apos;t manage admins or settings · Staff handles day-to-day work.</p>
-        </div>
         <form
           noValidate
           className="mt-6 space-y-4"
           onSubmit={handleSubmit(async (v) => {
             setErr("");
-            await sleep(500);
-            const res = loginAdmin(v.email, v.password);
+            const res = await loginAdmin(v.email, v.password);
             if (!res.ok) return setErr(res.error);
             logActivity("Auth", "Signed in to the admin panel");
             success(`Welcome, ${res.name.split(" ")[0]}`);
@@ -136,7 +120,7 @@ function AdminLogin() {
             Sign in
           </Button>
         </form>
-        <DemoNote className="mt-6">Frontend-only admin for demonstration. Data is stored in this browser and is not secure.</DemoNote>
+        <p className="mt-6 text-center text-xs text-muted">Admin access only. Accounts are created by the owner in Admin users &amp; roles.</p>
         <Link href="/" className="mt-4 block text-center text-sm font-semibold text-ink-soft hover:text-ink">
           ← Back to website
         </Link>
@@ -244,7 +228,7 @@ export function AdminApp() {
 
   const all: (NavItem<AdminSection> & { group: string })[] = [
     { group: "Main menu", key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { group: "Main menu", key: "bookings", label: "Bookings", icon: CalendarDays, badge: bookings.filter((b) => b.status === "pending").length },
+    { group: "Main menu", key: "bookings", label: "Bookings", icon: CalendarDays, badge: bookings.filter(needsPartner).length },
     { group: "Main menu", key: "customers", label: "Customers", icon: Users },
     { group: "Main menu", key: "pros", label: "Professionals", icon: UserCog, badge: pros.filter((p) => p.status === "pending").length },
     { group: "Main menu", key: "services", label: "Services & Categories", icon: Sparkles },

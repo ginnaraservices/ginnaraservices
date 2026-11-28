@@ -3,7 +3,7 @@
  * All data lives in the localStorage store (demo only).
  */
 import type { AdminRole, AppNotification, Booking, PaymentStatus } from "@/types";
-import { insert, read, update } from "./storage";
+import { insert, read } from "./storage";
 import { hash, uid } from "./utils";
 
 export type AdminSection =
@@ -57,14 +57,11 @@ export function logActivity(category: string, action: string, target?: string) {
     action,
     target,
   });
-  // keep the log to a sensible size in localStorage
-  update("activity", (xs) => xs.slice(0, 400));
 }
 
 /** Push an in-app notification to the admin bell (called by website events) */
 export function notify(n: Omit<AppNotification, "id" | "createdAt" | "read">) {
   insert("notifications", { ...n, id: uid("ntf"), createdAt: new Date().toISOString(), read: false });
-  update("notifications", (xs) => xs.slice(0, 200));
 }
 
 /* ---------- Simulated payments ---------- */

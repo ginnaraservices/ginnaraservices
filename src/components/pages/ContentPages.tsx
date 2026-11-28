@@ -399,7 +399,7 @@ function FindBooking() {
       <h2 className="flex items-center gap-2 text-2xl font-extrabold">
         <CalendarSearch className="size-6 text-brand" /> Find my booking
       </h2>
-      <p className="mt-1 text-sm text-ink-soft">Enter your booking reference and the email used to book. Try GN-7K2QXA with demo@ginnaracleaning.com.</p>
+      <p className="mt-1 text-sm text-ink-soft">Enter your booking reference (e.g. GN-ABC123) and the email you booked with.</p>
       <form
         noValidate
         className="mt-5 grid gap-4 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end"
@@ -410,7 +410,7 @@ function FindBooking() {
           setErr("");
           setLoading(true);
           await sleep(600);
-          setResult(findBooking(ref, email) ?? null);
+          setResult((await findBooking(ref, email)) ?? null);
           setLoading(false);
         }}
       >
@@ -421,7 +421,7 @@ function FindBooking() {
         </Button>
       </form>
       {err && <p className="mt-3 text-sm font-medium text-danger">{err}</p>}
-      {result === null && <p className="mt-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">No booking matches those details on this device.</p>}
+      {result === null && <p className="mt-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">No booking matches those details.</p>}
       {result && (
         <div className="mt-6">
           <BookingDetails booking={result} compact />

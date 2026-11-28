@@ -17,7 +17,7 @@ interface Props {
   mode?: "booking" | "availability";
 }
 
-export function Calendar({ value, onChange, sameDay = false, blocked = [], mode = "booking" }: Props) {
+export function Calendar({ value, onChange, blocked = [], mode = "booking" }: Props) {
   const initial = value ? fromISODate(value) : new Date();
   const [cursor, setCursor] = useState(new Date(initial.getFullYear(), initial.getMonth(), 1));
   const today = toISODate(new Date());
@@ -57,7 +57,7 @@ export function Calendar({ value, onChange, sameDay = false, blocked = [], mode 
       <div className="mt-1 grid grid-cols-7 gap-1">
         {days.map((iso, i) => {
           if (!iso) return <span key={`e${i}`} />;
-          const state = mode === "availability" ? (iso < today ? "past" : "available") : dateAvailability(iso, sameDay);
+          const state = mode === "availability" ? (iso < today ? "past" : "available") : dateAvailability(iso);
           const isBlocked = blocked.includes(iso);
           const disabled = mode === "booking" ? state !== "available" || isBlocked : state === "past";
           const selected = value === iso;
@@ -68,14 +68,13 @@ export function Calendar({ value, onChange, sameDay = false, blocked = [], mode 
               disabled={disabled}
               onClick={() => onChange(iso)}
               aria-pressed={selected}
-              aria-label={`${formatDate(iso, { weekday: "long", day: "numeric", month: "long" })}${state === "full" ? ", fully booked" : ""}${isBlocked ? ", unavailable" : ""}`}
+              aria-label={`${formatDate(iso, { weekday: "long", day: "numeric", month: "long" })}${isBlocked ? ", unavailable" : ""}`}
               className={cn(
                 "relative flex aspect-square flex-col items-center justify-center rounded-2xl text-sm font-semibold transition sm:text-[15px]",
                 selected && "bg-ink text-white shadow-soft",
                 !selected && !disabled && "hover:bg-cream",
                 !selected && mode === "availability" && isBlocked && "bg-danger/10 text-danger line-through",
                 disabled && "cursor-not-allowed text-muted/50",
-                state === "full" && "line-through",
                 iso === today && !selected && "ring-1 ring-brand",
               )}
             >
@@ -102,8 +101,8 @@ export function Calendar({ value, onChange, sameDay = false, blocked = [], mode 
   );
 }
 
-export function TimeSlots({ date, value, onChange, sameDay }: { date: string; value: string; onChange: (t: string) => void; sameDay?: boolean }) {
-  const slots = slotsFor(date, sameDay);
+export function TimeSlots({ date, value, onChange }: { date: string; value: string; onChange: (t: string) => void; sameDay?: boolean }) {
+  const slots = slotsFor(date);
   const open = slots.filter((s) => s.available).length;
   return (
     <div>

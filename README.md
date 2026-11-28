@@ -91,6 +91,38 @@ src/
 
 Website events (bookings, cancellations, sign-ups, contact form, newsletter, reviews) create admin notifications, and every admin action is written to the activity log. Payments, emails and SMS are simulated; nothing leaves the browser.
 
+## Backend (Supabase) — `backend` branch
+
+Data, logins and business rules run on Supabase (project region: **West EU / London**).
+
+**Setup on a new machine**
+1. Create `.env.local` (never commit it):
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=...
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
+   SUPABASE_SECRET_KEY=...        # server only
+   ```
+2. In Supabase → SQL Editor, run `supabase/migrations/0001_init.sql` once.
+3. `npm run db:seed` — loads services, prices, areas, FAQs, blog, templates and creates the owner admin,
+   a test customer and a test cleaner. Their passwords are written to `.env.local` (`SEED_*_PASSWORD`).
+4. Supabase → Authentication → URL Configuration: Site URL + redirect `…/forgot-password`.
+
+**Scripts**
+| Command | What it does |
+| --- | --- |
+| `npm run db:check` | Lists every table and its row count |
+| `npm run db:seed` | Loads starting content and accounts (safe to re-run) |
+| `npm run db:test-security` | Signs in as visitor / customer / cleaner / owner and checks the security rules |
+| `npm run qa -- cleanup` | Removes `qa.*@example.com` test accounts and their data |
+
+**How it fits together**
+- `src/lib/storage.ts` — the data layer the pages use (`useStore`). Loads each role's data from Supabase,
+  saves edits back, and receives live changes (Realtime). Security is enforced by Row Level Security in the database.
+- `src/lib/actions/*` — server actions for anything involving money or rules: bookings (price recalculated on the
+  server), cancellations + refunds (100% / 50% / 0%), rescheduling, cleaner jobs, sign-ups and the admin team.
+- `src/proxy.ts` — keeps login sessions fresh (Next.js 16 “proxy”, formerly middleware).
+- Roles: `customer`, `pro`, `owner`, `manager`, `staff` (table `profiles`). Admin roles are only granted by the owner.
+
 ## Notes
 
 - Photography is loaded from the Unsplash CDN (Unsplash License) via `next/image`; every image has a graceful fallback.

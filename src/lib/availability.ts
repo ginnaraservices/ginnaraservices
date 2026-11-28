@@ -1,44 +1,43 @@
-import { addDays, hash, toISODate } from "./utils";
+import { addDays, toISODate } from "./utils";
+import { londonTime, POLICY } from "./policy";
 
 /**
- * DEMO AVAILABILITY — generated deterministically from the date so it is stable
- * between visits. It does not reflect any real professional's calendar.
+ * Booking availability: customers can book ANY date and time, as long as it starts at least
+ * POLICY.minNoticeHours (24h) from now and within BOOKING_WINDOW_DAYS. The admin then assigns a partner,
+ * picking one of the customer's preferred times.
  */
-export const ALL_SLOTS = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
 export const BOOKING_WINDOW_DAYS = 60;
 
-export function isFullyBooked(iso: string) {
-  return hash(`full-${iso}`) % 9 === 0;
+/** Start times offered every day, 07:00–22:00 in 30-minute steps */
+export const ALL_SLOTS = Array.from({ length: 31 }, (_, i) => {
+  const mins = 7 * 60 + i * 30;
+  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${mins % 60 ? "30" : "00"}`;
+});
+
+const lastBookableDate = () => toISODate(addDays(new Date(), BOOKING_WINDOW_DAYS));
+
+/** A start time can be booked if it is at least 24h away (UK time) and inside the booking window. */
+export function slotBookable(date: string, time: string) {
+  if (!date || !time || date > lastBookableDate()) return false;
+  return londonTime(date, time).getTime() - Date.now() >= POLICY.minNoticeHours * 3600_000;
 }
 
-export function dateAvailability(iso: string, sameDay = false): "past" | "unavailable" | "full" | "available" {
-  const today = toISODate(new Date());
-  const limit = toISODate(addDays(new Date(), BOOKING_WINDOW_DAYS));
-  if (iso < today) return "past";
-  if (iso === today && !sameDay) return "unavailable";
-  if (iso > limit) return "unavailable";
-  if (isFullyBooked(iso)) return "full";
-  return "available";
+export function dateAvailability(iso: string): "past" | "unavailable" | "available" {
+  if (iso < toISODate(new Date())) return "past";
+  if (iso > lastBookableDate()) return "unavailable";
+  return ALL_SLOTS.some((t) => slotBookable(iso, t)) ? "available" : "unavailable";
 }
 
-export function slotsFor(iso: string, sameDay = false) {
-  const today = toISODate(new Date());
-  const nowHour = new Date().getHours();
-  return ALL_SLOTS.map((t) => {
-    const hour = Number(t.slice(0, 2));
-    let available = hash(`${iso}-${t}`) % 4 !== 0;
-    if (iso === today) {
-      // same-day: only slots at least 3 hours from now
-      available = sameDay && hour >= nowHour + 3 && available;
-    }
-    return { time: t, available };
-  });
+export function slotsFor(iso: string) {
+  return ALL_SLOTS.map((time) => ({ time, available: slotBookable(iso, time) }));
 }
 
-export function nextAvailableDate(sameDay = false) {
-  for (let i = 0; i < BOOKING_WINDOW_DAYS; i++) {
+/** First bookable date and time, e.g. for "Earliest available" labels. */
+export function nextAvailableSlot() {
+  for (let i = 0; i <= BOOKING_WINDOW_DAYS; i++) {
     const iso = toISODate(addDays(new Date(), i));
-    if (dateAvailability(iso, sameDay) === "available" && slotsFor(iso, sameDay).some((s) => s.available)) return iso;
+    const t = ALL_SLOTS.find((s) => slotBookable(iso, s));
+    if (t) return { date: iso, time: t };
   }
-  return toISODate(addDays(new Date(), 1));
+  return null;
 }

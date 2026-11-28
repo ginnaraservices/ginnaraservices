@@ -22,7 +22,7 @@ import { DEMO_ADDRESSES, formatFull, parseAddress } from "@/lib/address";
 import { extraById } from "@/lib/extras";
 import { IMG } from "@/data/images";
 import { emailField, nameField, phoneField } from "@/lib/validation";
-import { addDays, cn, fromISODate, gbp, gbp2, sleep, toISODate } from "@/lib/utils";
+import { addDays, cn, fromISODate, gbp, gbp2, toISODate } from "@/lib/utils";
 
 type Step = "address" | "session" | "frequency" | "duration" | "needs" | "pets" | "date" | "time" | "account" | "who" | "review";
 
@@ -157,15 +157,16 @@ export function BookingFlow() {
       return;
     }
     setSubmitting(true);
-    await sleep(1300);
     try {
-      const booking = createBooking(draft);
+      const booking = await createBooking(draft);
       clearDraft();
       success("Booking confirmed!", `Reference ${booking.ref}`);
       router.push(`/booking/confirmation/${booking.ref}`);
-    } catch {
+    } catch (e) {
       setSubmitting(false);
-      toastError("We couldn't save your booking", "Please try again.");
+      const msg = e instanceof Error ? e.message : "Please try again.";
+      setError(msg);
+      toastError("We couldn't save your booking", msg);
     }
   };
 
@@ -426,7 +427,7 @@ export function BookingFlow() {
                     Appointment dates can be edited later.
                   </p>
                 )}
-                <p className="mt-4 text-center text-xs text-muted">Demo availability — struck-through days are fully booked.</p>
+                <p className="mt-4 text-center text-sm text-ink-soft">Bookings can be made from 24 hours ahead. Pick the day that suits you — we&apos;ll confirm your cleaner within 12 hours.</p>
               </>
             )}
 
@@ -646,7 +647,7 @@ export function BookingFlow() {
 
       <Modal open={modal === "cleaner"} onClose={() => setModal("")} title="Who will my cleaner be?">
         <div className="space-y-4 text-[15px] leading-relaxed text-ink-soft">
-          <p>Once you book, we offer your session to vetted pros near {draft.address.city || "you"} who match your date, time slots and preferences. The first suitable pro to accept is assigned, and you&apos;ll see their profile, rating and reviews in your account.</p>
+          <p>Once you book, our team assigns a vetted, insured cleaner near {draft.address.city || "you"} at your chosen time — or one of your other preferred times. We&apos;ll confirm your cleaner within 12 hours, and you&apos;ll see their name, photo and rating in your account.</p>
           <p>
             <strong className="text-ink">Every pro</strong> passes ID, right-to-work, DBS and reference checks plus a skills interview. For recurring bookings you keep the same pro every visit — or switch any time.
           </p>

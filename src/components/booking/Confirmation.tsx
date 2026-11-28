@@ -41,9 +41,9 @@ export function Confirmation({ bookingRef }: { bookingRef: string }) {
           <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", delay: 0.2 }} className="relative mx-auto grid size-20 place-items-center rounded-full bg-white text-success">
             <CheckCircle2 className="size-11" />
           </motion.span>
-          <h1 className="relative mt-5 text-4xl font-extrabold sm:text-5xl">{booking.status === "cancelled" ? "Booking cancelled" : "You're all booked!"}</h1>
+          <h1 className="relative mt-5 text-4xl font-extrabold sm:text-5xl">{booking.status === "cancelled" ? "Booking cancelled" : booking.proId ? "You're all booked!" : "Booking received!"}</h1>
           <p className="relative mx-auto mt-3 max-w-xl text-lg text-white/90">
-            {booking.status === "cancelled" ? "This booking has been cancelled." : `We've sent a confirmation to ${booking.customer.email} (simulated). Keep your reference handy:`}
+            {booking.status === "cancelled" ? "This booking has been cancelled." : booking.proId ? "Your cleaner is confirmed. Keep your reference handy:" : "We'll confirm your cleaner within 12 hours — you'll see them in your account. Keep your reference handy:"}
           </p>
           <button
             onClick={() => {

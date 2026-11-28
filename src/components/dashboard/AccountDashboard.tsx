@@ -16,10 +16,11 @@ import { BookingDetails } from "@/components/booking/BookingDetails";
 import { BookingCalendar, TimeGrid } from "@/components/booking/flow/ui";
 import { StatCard, Panel } from "./DashboardShell";
 import { useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
-import { logoutCustomer } from "@/lib/auth";
+import { logoutCustomer, updatePassword, verifyPassword } from "@/lib/auth";
+import { deleteMyAccountAction } from "@/lib/actions/auth";
 import { notify } from "@/lib/admin";
 import { cancelBooking, cancellationTerms, canReschedule, isUpcoming, POLICY, POLICY_LINES, rescheduleBooking } from "@/lib/bookings";
-import { insert, patch, removeWhere, update } from "@/lib/storage";
+import { insert, patch } from "@/lib/storage";
 import { addressSchema, emailField, nameField, passwordField, phoneField, type AddressValues } from "@/lib/validation";
 import { cn, formatDate, gbp2, initials, sleep, uid } from "@/lib/utils";
 import { bookingHref } from "@/lib/routes";
@@ -191,7 +192,7 @@ function Overview({ onTab }: { onTab: (t: Tab) => void }) {
 function Bookings({ initialRef }: { initialRef: string | null }) {
   const mine = useMyBookings();
   const customer = useCurrentCustomer()!;
-  const { success } = useToast();
+  const { success, error } = useToast();
   const [filter, setFilter] = useState<"upcoming" | "past" | "cancelled">("upcoming");
   const [viewRef, setViewRef] = useState<string | null>(initialRef);
   const [cancelRef, setCancelRef] = useState<string | null>(null);
@@ -249,6 +250,8 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
                         {b.refundPct === 100 ? `Full refund · ${gbp2(b.refundAmount ?? 0)}` : b.refundPct > 0 ? `${b.refundPct}% refund · ${gbp2(b.refundAmount ?? 0)} back, ${gbp2(b.cancellationFee ?? 0)} fee` : `No refund · ${gbp2(b.cancellationFee ?? 0)} charged`}
                       </p>
                     )}
+                    {b.status === "pending" && !b.proId && <p className="mt-1 text-xs font-semibold text-[#9a6b00]">Waiting for a cleaner — confirmed within 12h of booking</p>}
+                    {b.status === "confirmed" && b.proId && <p className="mt-1 text-xs font-semibold text-success">Cleaner confirmed</p>}
                     {b.rescheduledFrom && b.status !== "cancelled" && <p className="mt-1 text-xs text-ink-soft">Rescheduled from {formatDate(b.rescheduledFrom.date, { day: "numeric", month: "short" })} at {b.rescheduledFrom.time}</p>}
                   </div>
                 </div>
@@ -308,7 +311,12 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
         onConfirm={async () => {
           await sleep(500);
           if (!cancelling) return;
-          const t = cancelBooking(cancelling.ref);
+          let t: Awaited<ReturnType<typeof cancelBooking>> | null = null;
+          try {
+            t = await cancelBooking(cancelling.ref);
+          } catch (e) {
+            return error("Couldn't cancel", e instanceof Error ? e.message : "Please try again.");
+          }
           success("Booking cancelled", t ? (t.pct === 100 ? `Full refund of ${gbp2(t.refund)} (demo).` : t.pct > 0 ? `${t.pct}% refund of ${gbp2(t.refund)} (demo).` : "No refund is due (demo).") : undefined);
         }}
       />
@@ -357,7 +365,7 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
             onClick={async () => {
               setSaving(true);
               await sleep(400);
-              const r = rescheduleBooking(booking.ref, date, time);
+              const r = await rescheduleBooking(booking.ref, date, time);
               setSaving(false);
               if (!r.ok) return setError(r.error);
               success("Booking rescheduled", `${formatDate(date)} at ${time}`);
@@ -369,7 +377,7 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
         </>
       }
     >
-      <p className="mb-5 rounded-2xl bg-cream-2 px-4 py-3 text-sm text-ink-soft">Free to reschedule — available until {POLICY.rescheduleHours} hours before your current start time. Your price stays the same.</p>
+      <p className="mb-5 rounded-2xl bg-cream-2 px-4 py-3 text-sm text-ink-soft">Free to reschedule until {POLICY.rescheduleHours} hours before your current start time. The new time must be at least {POLICY.minNoticeHours} hours from now, and we&apos;ll confirm your cleaner for it again. Your price stays the same.</p>
       <p className="mb-3 font-extrabold">1. Choose a new date</p>
       <BookingCalendar value={date} onChange={(d) => { setDate(d); setTime(""); setError(""); }} />
       {date && (
@@ -414,7 +422,7 @@ function ReviewModal({ booking, customerName, onClose }: { booking: Booking | nu
         <Button
           onClick={() => {
             if (title.trim().length < 3 || text.trim().length < 10) return setError("Add a short title and at least 10 characters of feedback.");
-            insert("reviews", { id: `rev-${booking.ref}`, name: `${customerName.split(" ")[0]} ${customerName.split(" ")[1]?.[0] ?? ""}.`, rating, title: title.trim(), text: text.trim(), service: booking.serviceName, city: booking.address.city, date: new Date().toISOString().slice(0, 10), proName: pro ? `${pro.name.split(" ")[0]} ${pro.name.split(" ")[1]?.[0]}.` : "Ginnara pro", proId: booking.proId, published: false });
+            insert("reviews", { id: `rev-${booking.ref}`, name: `${customerName.split(" ")[0]} ${customerName.split(" ")[1]?.[0] ?? ""}.`, rating, title: title.trim(), text: text.trim(), service: booking.serviceName, city: booking.address.city, date: new Date().toISOString().slice(0, 10), proName: pro ? `${pro.name.split(" ")[0]} ${pro.name.split(" ")[1]?.[0]}.` : "Ginnara pro", proId: booking.proId, customerId: booking.customerId, published: false });
             notify({ type: "review", title: "Review awaiting approval", body: `${rating}★ review for ${booking.serviceName} from ${customerName}.`, section: "reviews" });
             success("Thanks for your review!", "It'll appear once approved by our team.");
             setTitle("");
@@ -589,9 +597,9 @@ function SettingsTab() {
           noValidate
           className="grid max-w-2xl gap-5 sm:grid-cols-3"
           onSubmit={pw.handleSubmit(async (v) => {
-            if (v.current !== customer.password) return pw.setError("current", { message: "Current password is incorrect" });
-            await sleep(500);
-            patch("customers", (c) => c.id === customer.id, { password: v.password });
+            if (!(await verifyPassword(v.current))) return pw.setError("current", { message: "Current password is incorrect" });
+            const err = await updatePassword(v.password);
+            if (err) return pw.setError("password", { message: err });
             pw.reset({ current: "", password: "", confirm: "" });
             success("Password updated");
           })}
@@ -607,7 +615,7 @@ function SettingsTab() {
         </form>
       </Panel>
       <Panel title="Danger zone">
-        <p className="text-sm text-ink-soft">Deleting your account removes your profile and saved addresses from this browser. Booking records are kept for the demo admin.</p>
+        <p className="text-sm text-ink-soft">Deleting your account permanently removes your login, profile and saved addresses. Records of past bookings are kept for our accounts.</p>
         <Button variant="danger" className="mt-4" icon={<Trash2 className="size-4" />} onClick={() => setDeleteOpen(true)}>
           Delete account
         </Button>
@@ -619,11 +627,10 @@ function SettingsTab() {
         description="This can't be undone. You'll be signed out immediately."
         confirmLabel="Delete my account"
         onConfirm={async () => {
-          await sleep(500);
+          const res = await deleteMyAccountAction();
+          if (!res.ok) return;
           leaving.current = true;
-          logoutCustomer();
-          removeWhere("customers", (c) => c.id === customer.id);
-          update("bookings", (bs) => bs.map((b) => (b.customerId === customer.id ? { ...b, customerId: undefined } : b)));
+          await logoutCustomer();
           success("Account deleted");
           router.push("/");
         }}

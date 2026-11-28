@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Button } from "./Button";
-import { useHydrated } from "@/hooks/useStore";
+import { useMounted } from "@/hooks/useStore";
 
 interface ModalProps {
   open: boolean;
@@ -19,7 +19,7 @@ interface ModalProps {
 }
 
 export function Modal({ open, onClose, title, description, children, footer, size = "md" }: ModalProps) {
-  const hydrated = useHydrated();
+  const hydrated = useMounted();
 
   useEffect(() => {
     if (!open) return;

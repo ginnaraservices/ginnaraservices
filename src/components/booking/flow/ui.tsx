@@ -4,8 +4,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, ChevronUp, Info, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useHydrated } from "@/hooks/useStore";
-import { dateAvailability } from "@/lib/availability";
+import { useMounted } from "@/hooks/useStore";
+import { ALL_SLOTS, dateAvailability, slotBookable } from "@/lib/availability";
 import { cn, fromISODate, toISODate } from "@/lib/utils";
 
 /* ---------- Headings ---------- */
@@ -90,7 +90,7 @@ export function BottomBar({ priceLabel, onNext, onBasket, basketOpen, nextLabel 
 
 /* ---------- Bottom sheet ---------- */
 export function Sheet({ open, onClose, children, className, closeButton = true }: { open: boolean; onClose: () => void; children: ReactNode; className?: string; closeButton?: boolean }) {
-  const hydrated = useHydrated();
+  const hydrated = useMounted();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -129,7 +129,7 @@ export function Sheet({ open, onClose, children, className, closeButton = true }
 /* ---------- Calendar ---------- */
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export function BookingCalendar({ value, onChange, highlights = [], sameDay = false }: { value: string; onChange: (iso: string) => void; highlights?: string[]; sameDay?: boolean }) {
+export function BookingCalendar({ value, onChange, highlights = [] }: { value: string; onChange: (iso: string) => void; highlights?: string[]; sameDay?: boolean }) {
   const start = value ? fromISODate(value) : new Date();
   const [cursor, setCursor] = useState(new Date(start.getFullYear(), start.getMonth(), 1));
   const today = toISODate(new Date());
@@ -170,7 +170,7 @@ export function BookingCalendar({ value, onChange, highlights = [], sameDay = fa
       </div>
       <div className="grid grid-cols-7 gap-y-1.5">
         {cells.map(({ iso, inMonth }) => {
-          const state = dateAvailability(iso, sameDay);
+          const state = dateAvailability(iso);
           const selectable = inMonth && state === "available";
           const isSelected = iso === value;
           const isHighlight = !isSelected && highlights.includes(iso);
@@ -182,7 +182,7 @@ export function BookingCalendar({ value, onChange, highlights = [], sameDay = fa
                 disabled={!selectable}
                 onClick={() => onChange(iso)}
                 aria-pressed={isSelected}
-                aria-label={fromISODate(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) + (state === "full" ? ", fully booked" : "")}
+                aria-label={fromISODate(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) }
                 className={cn(
                   "grid size-11 place-items-center rounded-full text-[17px] transition sm:size-12",
                   isSelected && "bg-brand text-white",
@@ -190,7 +190,6 @@ export function BookingCalendar({ value, onChange, highlights = [], sameDay = fa
                   faded && "bg-brand/40 text-white",
                   !isSelected && !isHighlight && selectable && "text-ink hover:bg-white",
                   !isSelected && !isHighlight && !selectable && "cursor-default text-muted/40",
-                  state === "full" && inMonth && !isHighlight && "line-through",
                   iso === today && !isSelected && !isHighlight && "font-semibold text-brand",
                 )}
               >
@@ -205,17 +204,10 @@ export function BookingCalendar({ value, onChange, highlights = [], sameDay = fa
 }
 
 /* ---------- Time slots ---------- */
-export const TIME_SLOTS = Array.from({ length: 31 }, (_, i) => {
-  const mins = 7 * 60 + i * 30;
-  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${mins % 60 ? "30" : "00"}`;
-});
+export const TIME_SLOTS = ALL_SLOTS;
 
-export function slotAvailable(date: string, time: string) {
-  if (date !== toISODate(new Date())) return true;
-  const [h, m] = time.split(":").map(Number);
-  const now = new Date();
-  return h * 60 + m >= now.getHours() * 60 + now.getMinutes() + 180;
-}
+/** Any time at least 24h ahead can be booked — the admin assigns a partner afterwards */
+export const slotAvailable = (date: string, time: string) => slotBookable(date, time);
 
 export function TimeGrid({ date, primary, alts, onPick }: { date: string; primary: string; alts: string[]; onPick: (t: string) => void }) {
   return (

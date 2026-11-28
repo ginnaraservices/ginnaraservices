@@ -49,10 +49,10 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
             {booking.address.unit ? `${booking.address.unit}, ` : ""}
             {booking.address.street}, {booking.address.city} {booking.address.postcode}
           </p>
-          {booking.altTimes && booking.altTimes.length > 0 && (
+          {booking.altTimes && booking.altTimes.length > 0 && !booking.proId && (
             <p className={`${row} sm:col-span-2`}>
               <Clock className={icon} />
-              Also available at {[...booking.altTimes].sort().join(", ")}
+              Also available at {[...booking.altTimes].sort().join(", ")} — we&apos;ll confirm the final time with your cleaner
             </p>
           )}
           <p className={row}>
@@ -122,7 +122,7 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
           <PriceLines price={booking.pricing} />
         </div>
         <div className="rounded-3xl bg-white p-5 ring-1 ring-line">
-          <p className="mb-3 font-extrabold">Your pro</p>
+          <p className="mb-3 font-extrabold">Your cleaner</p>
           {pro ? (
             <div className="flex items-center gap-3">
               <span className="relative size-12 overflow-hidden rounded-full">
@@ -136,7 +136,14 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
               </div>
             </div>
           ) : (
-            <p className="text-sm text-ink-soft">{booking.status === "cancelled" ? "No pro assigned." : "We're matching you with the best available pro nearby. You'll be notified once they accept (demo)."}</p>
+            booking.status === "cancelled" ? (
+              <p className="text-sm text-ink-soft">No cleaner assigned.</p>
+            ) : (
+              <div className="rounded-2xl bg-sun/20 p-4 text-sm">
+                <p className="font-bold">Waiting for a cleaner</p>
+                <p className="mt-1 text-ink-soft">Our team is assigning a vetted cleaner to your booking. We&apos;ll confirm within 12 hours of booking, and you&apos;ll see their name, photo and rating here.</p>
+              </div>
+            )
           )}
         </div>
         <p className="px-1 text-xs text-muted">

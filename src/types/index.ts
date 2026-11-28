@@ -127,6 +127,10 @@ export interface Booking {
   rescheduledFrom?: { date: string; time: string };
   /** Customer confirmed they'll provide a vacuum cleaner and mop */
   equipmentConfirmed?: boolean;
+  /** Every start time the customer said they can do (kept after a partner is assigned) */
+  requestedTimes?: string[];
+  /** When the admin assigned the partner */
+  assignedAt?: string;
 }
 
 export interface Customer {
@@ -182,6 +186,8 @@ export interface Review {
   date: string;
   proName: string;
   proId?: string;
+  /** The customer who wrote it (set for reviews submitted from an account) */
+  customerId?: string;
   published: boolean;
 }
 

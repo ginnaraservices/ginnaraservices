@@ -7,13 +7,13 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/common/Button";
 import { Input } from "@/components/common/Field";
-import { ConfirmDialog } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
-import { Badge, DemoNote } from "@/components/common/ui";
+import { Badge } from "@/components/common/ui";
 import { Panel } from "@/components/dashboard/DashboardShell";
 import { useSession, useStore } from "@/hooks/useStore";
 import { logActivity } from "@/lib/admin";
-import { patch, read, resetDemoData, write, type StoreKey } from "@/lib/storage";
+import { read, reloadAll, write, type StoreKey } from "@/lib/storage";
+import { updatePassword, verifyPassword } from "@/lib/auth";
 import { formatDateTime, toISODate } from "@/lib/utils";
 import { passwordField } from "@/lib/validation";
 
@@ -21,15 +21,6 @@ const pwSchema = z.object({ current: z.string().min(1, "Enter your current passw
 
 const KEYS: StoreKey[] = ["services", "categories", "locations", "packages", "extras", "customers", "pros", "bookings", "reviews", "coupons", "contacts", "posts", "faqs", "content", "settings", "templates", "notifications", "activity", "admins"];
 
-function storageSize() {
-  try {
-    return Object.keys(localStorage)
-      .filter((k) => k.startsWith("ginnara:"))
-      .reduce((s, k) => s + (localStorage.getItem(k)?.length ?? 0) + k.length, 0);
-  } catch {
-    return 0;
-  }
-}
 
 export function SettingsAdmin() {
   const session = useSession();
@@ -37,10 +28,9 @@ export function SettingsAdmin() {
   const consent = useStore("consent");
   const settings = useStore("settings");
   const { success } = useToast();
-  const [resetOpen, setResetOpen] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const me = admins.find((a) => a.id === session.adminId);
   const pw = useForm<z.infer<typeof pwSchema>>({ resolver: zodResolver(pwSchema) });
-  const [size] = useState(storageSize);
 
   return (
     <div className="space-y-6">
@@ -52,9 +42,10 @@ export function SettingsAdmin() {
           <form
             noValidate
             className="grid gap-4"
-            onSubmit={pw.handleSubmit((v) => {
-              if (!me || v.current !== me.password) return pw.setError("current", { message: "Current password is incorrect" });
-              patch("admins", (a) => a.id === me.id, { password: v.password });
+            onSubmit={pw.handleSubmit(async (v) => {
+              if (!me || !(await verifyPassword(v.current))) return pw.setError("current", { message: "Current password is incorrect" });
+              const err = await updatePassword(v.password);
+              if (err) return pw.setError("password", { message: err });
               logActivity("Settings", "Changed own password");
               pw.reset({ current: "", password: "", confirm: "" });
               success("Password updated");
@@ -74,7 +65,7 @@ export function SettingsAdmin() {
         </Panel>
 
         <Panel title={<span className="flex items-center gap-2"><Cookie className="size-5 text-brand" /> Cookie consent</span>}>
-          <p className="text-sm text-ink-soft">The website asks every visitor for consent. In this demo, only the choice made in this browser is stored:</p>
+          <p className="text-sm text-ink-soft">The website asks every visitor for consent. Each visitor&apos;s choice is stored in their own browser. Your choice in this browser:</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Badge tone={consent.decided ? "success" : "warning"}>{consent.decided ? "Choice made" : "Not answered yet"}</Badge>
             <Badge tone={consent.preferences ? "success" : "neutral"}>Preferences: {consent.preferences ? "on" : "off"}</Badge>
@@ -97,8 +88,8 @@ export function SettingsAdmin() {
         </Panel>
       </div>
 
-      <Panel title={<span className="flex items-center gap-2"><Database className="size-5 text-brand" /> Demo data</span>}>
-        <DemoNote>All data in this prototype lives in this browser&apos;s storage ({(size / 1024).toFixed(1)} KB used). Business: {settings.businessName} · {settings.website}.</DemoNote>
+      <Panel title={<span className="flex items-center gap-2"><Database className="size-5 text-brand" /> Data</span>}>
+        <p className="text-sm text-ink-soft">All data is stored securely in the Ginnara database (Supabase, London). Business: {settings.businessName} · {settings.website}.</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Button
             variant="soft"
@@ -108,32 +99,30 @@ export function SettingsAdmin() {
               const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
               const a = document.createElement("a");
               a.href = url;
-              a.download = `ginnara-demo-data-${toISODate(new Date())}.json`;
+              a.download = `ginnara-data-${toISODate(new Date())}.json`;
               a.click();
               setTimeout(() => URL.revokeObjectURL(url), 1000);
-              logActivity("Settings", "Exported all demo data (JSON)");
+              logActivity("Settings", "Exported all data (JSON)");
             }}
           >
             Export all data (JSON)
           </Button>
-          <Button variant="danger" icon={<RefreshCw className="size-4" />} onClick={() => setResetOpen(true)}>
-            Reset demo data
+          <Button
+            variant="outline"
+            icon={<RefreshCw className="size-4" />}
+            loading={reloading}
+            onClick={async () => {
+              setReloading(true);
+              await reloadAll();
+              setReloading(false);
+              success("Data refreshed", "Loaded the latest data from the database.");
+            }}
+          >
+            Refresh data
           </Button>
         </div>
       </Panel>
 
-      <ConfirmDialog
-        open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        title="Reset all demo data?"
-        description="Every change made in this browser (bookings, customers, services, prices, content, admin users, logs) will be erased and the original demo data restored. You'll stay signed in."
-        confirmLabel="Reset everything"
-        onConfirm={() => {
-          resetDemoData(true);
-          success("Demo data reset", "Everything is back to the original state.");
-          setTimeout(() => window.location.reload(), 600);
-        }}
-      />
     </div>
   );
 }

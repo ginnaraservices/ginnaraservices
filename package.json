@@ -6,10 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
+    "db:check": "tsx --env-file=.env.local scripts/check-db.ts",
+    "db:test-security": "tsx --env-file=.env.local scripts/test-security.ts",
+    "qa": "tsx --env-file=.env.local scripts/qa.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.2",
     "framer-motion": "^14.12.0",
     "lucide-react": "^1.72.0",
     "next": "16.4.6",
@@ -26,6 +32,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }

@@ -9,9 +9,9 @@ import { z } from "zod";
 import type { Booking } from "@/types";
 import { Button, LinkButton } from "@/components/common/Button";
 import { FieldWrap, Input, Select, Textarea } from "@/components/common/Field";
-import { ConfirmDialog, Modal } from "@/components/common/Modal";
+import { Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
-import { Badge, DemoNote, EmptyState, Photo, PillTabs, Spinner, Stars, StatusBadge } from "@/components/common/ui";
+import { DemoNote, EmptyState, Photo, PillTabs, Spinner, Stars, StatusBadge } from "@/components/common/ui";
 import { BookingDetails } from "@/components/booking/BookingDetails";
 import { Calendar } from "@/components/booking/Calendar";
 import { BarChart, ProgressBar } from "@/components/dashboard/Charts";
@@ -19,13 +19,13 @@ import { DashboardShell, GuardScreen, Panel, StatCard, type NavItem } from "@/co
 import { AvatarUpload, ChipMulti, EXPERIENCE, WEEKDAYS } from "./ProForms";
 import { useActiveServices, useCurrentPro, useHydrated, useStore } from "@/hooks/useStore";
 import { logoutPro } from "@/lib/auth";
-import { acceptRequest, completeJob, PRO_SHARE, rejectRequest, seedRequestsForPro } from "@/lib/pros";
+import { completeJob, PRO_SHARE } from "@/lib/pros";
 import { hoursUntil } from "@/lib/bookings";
 import { patch } from "@/lib/storage";
 import { addDays, cn, formatDate, gbp, gbp2, hash, sleep, toISODate } from "@/lib/utils";
 import { nameField, phoneField, postcodeField } from "@/lib/validation";
 
-type Tab = "overview" | "requests" | "schedule" | "availability" | "earnings" | "reviews" | "profile";
+type Tab = "overview" | "schedule" | "availability" | "earnings" | "reviews" | "profile";
 
 export function ProDashboard() {
   const hydrated = useHydrated();
@@ -36,15 +36,14 @@ export function ProDashboard() {
   const { info } = useToast();
 
   if (!hydrated) return <Spinner label="Loading dashboard" />;
-  if (!pro) return <GuardScreen title="Pro sign in required" text="Sign in to your pro account to see requests, your schedule and earnings." href="/pro/login" cta="Go to pro sign in" />;
+  if (!pro) return <GuardScreen title="Pro sign in required" text="Sign in to your partner account to see your jobs, schedule and earnings." href="/pro/login" cta="Go to pro sign in" />;
 
   const mine = bookings.filter((b) => b.proId === pro.id);
-  const requests = mine.filter((b) => b.status === "pending");
+  const upcomingCount = mine.filter((b) => b.status === "confirmed" && hoursUntil(b) > -4).length;
 
   const nav: NavItem<Tab>[] = [
     { key: "overview", label: "Overview", icon: LayoutDashboard },
-    { key: "requests", label: "Booking requests", icon: Inbox, badge: requests.length },
-    { key: "schedule", label: "My schedule", icon: CalendarDays },
+    { key: "schedule", label: "My jobs", icon: CalendarDays, badge: upcomingCount },
     { key: "availability", label: "Availability", icon: CalendarCheck },
     { key: "earnings", label: "Earnings", icon: Wallet },
     { key: "reviews", label: "Reviews", icon: Star },
@@ -79,13 +78,12 @@ export function ProDashboard() {
           <p className="flex items-start gap-3 text-sm">
             <Hourglass className="mt-0.5 size-5 shrink-0" />
             <span>
-              <strong>Your application is under review.</strong> You can explore the dashboard and try the demo requests below. An admin can approve you from the <a href="/admin" className="font-semibold underline">admin dashboard</a>.
+              <strong>Your application is under review.</strong> Once our team approves you, the jobs we assign to you will appear here.
             </span>
           </p>
         </div>
       )}
       {tab === "overview" && <Overview mine={mine} onTab={setTab} />}
-      {tab === "requests" && <Requests requests={requests} />}
       {tab === "schedule" && <Schedule mine={mine} />}
       {tab === "availability" && <Availability />}
       {tab === "earnings" && <Earnings mine={mine} />}
@@ -127,16 +125,16 @@ function JobRow({ b, actions }: { b: Booking; actions?: React.ReactNode }) {
 function Overview({ mine, onTab }: { mine: Booking[]; onTab: (t: Tab) => void }) {
   const pro = useCurrentPro()!;
   const upcoming = mine.filter((b) => b.status === "confirmed" && hoursUntil(b) > -4).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
-  const requests = mine.filter((b) => b.status === "pending");
+  const thisWeek = upcoming.filter((b) => hoursUntil(b) <= 7 * 24).length;
   const month = toISODate(new Date()).slice(0, 7);
   const monthEarn = mine.filter((b) => (b.status === "completed" || b.status === "confirmed") && b.date.startsWith(month)).reduce((s, b) => s + b.pricing.total * PRO_SHARE, 0);
   const target = 1600;
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="New requests" value={requests.length} icon={Inbox} hint="Respond within 24h" />
+        <StatCard label="Jobs in the next 7 days" value={thisWeek} icon={Inbox} hint="Assigned by the Ginnara team" />
         <StatCard label="Upcoming jobs" value={upcoming.length} icon={CalendarDays} tone="sky" />
-        <StatCard label="Earnings this month" value={gbp(Math.round(monthEarn))} icon={PoundSterling} tone="mint" hint="Confirmed + completed (demo)" />
+        <StatCard label="Earnings this month" value={gbp(Math.round(monthEarn))} icon={PoundSterling} tone="mint" hint="Confirmed + completed" />
         <StatCard label="Rating" value={pro.rating ? pro.rating.toFixed(2) : "New"} icon={Star} tone="sun" hint={`${pro.jobs} cleans completed`} />
       </div>
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
@@ -146,7 +144,7 @@ function Overview({ mine, onTab }: { mine: Booking[]; onTab: (t: Tab) => void })
               <JobRow b={upcoming[0]} actions={<StatusBadge status="confirmed" />} />
             </ul>
           ) : (
-            <EmptyState title="No confirmed jobs" description="Accept a booking request to fill your schedule." action={<Button onClick={() => onTab("requests")}>See requests</Button>} />
+            <EmptyState title="No upcoming jobs" description="The Ginnara team will assign jobs to you here. Keep your availability up to date so we can match you." action={<Button onClick={() => onTab("availability")}>Update availability</Button>} />
           )}
         </Panel>
         <Panel title="Monthly goal">
@@ -154,90 +152,15 @@ function Overview({ mine, onTab }: { mine: Booking[]; onTab: (t: Tab) => void })
             {gbp(Math.round(monthEarn))} <span className="text-base font-semibold text-muted">/ {gbp(target)}</span>
           </p>
           <ProgressBar value={(monthEarn / target) * 100} className="mt-4" />
-          <p className="mt-3 text-sm text-ink-soft">Accept {Math.max(0, Math.ceil((target - monthEarn) / 60))} more average jobs to hit your goal.</p>
+          <p className="mt-3 text-sm text-ink-soft">About {Math.max(0, Math.ceil((target - monthEarn) / 60))} more average jobs to hit your goal.</p>
         </Panel>
       </div>
-      <Panel title={`Booking requests (${requests.length})`} action={requests.length > 0 && <Button size="sm" onClick={() => onTab("requests")}>Respond</Button>}>
-        {requests.length ? (
-          <ul className="space-y-3">
-            {requests.slice(0, 3).map((b) => (
-              <JobRow key={b.ref} b={b} actions={<Badge tone="warning">Awaiting reply</Badge>} />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted">You&apos;re all caught up.</p>
-        )}
-      </Panel>
     </div>
   );
 }
 
-function Requests({ requests }: { requests: Booking[] }) {
-  const pro = useCurrentPro()!;
-  const { success, info } = useToast();
-  const [view, setView] = useState<Booking | null>(null);
-  const [rejecting, setRejecting] = useState<Booking | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  return (
-    <Panel title="Booking requests" action={<Button size="sm" variant="soft" onClick={() => { seedRequestsForPro(pro, 2); info("2 new demo requests added"); }}>Simulate new requests</Button>}>
-      <DemoNote className="mb-5">These are demo booking requests. Accepting or rejecting updates the booking in this browser and in the admin dashboard.</DemoNote>
-      {requests.length === 0 ? (
-        <EmptyState icon={<Inbox className="size-6" />} title="No pending requests" description="New requests appear here. Use “Simulate new requests” to try the flow again." />
-      ) : (
-        <ul className="space-y-3">
-          {requests.map((b) => (
-            <JobRow
-              key={b.ref}
-              b={b}
-              actions={
-                <>
-                  <Button size="sm" variant="ghost" onClick={() => setView(b)}>
-                    Details
-                  </Button>
-                  <Button size="sm" variant="outline" icon={<X className="size-4" />} onClick={() => setRejecting(b)}>
-                    Reject
-                  </Button>
-                  <Button
-                    size="sm"
-                    loading={busy === b.ref}
-                    icon={<CheckCircle2 className="size-4" />}
-                    onClick={async () => {
-                      setBusy(b.ref);
-                      await sleep(600);
-                      acceptRequest(b.ref, pro.id);
-                      setBusy(null);
-                      success("Booking accepted", `${b.serviceName} on ${formatDate(b.date)} is in your schedule.`);
-                    }}
-                  >
-                    Accept
-                  </Button>
-                </>
-              }
-            />
-          ))}
-        </ul>
-      )}
-      <Modal open={!!view} onClose={() => setView(null)} title="Request details" size="lg">
-        {view && <BookingDetails booking={view} compact />}
-      </Modal>
-      <ConfirmDialog
-        open={!!rejecting}
-        onClose={() => setRejecting(null)}
-        title="Reject this request?"
-        description="We'll offer it to another pro nearby. Rejecting often can lower your visibility."
-        confirmLabel="Reject request"
-        onConfirm={() => {
-          if (rejecting) rejectRequest(rejecting.ref, pro.id);
-          info("Request rejected", "It's been passed to another pro.");
-        }}
-      />
-    </Panel>
-  );
-}
-
 function Schedule({ mine }: { mine: Booking[] }) {
-  const pro = useCurrentPro()!;
-  const { success } = useToast();
+  const { success, error } = useToast();
   const [filter, setFilter] = useState<"upcoming" | "completed">("upcoming");
   const [view, setView] = useState<Booking | null>(null);
   const upcoming = mine.filter((b) => b.status === "confirmed").sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
@@ -263,9 +186,13 @@ function Schedule({ mine }: { mine: Booking[] }) {
                     <Button
                       size="sm"
                       variant="dark"
-                      onClick={() => {
-                        completeJob(b.ref, pro.id);
-                        success("Job marked as completed", "Payment will be included in Friday's payout (demo).");
+                      onClick={async () => {
+                        try {
+                          await completeJob(b.ref);
+                          success("Job marked as completed", "It will be included in your next payout.");
+                        } catch (e) {
+                          error("Couldn't update", e instanceof Error ? e.message : "Please try again.");
+                        }
                       }}
                     >
                       Mark completed

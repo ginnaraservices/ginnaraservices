@@ -1,4 +1,4 @@
-import type { BookingOptions, Coupon, PriceBreakdown, Service, SiteSettings } from "@/types";
+import type { BookingOptions, Coupon, PriceBreakdown, Service, ServiceExtra, SiteSettings } from "@/types";
 import { DEFAULT_SETTINGS } from "@/data/mock-settings";
 import { extraById } from "./extras";
 import { round2 } from "./utils";
@@ -42,13 +42,14 @@ export function calculatePrice(
   options: BookingOptions,
   settings: SiteSettings = DEFAULT_SETTINGS,
   coupon?: { code: string; coupons: Coupon[] },
+  extrasList?: ServiceExtra[],
 ): PriceBreakdown {
   const pkg = service.packages?.find((p) => p.id === options.packageId) ?? service.packages?.[0];
   const rate = rateFor(service, options.frequency);
   // Fixed-price packages (e.g. Airbnb) charge the package price instead of hours × rate
   const base = pkg ? pkg.price : round2(options.hours * rate);
   const extrasLines = options.extras
-    .map((id) => extraById(id))
+    .map((id) => (extrasList ? extrasList.find((e) => e.id === id) : extraById(id)))
     .filter((e): e is NonNullable<typeof e> => Boolean(e))
     .map((e) => ({ label: e.label, price: e.price }));
   const extrasTotal = extrasLines.reduce((s, e) => s + e.price, 0);

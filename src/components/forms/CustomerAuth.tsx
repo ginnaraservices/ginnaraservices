@@ -9,13 +9,11 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
-import { DemoNote } from "@/components/common/ui";
-import { DEMO_CREDENTIALS } from "@/data/mock-users";
 import { useStore } from "@/hooks/useStore";
 import { loginCustomer, registerCustomer } from "@/lib/auth";
 import { parseAddress } from "@/lib/address";
 import { emailField, loginSchema, passwordField, type LoginValues } from "@/lib/validation";
-import { cn, sleep } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const safeNext = (n: string | null) => (n && n.startsWith("/") && !n.startsWith("//") ? n : "/account");
 
@@ -110,13 +108,12 @@ export function LoginForm() {
   const params = useSearchParams();
   const { success } = useToast();
   const [authError, setAuthError] = useState("");
-  const { register, handleSubmit, formState, setValue } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
+  const { register, handleSubmit, formState } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
   const next = params.get("next");
 
   const onSubmit = handleSubmit(async (v) => {
     setAuthError("");
-    await sleep(500);
-    const res = loginCustomer(v.email, v.password);
+    const res = await loginCustomer(v.email, v.password);
     if (!res.ok) return setAuthError(res.error);
     success(`Welcome back, ${res.customer.firstName ?? res.customer.name.split(" ")[0]}!`);
     router.push(safeNext(next));
@@ -149,24 +146,6 @@ export function LoginForm() {
       </p>
       <OrDivider />
       <GoogleButton label="Connect with Google" />
-
-      <div className="mt-10 rounded-2xl border border-dashed border-line p-4 text-sm text-ink-soft">
-        <p className="font-semibold text-ink">Demo account</p>
-        <p className="mt-1">
-          {DEMO_CREDENTIALS.customer.email} · {DEMO_CREDENTIALS.customer.password}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            setValue("email", DEMO_CREDENTIALS.customer.email, { shouldValidate: true });
-            setValue("password", DEMO_CREDENTIALS.customer.password, { shouldValidate: true });
-          }}
-          className="mt-2 font-semibold text-brand underline underline-offset-2"
-        >
-          Fill demo credentials
-        </button>
-      </div>
-      <DemoNote className="mt-4">Frontend-only sign-in stored in your browser — not secure production authentication.</DemoNote>
     </AuthShell>
   );
 }
@@ -241,11 +220,10 @@ export function RegisterForm() {
 
   const onSubmit = handleSubmit(async (v) => {
     setAuthError("");
-    await sleep(600);
     const national = v.phone.replace(/[\s()-]/g, "").replace(/^0/, "");
     const phone = `${v.dial} ${national.slice(0, 4)} ${national.slice(4)}`.trim();
     const addr = parseAddress(v.address, { requireCoverage: false });
-    const res = registerCustomer({
+    const res = await registerCustomer({
       title: v.title,
       firstName: v.firstName,
       lastName: v.lastName,
@@ -256,7 +234,7 @@ export function RegisterForm() {
       address: addr.ok ? { street: addr.address.street, city: addr.address.city, postcode: addr.address.postcode, unit: addr.address.unit } : undefined,
     });
     if (!res.ok) return setAuthError(res.error);
-    success("Welcome to Ginnara!", "Your account is ready. Any bookings made with this email are now linked.");
+    success("Welcome to Ginnara!", "Your account is ready.");
     router.push(safeNext(params.get("next")));
   });
 

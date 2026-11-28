@@ -1,10 +1,10 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, KeyRound, Mail, MailCheck } from "lucide-react";
+import { ArrowLeft, Mail, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/common/Button";
@@ -12,9 +12,8 @@ import { Input } from "@/components/common/Field";
 import { useToast } from "@/components/common/Toast";
 import { Photo } from "@/components/common/ui";
 import { IMG } from "@/data/images";
-import { customerExists, resetCustomerPassword } from "@/lib/auth";
+import { exchangeRecoveryCode, sendPasswordReset, updatePassword } from "@/lib/auth";
 import { emailField, passwordField } from "@/lib/validation";
-import { sleep } from "@/lib/utils";
 
 export function AuthLayout({ title, subtitle, children, image = IMG.coupleKitchen, quote }: { title: string; subtitle?: ReactNode; children: ReactNode; image?: string; quote?: string }) {
   return (
@@ -41,11 +40,24 @@ export function ForgotPasswordForm() {
   const [stage, setStage] = useState<"email" | "sent" | "reset">("email");
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
+  const [linkError, setLinkError] = useState("");
   const [loading, setLoading] = useState(false);
   const resetForm = useForm<z.infer<typeof resetSchema>>({ resolver: zodResolver(resetSchema) });
 
+  // Opened from the reset email: swap the one-time code for a session, then ask for the new password
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("code");
+    if (!code) return;
+    void exchangeRecoveryCode(code).then((err) => {
+      window.history.replaceState(null, "", "/forgot-password");
+      if (err) setLinkError(err);
+      else setStage("reset");
+    });
+  }, []);
+
   return (
     <AuthLayout title={stage === "reset" ? "Choose a new password" : "Reset your password"} subtitle={stage === "email" ? "Enter your email and we'll send you a reset link." : undefined} image={IMG.livingFire} quote="“Support sorted my booking in minutes. Lovely people.”">
+      {linkError && <p className="mb-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">{linkError}</p>}
       {stage === "email" && (
         <form
           noValidate
@@ -55,8 +67,9 @@ export function ForgotPasswordForm() {
             if (!r.success) return setEmailError(r.error.issues[0].message);
             setEmailError("");
             setLoading(true);
-            await sleep(800);
+            const err = await sendPasswordReset(email);
             setLoading(false);
+            if (err && /rate|limit|seconds/i.test(err)) return setEmailError("Please wait a minute before requesting another link.");
             setStage("sent");
           }}
           className="space-y-5"
@@ -73,24 +86,17 @@ export function ForgotPasswordForm() {
             <MailCheck className="size-7" />
           </span>
           <h2 className="mt-4 text-xl font-extrabold">Check your inbox</h2>
-          <p className="mt-2 text-sm text-ink-soft">If an account exists for {email}, we&apos;ve sent a reset link. (Demo: no email is sent.)</p>
-          {customerExists(email) ? (
-            <Button className="mt-5 w-full" icon={<KeyRound className="size-4" />} onClick={() => setStage("reset")}>
-              Simulate opening the reset link
-            </Button>
-          ) : (
-            <p className="mt-4 rounded-2xl bg-cream px-4 py-3 text-sm">No demo account uses this email. <Link href="/register" className="font-semibold underline">Create one</Link>.</p>
-          )}
+          <p className="mt-2 text-sm text-ink-soft">If an account exists for {email}, we&apos;ve sent a link to reset your password. Open it in this browser.</p>
         </div>
       )}
       {stage === "reset" && (
         <form
           noValidate
           onSubmit={resetForm.handleSubmit(async (v) => {
-            await sleep(600);
-            resetCustomerPassword(email, v.password);
-            success("Password updated", "Sign in with your new password.");
-            router.push("/login");
+            const err = await updatePassword(v.password);
+            if (err) return resetForm.setError("password", { message: err });
+            success("Password updated", "You're signed in with your new password.");
+            router.push("/account");
           })}
           className="space-y-5"
         >

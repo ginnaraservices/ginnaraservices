@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { read, readServer, subscribe, type Store, type StoreKey } from "@/lib/storage";
+import { isReady, read, readServer, subscribe, type Store, type StoreKey } from "@/lib/storage";
 
 export function useStore<K extends StoreKey>(key: K): Store[K] {
   return useSyncExternalStore(
@@ -13,13 +13,21 @@ export function useStore<K extends StoreKey>(key: K): Store[K] {
 
 const noopSubscribe = () => () => {};
 
-/** false during SSR + hydration, true afterwards — use to avoid flashing session-dependent UI */
-export function useHydrated() {
+/** false during SSR + hydration, true once mounted in the browser (UI-only: portals, local preferences). */
+export function useMounted() {
   return useSyncExternalStore(
     noopSubscribe,
     () => true,
     () => false,
   );
+}
+
+/**
+ * true once the visitor's login state and data have loaded from Supabase.
+ * Use before showing or redirecting on session-dependent UI.
+ */
+export function useHydrated() {
+  return useSyncExternalStore(subscribe, isReady, () => false);
 }
 
 export function useSession() {

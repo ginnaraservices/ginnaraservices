@@ -1,6 +1,8 @@
 "use client";
 
-import { ArrowRight, CalendarDays, CalendarPlus, Inbox, PoundSterling, UserCog, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, CalendarPlus, Inbox, PoundSterling, UserCog, Users } from "lucide-react";
+import { isUrgent, needsPartner } from "@/lib/assign";
+import { POLICY } from "@/lib/policy";
 import Link from "next/link";
 import type { AdminRole } from "@/types";
 import { Button } from "@/components/common/Button";
@@ -46,10 +48,20 @@ export function Dashboard({ onTab, role }: { onTab: (t: AdminSection) => void; r
     { label: "View reports", section: "reports", icon: PoundSterling },
   ];
 
+  const waiting = bookings.filter(needsPartner);
+  const urgent = waiting.filter(isUrgent);
+
   return (
     <div className="space-y-6">
+      {waiting.length > 0 && (
+        <a href="#bookings" className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold ${urgent.length ? "bg-danger/10 text-danger" : "bg-sun/30 text-ink"}`}>
+          <AlertTriangle className="size-5 shrink-0" />
+          {waiting.length} booking{waiting.length > 1 ? "s are" : " is"} waiting for a partner
+          {urgent.length ? ` — ${urgent.length} start${urgent.length > 1 ? "" : "s"} within ${POLICY.confirmWithinHours} hours` : ""}. Assign now <ArrowRight className="size-4" />
+        </a>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total bookings" value={bookings.length} icon={CalendarDays} hint={`${bookings.filter((b) => b.status === "pending").length} awaiting confirmation`} />
+        <StatCard label="Total bookings" value={bookings.length} icon={CalendarDays} hint={`${waiting.length} waiting for a partner`} />
         <StatCard label="Revenue (all time)" value={gbp(Math.round(revenue))} icon={PoundSterling} tone="mint" hint={`${gbp(Math.round(monthRevenue))} this month · demo data`} />
         <StatCard label="Customers" value={customers.length} icon={Users} tone="sky" hint={`${customers.filter((c) => c.status === "active").length} active accounts`} />
         <StatCard label="Professionals" value={pros.length} icon={UserCog} tone="sun" hint={`${pros.filter((p) => p.status === "pending").length} waiting for approval`} />
