@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     template: "%s | Ginnara Cleaning",
   },
   icons: { icon: "/ginnara-logo.webp", apple: "/ginnara-logo.webp" },
-  description: "Book vetted, insured home cleaners in minutes. Residential, office, deep, move-in/move-out and special event cleaning in London and across the UK.",
+  description: "Book vetted, insured home cleaners in minutes. Residential, office, deep, move-in/move-out and special event cleaning across London.",
 };
 
 export const viewport: Viewport = {

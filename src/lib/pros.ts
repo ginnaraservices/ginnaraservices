@@ -6,7 +6,7 @@ import { completeJobAction } from "./actions/pros";
 import { AVATARS } from "@/data/images";
 
 /** Cleaner application: creates the login + a pending profile on the server, then signs in. */
-export async function registerPro(data: Omit<Pro, "id" | "rating" | "jobs" | "status" | "createdAt" | "blockedDates" | "avatar"> & { avatar?: string }) {
+export async function registerPro(data: Omit<Pro, "id" | "rating" | "jobs" | "status" | "createdAt" | "blockedDates" | "avatar"> & { avatar?: string; website?: string }) {
   const res = await registerProAction(data);
   if (!res.ok) return res;
   const { error } = await supabaseBrowser().auth.signInWithPassword({ email: data.email.trim().toLowerCase(), password: data.password });

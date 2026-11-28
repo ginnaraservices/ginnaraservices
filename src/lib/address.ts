@@ -1,5 +1,5 @@
 import { CITIES, DEMO_POSTCODES } from "@/data/mock-cities";
-import { coveredAreaNames, isCovered, normalisePostcode, outwardArea } from "./validation";
+import { coverageMessage, isCovered, normalisePostcode, outwardArea } from "./validation";
 
 const POSTCODE_ANYWHERE = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i;
 
@@ -50,7 +50,7 @@ export function parseAddress(input: string, opts: { requireCoverage?: boolean } 
   const city = rest[rest.length - 1] || CITIES.find((c) => c.postcodes.includes(outwardArea(postcode)))?.name || "";
   if (!city) return { ok: false, error: "Add your town or city." };
   if (opts.requireCoverage !== false && !isCovered(postcode)) {
-    return { ok: false, error: `Sorry, we don't cover ${outwardArea(postcode)} postcodes yet (we currently cover: ${coveredAreaNames().join(", ") || "no areas"}).` };
+    return { ok: false, error: coverageMessage(postcode) };
   }
   const unit = [...unitParts, ...(rest.length > 1 ? rest.slice(0, -1) : [])].join(", ");
   return { ok: true, address: { street, city, postcode, unit, full: formatFull({ street, city, postcode, unit }) } };

@@ -84,19 +84,6 @@ export const CITIES: City[] = [
     highlight: "Office cleaning in the Baltic Triangle",
   },
   {
-    slug: "croydon",
-    name: "Croydon",
-    region: "South London",
-    image: IMG.livingBright,
-    pros: 140,
-    avgRating: 4.8,
-    hourlyFrom: 16.5,
-    postcodes: ["CR", "SE", "SM"],
-    areas: ["South Croydon", "Purley", "Addiscombe", "Thornton Heath", "Shirley"],
-    intro: "Busy Croydon households book Ginnara for reliable weekly help close to home.",
-    highlight: "Same-day cleaning available most weekdays",
-  },
-  {
     slug: "milton-keynes",
     name: "Milton Keynes",
     region: "Buckinghamshire",
@@ -125,6 +112,6 @@ export const DEMO_POSTCODES = [
   { postcode: "BS8 1QU", area: "Clifton, Bristol" },
   { postcode: "LS6 3HN", area: "Headingley, Leeds" },
   { postcode: "L25 5JF", area: "Woolton, Liverpool" },
-  { postcode: "CR0 1NX", area: "Croydon" },
+  { postcode: "CR0 1NX", area: "Croydon, London" },
   { postcode: "MK9 2FP", area: "Central Milton Keynes" },
 ];

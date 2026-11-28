@@ -8,9 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { Logo } from "./Logo";
 import { LinkButton } from "@/components/common/Button";
 import { Photo } from "@/components/common/ui";
-import { useActiveServices, useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
+import { useActiveServices, useCities, useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
 import { logoutCustomer } from "@/lib/auth";
-import { CITIES } from "@/data/mock-cities";
 import { priceLabel } from "@/lib/services";
 import { cn, initials } from "@/lib/utils";
 import { serviceHref } from "@/lib/routes";
@@ -51,6 +50,7 @@ export function AnnouncementBar() {
 
 function ServicesMenu({ onNavigate }: { onNavigate: () => void }) {
   const services = useActiveServices();
+  const cities = useCities();
   const cleaning = services.filter((s) => s.kind !== "trade");
   const other = services.filter((s) => s.kind === "trade");
   return (
@@ -91,12 +91,13 @@ function ServicesMenu({ onNavigate }: { onNavigate: () => void }) {
       </div>
       <div className="flex flex-col justify-between bg-cream p-6">
         <div>
-          <p className="mb-3 text-xs font-bold tracking-[0.14em] text-muted uppercase">Top cities</p>
+          <p className="mb-3 text-xs font-bold tracking-[0.14em] text-muted uppercase">Where we clean</p>
           <ul className="space-y-1.5">
-            {CITIES.slice(0, 6).map((c) => (
+            {cities.map((c) => (
               <li key={c.slug}>
-                <Link href={`/cleaning/${c.slug}`} onClick={onNavigate} className="text-[15px] font-medium text-ink hover:text-brand">
-                  Cleaners in {c.name}
+                <Link href={`/cleaning/${c.slug}`} onClick={onNavigate} className={cn("flex items-center gap-2 text-[15px] font-medium hover:text-brand", c.open ? "text-ink" : "text-muted")}>
+                  {c.open ? `Cleaners in ${c.name}` : c.name}
+                  {!c.open && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-ink-soft">Coming soon</span>}
                 </Link>
               </li>
             ))}
@@ -221,7 +222,7 @@ export function Header() {
             <nav className="hidden items-center gap-6 lg:flex xl:gap-8" aria-label="Main">
               <div className="relative" onMouseEnter={openMenu} onMouseLeave={scheduleClose}>
                 <button aria-expanded={menuOpen} aria-haspopup="true" onClick={() => setMenuOpen((o) => !o)} className={cn(navLink, "flex items-center gap-1")}>
-                  Cleaning services <ChevronDown className={cn("size-4 transition", menuOpen && "rotate-180")} />
+                  Our services <ChevronDown className={cn("size-4 transition", menuOpen && "rotate-180")} />
                 </button>
                 <AnimatePresence>
                   {menuOpen && (
@@ -307,7 +308,7 @@ function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
             </div>
             <nav className="flex-1 overflow-y-auto p-3">
               <button className={cn(item, "w-full")} onClick={() => setServicesOpen((o) => !o)} aria-expanded={servicesOpen}>
-                Cleaning services <ChevronDown className={cn("size-5 transition", servicesOpen && "rotate-180")} />
+                Our services <ChevronDown className={cn("size-5 transition", servicesOpen && "rotate-180")} />
               </button>
               {servicesOpen && (
                 <div className="mb-2 grid gap-0.5 pl-3">

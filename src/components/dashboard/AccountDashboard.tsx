@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { submitReviewAction } from "@/lib/actions/public";
 import { CalendarClock, CalendarDays, CalendarX, CheckCircle2, Home, LayoutDashboard, LogOut, MapPin, Pencil, Plus, Settings, Sparkles, Star, Trash2, User, Wallet } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,10 +19,9 @@ import { StatCard, Panel } from "./DashboardShell";
 import { useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
 import { logoutCustomer, updatePassword, verifyPassword } from "@/lib/auth";
 import { deleteMyAccountAction } from "@/lib/actions/auth";
-import { notify } from "@/lib/admin";
 import { cancelBooking, cancellationTerms, canReschedule, isUpcoming, POLICY, POLICY_LINES, rescheduleBooking } from "@/lib/bookings";
-import { insert, patch } from "@/lib/storage";
-import { addressSchema, emailField, nameField, passwordField, phoneField, type AddressValues } from "@/lib/validation";
+import { patch, upsertLocal } from "@/lib/storage";
+import { addressSchema, nameField, passwordField, phoneField, type AddressValues } from "@/lib/validation";
 import { cn, formatDate, gbp2, initials, sleep, uid } from "@/lib/utils";
 import { bookingHref } from "@/lib/routes";
 
@@ -191,7 +191,6 @@ function Overview({ onTab }: { onTab: (t: Tab) => void }) {
 
 function Bookings({ initialRef }: { initialRef: string | null }) {
   const mine = useMyBookings();
-  const customer = useCurrentCustomer()!;
   const { success, error } = useToast();
   const [filter, setFilter] = useState<"upcoming" | "past" | "cancelled">("upcoming");
   const [viewRef, setViewRef] = useState<string | null>(initialRef);
@@ -323,7 +322,7 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
 
       {rescheduling && <RescheduleModal booking={rescheduling} onClose={() => setRescheduleRef(null)} onCancelInstead={() => { setRescheduleRef(null); setCancelRef(rescheduling.ref); }} />}
 
-      <ReviewModal booking={reviewFor} customerName={customer.name} onClose={() => setReviewFor(null)} />
+      <ReviewModal booking={reviewFor} onClose={() => setReviewFor(null)} />
     </Panel>
   );
 }
@@ -403,15 +402,13 @@ export function PolicyList({ className }: { className?: string }) {
   );
 }
 
-function ReviewModal({ booking, customerName, onClose }: { booking: Booking | null; customerName: string; onClose: () => void }) {
+function ReviewModal({ booking, onClose }: { booking: Booking | null; onClose: () => void }) {
   const [rating, setRating] = useState(5);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
-  const pros = useStore("pros");
   const { success } = useToast();
   if (!booking) return null;
-  const pro = pros.find((p) => p.id === booking.proId);
   return (
     <Modal
       open
@@ -420,10 +417,11 @@ function ReviewModal({ booking, customerName, onClose }: { booking: Booking | nu
       description={`${booking.serviceName} · ${formatDate(booking.date)}`}
       footer={
         <Button
-          onClick={() => {
+          onClick={async () => {
             if (title.trim().length < 3 || text.trim().length < 10) return setError("Add a short title and at least 10 characters of feedback.");
-            insert("reviews", { id: `rev-${booking.ref}`, name: `${customerName.split(" ")[0]} ${customerName.split(" ")[1]?.[0] ?? ""}.`, rating, title: title.trim(), text: text.trim(), service: booking.serviceName, city: booking.address.city, date: new Date().toISOString().slice(0, 10), proName: pro ? `${pro.name.split(" ")[0]} ${pro.name.split(" ")[1]?.[0]}.` : "Ginnara pro", proId: booking.proId, customerId: booking.customerId, published: false });
-            notify({ type: "review", title: "Review awaiting approval", body: `${rating}★ review for ${booking.serviceName} from ${customerName}.`, section: "reviews" });
+            const res = await submitReviewAction({ ref: booking.ref, rating, title, text });
+            if (!res.ok) return setError(res.error);
+            if (res.review) upsertLocal("reviews", res.review);
             success("Thanks for your review!", "It'll appear once approved by our team.");
             setTitle("");
             setText("");
@@ -537,28 +535,25 @@ function AddressModal({ initial, onClose, onSave }: { initial?: Address; onClose
   );
 }
 
-const profileSchema = z.object({ name: nameField, email: emailField, phone: phoneField });
+const profileSchema = z.object({ name: nameField, phone: phoneField });
 
 function Profile() {
   const customer = useCurrentCustomer()!;
-  const customers = useStore("customers");
   const { success } = useToast();
-  const { register, handleSubmit, formState, setError, reset } = useForm<z.infer<typeof profileSchema>>({ resolver: zodResolver(profileSchema), defaultValues: { name: customer.name, email: customer.email, phone: customer.phone } });
+  const { register, handleSubmit, formState, reset } = useForm<z.infer<typeof profileSchema>>({ resolver: zodResolver(profileSchema), defaultValues: { name: customer.name, phone: customer.phone } });
   return (
     <Panel title="Personal information">
       <form
         noValidate
         className="grid max-w-2xl gap-5 sm:grid-cols-2"
         onSubmit={handleSubmit(async (v) => {
-          if (customers.some((c) => c.id !== customer.id && c.email.toLowerCase() === v.email.toLowerCase())) return setError("email", { message: "Another account already uses this email" });
-          await sleep(500);
           patch("customers", (c) => c.id === customer.id, v);
           reset(v);
           success("Profile saved");
         })}
       >
         <Input label="Full name" wrapClassName="sm:col-span-2" error={formState.errors.name?.message} {...register("name")} />
-        <Input label="Email" type="email" error={formState.errors.email?.message} {...register("email")} />
+        <Input label="Email" type="email" value={customer.email} readOnly disabled hint="Your email is your login and can't be changed here. Contact us if you need to update it." />
         <Input label="Phone" type="tel" error={formState.errors.phone?.message} {...register("phone")} />
         <div className="flex items-center gap-3 sm:col-span-2">
           <Button type="submit" loading={formState.isSubmitting} disabled={!formState.isDirty}>

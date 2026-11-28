@@ -45,6 +45,7 @@ export async function registerCustomer(data: {
   password: string;
   marketing?: boolean;
   address?: Omit<Address, "id" | "label">;
+  website?: string;
 }): Promise<{ ok: true; customer: Customer } | Fail> {
   const res = await registerCustomerAction(data);
   if (!res.ok) return res;

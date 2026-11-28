@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Honeypot } from "@/components/common/Honeypot";
 import { Camera, Check, Lock, Mail, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -86,6 +87,7 @@ export function AvatarUpload({ value, onChange }: { value: string; onChange: (v:
 }
 
 export function ProRegisterForm() {
+  const [hp, setHp] = useState("");
   const router = useRouter();
   const services = useActiveServices();
   const { success } = useToast();
@@ -99,7 +101,7 @@ export function ProRegisterForm() {
 
   const onSubmit = handleSubmit(async (v) => {
     setErr("");
-    const res = await registerPro({ name: v.name, email: v.email, phone: v.phone, postcode: normalisePostcode(v.postcode), services: v.services, experience: v.experience, qualifications: v.qualifications, availability: v.availability, bio: v.bio, password: v.password, avatar });
+    const res = await registerPro({ name: v.name, email: v.email, phone: v.phone, postcode: normalisePostcode(v.postcode), services: v.services, experience: v.experience, qualifications: v.qualifications, availability: v.availability, bio: v.bio, password: v.password, avatar, website: hp });
     if (!res.ok) return setErr(res.error);
     success("Application submitted!", "We'll review it and let you know. You can sign in to your dashboard any time.");
     router.push("/pro/dashboard");
@@ -113,7 +115,8 @@ export function ProRegisterForm() {
         <p className="text-sm font-bold tracking-wider text-brand uppercase">Pro application</p>
         <h1 className="mt-2 text-4xl font-extrabold sm:text-5xl">Join Ginnara as a cleaning pro</h1>
         <p className="mt-3 text-ink-soft">Takes about 5 minutes. Already applied? <Link href="/pro/login" className="font-semibold text-brand underline">Sign in</Link></p>
-        <form onSubmit={onSubmit} noValidate className="mt-8 space-y-6">
+        <form onSubmit={onSubmit} noValidate className="relative mt-8 space-y-6">
+          <Honeypot value={hp} onChange={setHp} />
           <section className={section}>
             <h2 className="mb-5 text-xl font-extrabold">1. About you</h2>
             <div className="grid gap-5 sm:grid-cols-2">

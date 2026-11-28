@@ -1,13 +1,16 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Ban, ChevronLeft, ClipboardCheck, CreditCard, Loader2, MapPin, PawPrint, Shirt, SprayCan, Sparkles, Star } from "lucide-react";
+import { checkCoverageAction } from "@/lib/actions/postcode";
+import { isCovered } from "@/lib/validation";
+import { ArrowRight, Ban, ChevronLeft, ClipboardCheck, CreditCard, Headset, HeartHandshake, Loader2, MapPin, PawPrint, RefreshCw, Shirt, SprayCan, Sparkles, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import type { Service } from "@/types";
 import { Modal } from "@/components/common/Modal";
+import { Button } from "@/components/common/Button";
 import { useToast } from "@/components/common/Toast";
 import { Photo } from "@/components/common/ui";
 import { LogoMark } from "@/components/layout/Logo";
@@ -20,6 +23,7 @@ import { priceLabel as servicePriceLabel } from "@/lib/services";
 import { clearDraft, createBooking, emptyDraft, formatHours, loadDraft, saveDraft, type BookingDraft } from "@/lib/bookings";
 import { DEMO_ADDRESSES, formatFull, parseAddress } from "@/lib/address";
 import { extraById } from "@/lib/extras";
+import { POLICY } from "@/lib/policy";
 import { IMG } from "@/data/images";
 import { emailField, nameField, phoneField } from "@/lib/validation";
 import { addDays, cn, fromISODate, gbp, gbp2, toISODate } from "@/lib/utils";
@@ -84,6 +88,7 @@ export function BookingFlow() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [checkingAddress, setCheckingAddress] = useState(false);
   const [modal, setModal] = useState<"" | "cleaner">("");
 
   const service = services.find((s) => s.slug === draft.serviceSlug);
@@ -115,11 +120,15 @@ export function BookingFlow() {
   const back = () => (index === 0 ? router.push("/") : go(steps[index - 1]));
 
   /* ---------- Step validation ---------- */
-  const next = () => {
+  const next = async () => {
     setError("");
     if (step === "address") {
-      const r = parseAddress(draft.fullAddress);
+      const r = parseAddress(draft.fullAddress, { requireCoverage: false });
       if (!r.ok) return setError(r.error);
+      setCheckingAddress(true);
+      const coverage = await checkCoverageAction(r.address.postcode).catch(() => null);
+      setCheckingAddress(false);
+      if (coverage && coverage.kind !== "covered") return setError(coverage.message);
       update({ fullAddress: r.address.full, address: { street: r.address.street, city: r.address.city, postcode: r.address.postcode, unit: r.address.unit } });
       return goNext();
     }
@@ -207,7 +216,7 @@ export function BookingFlow() {
   return (
     <div className="min-h-dvh bg-white pb-32">
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur">
-        <div className="mx-auto grid h-20 max-w-2xl grid-cols-3 items-center px-5 sm:px-8">
+        <div className={cn("mx-auto grid h-20 grid-cols-3 items-center px-5 sm:px-8", step === "review" ? "max-w-6xl" : "max-w-2xl")}>
           <button type="button" onClick={back} className="flex items-center gap-2 justify-self-start text-[17px] font-bold" disabled={submitting}>
             <ChevronLeft className="size-6" /> Back
           </button>
@@ -227,7 +236,7 @@ export function BookingFlow() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-5 pt-8 sm:px-8 sm:pt-12">
+      <main className={cn("mx-auto px-5 pt-8 sm:px-8 sm:pt-12", step === "review" ? "max-w-6xl" : "max-w-2xl")}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={step} initial={{ opacity: 0, x: dir * 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -24 }} transition={{ duration: 0.2 }}>
             {/* ---------------- ADDRESS ---------------- */}
@@ -241,9 +250,12 @@ export function BookingFlow() {
                 previous={previous}
                 error={error}
                 onSubmit={next}
-                onPickPrevious={(v) => {
-                  const r = parseAddress(v);
+                checking={checkingAddress}
+                onPickPrevious={async (v) => {
+                  const r = parseAddress(v, { requireCoverage: false });
                   if (!r.ok) return setError(r.error);
+                  const coverage = await checkCoverageAction(r.address.postcode).catch(() => null);
+                  if (coverage && coverage.kind !== "covered") return setError(coverage.message);
                   update({ fullAddress: r.address.full, address: { street: r.address.street, city: r.address.city, postcode: r.address.postcode, unit: r.address.unit } });
                   go("session");
                 }}
@@ -511,23 +523,26 @@ export function BookingFlow() {
 
             {/* ---------------- REVIEW ---------------- */}
             {step === "review" && (
-              <>
+              <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start lg:gap-14">
+              <div className="min-w-0">
                 <div className="flex items-center gap-6 border-b border-line pb-6">
                   <span className="relative size-28 shrink-0 overflow-hidden rounded-2xl bg-[#cfcdf7]">
                     <Photo src={IMG.sprayTeal} alt="" fill sizes="112px" />
                   </span>
                   <h1 className="font-display text-[1.75rem] leading-[1.12] font-extrabold sm:text-[2rem]">All good? Book your {service?.kind === "ironing" ? "ironing" : "cleaning"}</h1>
                 </div>
-                <BasketRows draft={draft} service={service} price={price} mode="review" onChange={update} onEdit={(s) => go(s as Step)} />
+                <div className="lg:hidden">
+                  <BasketRows draft={draft} service={service} price={price} mode="review" onChange={update} onEdit={(s) => go(s as Step)} />
+                </div>
 
-                <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8" />
+                <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8 lg:mx-0 lg:h-px lg:bg-line" />
                 <label className="block">
                   <span className="sr-only">Specific requirements</span>
                   <textarea value={draft.notes} onChange={(e) => update({ notes: e.target.value.slice(0, 500) })} rows={3} placeholder="Any specific requirements? If you would feel more comfortable with a female pro, please let us know here." className="w-full rounded-2xl border-2 border-ink px-5 py-4 text-[17px] leading-relaxed placeholder:text-muted focus:border-brand focus:outline-none" />
                 </label>
                 <p className="mt-2 text-[15px] text-muted">Be careful not to disclose medical information.</p>
 
-                <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8" />
+                <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8 lg:mx-0 lg:h-px lg:bg-line" />
                 <div className="relative overflow-hidden rounded-3xl bg-[#cfcdf7] p-7">
                   <div className="absolute top-0 -right-6 h-full w-1/2">
                     <Photo src={IMG.gloveHeart} alt="" fill sizes="300px" className="mix-blend-multiply" />
@@ -540,7 +555,7 @@ export function BookingFlow() {
                   </button>
                 </div>
 
-                <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8" />
+                <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8 lg:mx-0 lg:h-px lg:bg-line" />
                 <h2 className="font-display text-[1.75rem] font-extrabold">Your payment method</h2>
                 <div className="mt-6 space-y-4">
                   <PaymentOption selected={draft.payment === "card"} onSelect={() => { update({ payment: "card" }); setError(""); }} icon={<CreditCard className="size-7 fill-ink text-white" />} label="Card" brands>
@@ -556,7 +571,7 @@ export function BookingFlow() {
                   </PaymentOption>
                 </div>
 
-                <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8" />
+                <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8 lg:mx-0 lg:h-px lg:bg-line" />
                 <ul className="divide-y divide-line">
                   {[
                     { icon: <span className="rounded-md border-2 border-ink px-1.5 font-display text-lg font-black">24h</span>, t: "Free cancellation & rescheduling", d: "Full refund or free reschedule up to 24h before. 50% refund from 24h to 4h before; no refund after that." },
@@ -573,7 +588,7 @@ export function BookingFlow() {
                   ))}
                 </ul>
 
-                <div className="-mx-5 my-6 h-3 bg-[#f4f4f6] sm:-mx-8" />
+                <div className="-mx-5 my-6 h-3 bg-[#f4f4f6] sm:-mx-8 lg:mx-0 lg:h-px lg:bg-line" />
                 <p className="text-[16px] leading-relaxed">
                   By tapping the button below and booking, you accept our{" "}
                   <Link href="/terms" target="_blank" className="underline underline-offset-2">
@@ -594,7 +609,14 @@ export function BookingFlow() {
                   {submitting ? "Booking…" : `Book my ${service?.kind === "ironing" ? "ironing" : "cleaning"}`}
                 </button>
                 <p className="mt-3 text-center text-xs text-muted">Demo booking — no payment is taken.</p>
-              </>
+              </div>
+              <aside className="hidden lg:sticky lg:top-28 lg:block">
+                <div className="rounded-3xl bg-[#f4f4f6] px-7 pt-7 pb-3">
+                  <h2 className="text-center font-display text-[1.6rem] font-extrabold">My basket</h2>
+                  <BasketRows draft={draft} service={service} price={price} mode="review" onChange={update} onEdit={(s) => go(s as Step)} />
+                </div>
+              </aside>
+              </div>
             )}
           </motion.div>
         </AnimatePresence>
@@ -645,25 +667,34 @@ export function BookingFlow() {
         </div>
       </Sheet>
 
-      <Modal open={modal === "cleaner"} onClose={() => setModal("")} title="Who will my cleaner be?">
-        <div className="space-y-4 text-[15px] leading-relaxed text-ink-soft">
-          <p>Once you book, our team assigns a vetted, insured cleaner near {draft.address.city || "you"} at your chosen time — or one of your other preferred times. We&apos;ll confirm your cleaner within 12 hours, and you&apos;ll see their name, photo and rating in your account.</p>
-          <p>
-            <strong className="text-ink">Every pro</strong> passes ID, right-to-work, DBS and reference checks plus a skills interview. For recurring bookings you keep the same pro every visit — or switch any time.
-          </p>
-          <p className="text-xs text-muted">Demo: pro matching is simulated.</p>
-        </div>
+      <Modal open={modal === "cleaner"} onClose={() => setModal("")} title="Who will my cleaner be?" footer={<Button className="mx-auto min-w-48" variant="dark" onClick={() => setModal("")}>Ok, got it!</Button>}>
+        <ul className="divide-y divide-line">
+          {[
+            { icon: <Sparkles className="size-7" />, bg: "bg-sun/30 text-[#b27d00]", t: "A trusted professional", d: <>Every Ginnara cleaner is <strong className="text-ink">vetted</strong>: ID, right-to-work and DBS checks, references and a skills interview.</> },
+            { icon: <HeartHandshake className="size-7" />, bg: "bg-blush/50 text-[#c2185b]", t: "Selected for you", d: <>Our team picks <strong className="text-ink">the best available cleaner</strong> near {draft.address.city || "you"} for your chosen time, and confirms within {POLICY.confirmWithinHours} hours.</> },
+            { icon: <RefreshCw className="size-7" />, bg: "bg-mint/60 text-success", t: "No obligations", d: <>Not happy with your cleaner? Tell us and we&apos;ll arrange <strong className="text-ink">a different cleaner</strong> for your next visit.</> },
+            { icon: <Headset className="size-7" />, bg: "bg-sky/40 text-[#1f5fb0]", t: "Always there for you", d: <>Our team is available <strong className="text-ink">{settings.openingHours}</strong>. Call or WhatsApp us on {settings.supportPhone}.</> },
+          ].map((r) => (
+            <li key={r.t} className="flex items-start gap-5 py-5 first:pt-1">
+              <span className={cn("grid size-14 shrink-0 place-items-center rounded-2xl", r.bg)}>{r.icon}</span>
+              <span>
+                <span className="block text-[17px] font-extrabold">{r.t}</span>
+                <span className="mt-1 block text-[15px] leading-relaxed text-ink-soft">{r.d}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
       </Modal>
     </div>
   );
 }
 
 /* ---------------- Sub-components ---------------- */
-function AddressStep({ value, onChange, previous, error, onSubmit, onPickPrevious }: { value: string; onChange: (v: string) => void; previous: string[]; error: string; onSubmit: () => void; onPickPrevious: (v: string) => void }) {
+function AddressStep({ value, onChange, previous, error, onSubmit, onPickPrevious, checking }: { value: string; onChange: (v: string) => void; previous: string[]; error: string; onSubmit: () => void; onPickPrevious: (v: string) => void; checking?: boolean }) {
   const areas = useStore("locations").filter((l) => l.active).map((l) => l.name);
   const [focused, setFocused] = useState(false);
   const q = value.trim().toLowerCase();
-  const suggestions = q.length >= 2 ? DEMO_ADDRESSES.filter((a) => q.split(/[\s,]+/).filter(Boolean).every((tok) => a.toLowerCase().includes(tok))).slice(0, 5) : [];
+  const suggestions = q.length >= 2 ? DEMO_ADDRESSES.filter((a) => isCovered(a.match(/[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}/)?.[0] ?? "") && q.split(/[\s,]+/).filter(Boolean).every((tok) => a.toLowerCase().includes(tok))).slice(0, 5) : [];
   return (
     <>
       <StepTitle
@@ -725,8 +756,9 @@ function AddressStep({ value, onChange, previous, error, onSubmit, onPickPreviou
           </div>
         )}
         <div className="mt-12 flex justify-center">
-          <button type="submit" className="h-16 rounded-full bg-ink px-10 text-[20px] font-bold text-white transition hover:bg-black">
-            See prices
+          <button type="submit" disabled={checking} className="flex h-16 items-center gap-3 rounded-full bg-ink px-10 text-[20px] font-bold text-white transition hover:bg-black disabled:opacity-70">
+            {checking && <Loader2 className="size-5 animate-spin" />}
+            {checking ? "Checking your area…" : "See prices"}
           </button>
         </div>
         <p className="mt-6 text-center text-xs text-muted">We currently cover: {areas.join(", ")}.</p>

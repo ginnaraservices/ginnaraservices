@@ -92,28 +92,41 @@ export function BasketRows({ draft, service, price, mode, onChange, onEdit }: Pr
 
   return (
     <div>
-      <Row icon={<MapPin className="size-6 fill-ink text-white" strokeWidth={2.2} />} expand={mode === "sheet" ? <>{draft.address.unit && <p className="text-sm text-ink-soft">{draft.address.unit}</p>}{editLink("address", "Change address")}</> : undefined}>
+      <Row
+        icon={<MapPin className="size-6 fill-ink text-white" strokeWidth={2.2} />}
+        expand={
+          mode === "review" ? (
+            <div className="space-y-3">
+              <label className="flex cursor-pointer items-center gap-3">
+                <span className="relative inline-flex">
+                  <input type="checkbox" checked={draft.parking} onChange={(e) => onChange?.({ parking: e.target.checked })} className="peer size-6 cursor-pointer appearance-none rounded-md border-2 border-ink bg-white transition checked:border-brand checked:bg-brand" />
+                  <Check className="pointer-events-none absolute inset-0 m-auto size-4 text-white opacity-0 peer-checked:opacity-100" strokeWidth={3} />
+                </span>
+                <span className="text-[15px]">Free parking nearby</span>
+              </label>
+              <label className="block">
+                <span className="sr-only">Access instructions</span>
+                <textarea
+                  value={draft.accessNotes}
+                  onChange={(e) => onChange?.({ accessNotes: e.target.value.slice(0, 300) })}
+                  placeholder="Where to park? Lift? Entry code?"
+                  rows={2}
+                  className="w-full rounded-xl border-[1.5px] border-ink/60 bg-white px-3 py-2 text-[14px] placeholder:text-muted focus:border-brand focus:outline-none"
+                />
+              </label>
+              {editLink("address", "Change address")}
+            </div>
+          ) : (
+            <>
+              {draft.address.unit && <p className="text-sm text-ink-soft">{draft.address.unit}</p>}
+              {editLink("address", "Change address")}
+            </>
+          )
+        }
+      >
         <p className="text-[17px] leading-snug font-bold">{draft.fullAddress || "Address not entered yet"}</p>
-        {mode === "review" && (
-          <div className="mt-4 space-y-4">
-            <label className="flex cursor-pointer items-center gap-4">
-              <span className="relative inline-flex">
-                <input type="checkbox" checked={draft.parking} onChange={(e) => onChange?.({ parking: e.target.checked })} className="peer size-12 cursor-pointer appearance-none rounded-xl border-2 border-ink bg-white transition checked:border-brand checked:bg-brand" />
-                <Check className="pointer-events-none absolute inset-0 m-auto size-7 text-white opacity-0 peer-checked:opacity-100" strokeWidth={3} />
-              </span>
-              <span className="text-[17px]">Free parking nearby</span>
-            </label>
-            <label className="block">
-              <span className="sr-only">Access instructions</span>
-              <textarea
-                value={draft.accessNotes}
-                onChange={(e) => onChange?.({ accessNotes: e.target.value.slice(0, 300) })}
-                placeholder="Where to park? Lift? Entry code?"
-                rows={2}
-                className="w-full rounded-2xl border-2 border-ink px-5 py-4 text-[16px] placeholder:text-muted focus:border-brand focus:outline-none"
-              />
-            </label>
-          </div>
+        {mode === "review" && (draft.parking || draft.accessNotes) && (
+          <p className="mt-1 text-[14px] text-ink-soft">{[draft.parking && "Free parking nearby", draft.accessNotes && "Access notes added"].filter(Boolean).join(" · ")}</p>
         )}
       </Row>
 

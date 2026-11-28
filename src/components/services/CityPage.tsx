@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BadgeCheck, MapPin, Star, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, Clock, MapPin, Star, Users } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { City } from "@/types";
@@ -10,13 +10,74 @@ import { PostcodeSearch } from "./PostcodeSearch";
 import { ReviewCarousel } from "@/components/common/ReviewCarousel";
 import { Breadcrumbs } from "./ServicePage";
 import { CtaBand, HowItWorks } from "@/components/sections/InfoSections";
-import { useActiveServices, useStore } from "@/hooks/useStore";
-import { CITIES } from "@/data/mock-cities";
+import { useActiveServices, useCities, useStore } from "@/hooks/useStore";
 import { bookingHref, serviceHref } from "@/lib/routes";
 import { isQuoteOnly, priceLabel, quoteMessage, whatsappHref } from "@/lib/services";
 import { cn } from "@/lib/utils";
 
 export function CityPage({ city }: { city: City }) {
+  const cities = useCities();
+  const status = cities.find((c) => c.slug === city.slug);
+  if (status && !status.open) return <ComingSoonCity city={city} />;
+  return <OpenCityPage city={city} />;
+}
+
+/** A city we're not in yet: no booking, just "coming soon" and a pointer to where we clean today */
+function ComingSoonCity({ city }: { city: City }) {
+  const open = useCities().filter((c) => c.open);
+  return (
+    <>
+      <section className="relative isolate overflow-hidden">
+        <div className="absolute inset-0 -z-10">
+          <Photo src={city.image} alt={city.name} fill priority sizes="100vw" className="grayscale-[40%]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/65 to-ink/30" />
+        </div>
+        <div className="container-site py-16 lg:py-28">
+          <Breadcrumbs light items={[{ href: "/domestic-cleaning", label: "Cleaning" }, { label: city.name }]} />
+          <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-sun px-4 py-1.5 text-sm font-bold text-ink">
+            <Clock className="size-4" /> Coming soon
+          </span>
+          <h1 className="mt-4 max-w-3xl text-[2.6rem] leading-[1] font-extrabold text-balance text-white sm:text-6xl">Ginnara is coming to {city.name}</h1>
+          <p className="mt-4 max-w-xl text-lg text-white/90">
+            We&apos;re not taking bookings in {city.name} yet. Right now we clean homes across {open.map((c) => c.name).join(" and ") || "London"} — {city.name} is next on our list.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            {open[0] && (
+              <LinkButton href={`/cleaning/${open[0].slug}`} size="lg">
+                Cleaning in {open[0].name}
+              </LinkButton>
+            )}
+            <LinkButton href="/domestic-cleaning" size="lg" variant="outline" className="border-white text-white hover:bg-white hover:text-ink">
+              Our services
+            </LinkButton>
+          </div>
+        </div>
+      </section>
+      <OtherCities current={city.slug} />
+    </>
+  );
+}
+
+function OtherCities({ current }: { current: string }) {
+  const cities = useCities().filter((c) => c.slug !== current);
+  if (!cities.length) return null;
+  return (
+    <section className="py-16">
+      <div className="container-site">
+        <h2 className="mb-5 text-2xl font-extrabold">Where we clean</h2>
+        <div className="flex flex-wrap gap-2">
+          {cities.map((c) => (
+            <LinkButton key={c.slug} href={`/cleaning/${c.slug}`} variant="soft" size="sm">
+              {c.open ? `Cleaners in ${c.name}` : `${c.name} · coming soon`}
+            </LinkButton>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function OpenCityPage({ city }: { city: City }) {
   const params = useSearchParams();
   const highlight = params.get("service") ?? "";
   const services = useActiveServices().filter((s) => s.kind !== "trade");
@@ -29,7 +90,7 @@ export function CityPage({ city }: { city: City }) {
 
   const faqs = [
     { q: `How much does a cleaner cost in ${city.name}?`, a: `Cleaning in ${city.name} costs £17 per hour for regular cleaning and £20 per hour for a one-off clean. Deep cleaning is £22 per hour, Airbnb cleaning starts at £39 fixed, and move-in/move-out cleaning is quoted on WhatsApp by property size. You'll see your exact price before booking.` },
-    { q: `Which areas of ${city.name} do you cover?`, a: `Our pros cover ${city.areas.join(", ")} and surrounding areas (postcodes ${city.postcodes.slice(0, 6).join(", ")}${city.postcodes.length > 6 ? "…" : ""}). Coverage shown here is demo data.` },
+    { q: `Which areas of ${city.name} do you cover?`, a: `Our pros cover ${city.areas.join(", ")} and surrounding areas (postcodes ${city.postcodes.slice(0, 6).join(", ")}${city.postcodes.length > 6 ? "…" : ""}).` },
     { q: `How quickly can I get a cleaner in ${city.name}?`, a: `Most ${city.name} customers find a pro available from tomorrow. Same-day cleaning is often available if you book before 2pm.` },
     { q: "Are your cleaners vetted and insured?", a: "Yes. Every pro passes ID, right-to-work, DBS and reference checks, and every booking is insured up to £5 million." },
   ];
@@ -57,7 +118,7 @@ export function CityPage({ city }: { city: City }) {
             <span className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 backdrop-blur">from £{city.hourlyFrom.toFixed(2)}/hr</span>
           </div>
           <PostcodeSearch defaultService={highlight} className="mt-8 max-w-3xl" />
-          <p className="mt-3 text-sm text-white/70">Demo coverage: {city.postcodes.slice(0, 8).join(", ")} postcode areas</p>
+          <p className="mt-3 text-sm text-white/70">We cover {city.postcodes.slice(0, 8).join(", ")}{city.postcodes.length > 8 ? " and more" : ""} postcode areas</p>
         </div>
       </section>
 
@@ -143,18 +204,7 @@ export function CityPage({ city }: { city: City }) {
         <HowItWorks id="steps" />
       </div>
 
-      <section className="py-16">
-        <div className="container-site">
-          <h2 className="mb-5 text-2xl font-extrabold">Other cities</h2>
-          <div className="flex flex-wrap gap-2">
-            {CITIES.filter((c) => c.slug !== city.slug).map((c) => (
-              <LinkButton key={c.slug} href={`/cleaning/${c.slug}`} variant="soft" size="sm">
-                Cleaners in {c.name}
-              </LinkButton>
-            ))}
-          </div>
-        </div>
-      </section>
+      <OtherCities current={city.slug} />
       <CtaBand title={`Book a cleaner in ${city.name}`} />
     </>
   );

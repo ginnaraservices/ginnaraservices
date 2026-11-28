@@ -1,6 +1,6 @@
 import { Hero, ReviewStrip } from "@/components/homepage/Hero";
 import { CategoryTiles } from "@/components/homepage/ServiceShowcase";
-import { AboutStrip, AppPromo, Testimonials } from "@/components/homepage/Community";
+import { AboutStrip, Testimonials } from "@/components/homepage/Community";
 import { CtaBand, FaqSection, HowItWorks, LocationsSection, TrustSection, WhyUs } from "@/components/sections/InfoSections";
 
 export default function HomePage() {
@@ -16,7 +16,6 @@ export default function HomePage() {
       <TrustSection />
       <FaqSection />
       <LocationsSection />
-      <AppPromo />
       <CtaBand />
     </>
   );

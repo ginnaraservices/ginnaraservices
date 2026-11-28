@@ -1,6 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Honeypot } from "@/components/common/Honeypot";
+import { sendContactAction } from "@/lib/actions/public";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, BookOpen, CalendarSearch, CheckCircle2, Clock, CreditCard, Heart, HelpCircle, Leaf, LifeBuoy, Mail, MapPin, MessageCircle, Phone, Search, ShieldCheck, Star, UserCog, Users } from "lucide-react";
 import Link from "next/link";
@@ -17,11 +19,9 @@ import { PageHero } from "./PageHero";
 import { IMG, AVATARS } from "@/data/images";
 import { useStore } from "@/hooks/useStore";
 import { findBooking } from "@/lib/bookings";
-import { insert } from "@/lib/storage";
 import { contactSchema, type ContactValues } from "@/lib/validation";
-import { formatDate, sleep, uid } from "@/lib/utils";
+import { formatDate, sleep } from "@/lib/utils";
 import type { Booking } from "@/types";
-import { notify } from "@/lib/admin";
 
 /* ---------------- About ---------------- */
 export function AboutPage() {
@@ -47,7 +47,7 @@ export function AboutPage() {
           </Reveal>
           <Reveal delay={0.1} className="space-y-5 text-lg text-ink-soft">
             <h2 className="text-4xl font-extrabold text-ink">Less scrubbing, more living</h2>
-            <p>Founded in London, Ginnara now connects busy households with thousands of independent cleaning professionals across the UK.</p>
+            <p>Founded in London, Ginnara now connects busy London households with trusted, independent cleaning professionals — with more cities coming soon.</p>
             <p>We handle the bits nobody enjoys — vetting, insurance, scheduling and payments — so customers get reliable, high-quality cleaning and pros get flexible, fairly paid work.</p>
             <p className="text-sm text-muted">This website is a frontend prototype; company details are illustrative.</p>
           </Reveal>
@@ -178,7 +178,7 @@ export function ReviewsPage() {
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, c: reviews.filter((r) => r.rating === n).length }));
   return (
     <>
-      <PageHero crumb="Reviews" title="Loved by homes across the UK" intro="Real feedback from verified Ginnara customers (demo reviews).">
+      <PageHero crumb="Reviews" title="Loved by homes across London" intro="Real feedback from verified Ginnara customers (demo reviews).">
         <div className="mt-8 flex flex-wrap items-center gap-8">
           <div>
             <p className="font-display text-6xl font-extrabold">{avg.toFixed(1)}</p>
@@ -306,8 +306,9 @@ export function BlogIndex() {
 /* ---------------- Contact ---------------- */
 export function ContactPage() {
   const settings = useStore("settings");
-  const { success } = useToast();
+  const { success, error: toastError } = useToast();
   const [sent, setSent] = useState<string | null>(null);
+  const [hp, setHp] = useState("");
   const { register, handleSubmit, formState, reset } = useForm<ContactValues>({ resolver: zodResolver(contactSchema), mode: "onTouched", defaultValues: { topic: "" } });
   return (
     <>
@@ -341,7 +342,7 @@ export function ContactPage() {
                     <CheckCircle2 className="size-8" />
                   </span>
                   <h2 className="mt-5 text-3xl font-extrabold">Message sent!</h2>
-                  <p className="mt-2 text-ink-soft">Thanks {sent}. Our team will be in touch shortly. (Saved locally — visible to the demo admin.)</p>
+                  <p className="mt-2 text-ink-soft">Thanks {sent}. Our team will be in touch shortly.</p>
                   <Button variant="outline" className="mt-6" onClick={() => setSent(null)}>
                     Send another message
                   </Button>
@@ -352,15 +353,15 @@ export function ContactPage() {
                   noValidate
                   className="grid gap-5 sm:grid-cols-2"
                   onSubmit={handleSubmit(async (v) => {
-                    await sleep(800);
-                    insert("contacts", { ...v, id: uid("msg"), createdAt: new Date().toISOString(), status: "new", type: v.topic === "Pricing & quotes" ? "quote" : "contact" });
-                    notify({ type: "enquiry", title: v.topic === "Pricing & quotes" ? "New quote request" : "New contact message", body: `${v.name}: ${v.topic}`, section: "enquiries" });
+                    const res = await sendContactAction({ ...v, website: hp });
+                    if (!res.ok) return toastError("Couldn't send", res.error);
                     success("Message sent");
                     setSent(v.name.split(" ")[0]);
                     reset({ name: "", email: "", topic: "", message: "" });
                   })}
                 >
                   <h2 className="text-2xl font-extrabold sm:col-span-2">Send us a message</h2>
+                  <Honeypot value={hp} onChange={setHp} />
                   <Input label="Your name" autoComplete="name" error={formState.errors.name?.message} {...register("name")} />
                   <Input label="Email" type="email" autoComplete="email" error={formState.errors.email?.message} {...register("email")} />
                   <Select

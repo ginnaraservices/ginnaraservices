@@ -48,8 +48,13 @@ const count = async (c: SupabaseClient, table: string) => (await c.from(table).s
   check("cannot change services", !svcWrite.data?.length);
   const contactId = `test-${Date.now()}`;
   const sent = await anon.from("contacts").insert({ id: contactId, data: { id: contactId, name: "Security test", email: "t@example.com", topic: "Test", message: "test", createdAt: new Date().toISOString(), status: "new" } });
-  check("can send the contact form", !sent.error, sent.error?.message);
+  check("cannot write enquiries directly (contact form goes through the server)", !!sent.error);
   await admin.from("contacts").delete().eq("id", contactId);
+  const ntf = await anon.from("notifications").insert({ id: contactId, data: { id: contactId, title: "fake", body: "fake" } });
+  check("cannot create admin notifications", !!ntf.error);
+  await admin.from("notifications").delete().eq("id", contactId);
+  const { error: rpcError } = await anon.rpc("rate_limit_hit", { p_key: "x", p_max: 1, p_window_seconds: 1 });
+  check("cannot touch the rate-limit counters", !!rpcError);
 
   console.log("\nCustomer");
   const c = await as(env.SEED_CUSTOMER_EMAIL, env.SEED_CUSTOMER_PASSWORD);
@@ -60,6 +65,12 @@ const count = async (c: SupabaseClient, table: string) => (await c.from(table).s
   await c.from("customers").update({ data: { ...(cust!.data as object), status: "suspended", phone: "07700 900999" } }).eq("id", cust!.id);
   const after = (await admin.from("customers").select("data").eq("id", cust!.id).single()).data!.data as { status: string; phone: string };
   check("can edit own phone", after.phone === "07700 900999");
+  await c.from("customers").update({ data: { ...(cust!.data as object), email: "hacker@example.com" } }).eq("id", cust!.id);
+  const afterEmail = (await admin.from("customers").select("data").eq("id", cust!.id).single()).data!.data as { email: string };
+  check("cannot change own email", afterEmail.email !== "hacker@example.com");
+  const fakeReview = await c.from("reviews").insert({ id: "rev-SECTST", data: { id: "rev-SECTST", customerId: cust!.id, rating: 5, published: true } });
+  check("cannot post reviews directly (must use the server)", !!fakeReview.error);
+  await admin.from("reviews").delete().eq("id", "rev-SECTST");
   if (otherCustomer) {
     const sneaky = await c.from("customers").update({ data: { ...(otherCustomer.data as object), phone: "07000 000000" } }).eq("id", otherCustomer.id).select();
     check("cannot edit another customer's profile", !sneaky.data?.length);

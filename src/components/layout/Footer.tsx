@@ -1,44 +1,47 @@
 "use client";
 
 import { ArrowRight, Mail, Globe, Phone } from "lucide-react";
+import { Honeypot } from "@/components/common/Honeypot";
+import { subscribeNewsletterAction } from "@/lib/actions/public";
 import Link from "next/link";
 import { useState } from "react";
 import { Logo } from "./Logo";
 import { openCookieSettings } from "@/components/common/CookieConsent";
-import { useActiveServices, useStore } from "@/hooks/useStore";
-import { CITIES } from "@/data/mock-cities";
+import { useActiveServices, useCities, useStore } from "@/hooks/useStore";
 import { serviceHref } from "@/lib/routes";
-import { insert } from "@/lib/storage";
-import { uid } from "@/lib/utils";
 import { useToast } from "@/components/common/Toast";
 import { emailField } from "@/lib/validation";
-import { notify } from "@/lib/admin";
 
 function Newsletter() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
+  const [hp, setHp] = useState("");
+  const [busy, setBusy] = useState(false);
   const { success } = useToast();
   return (
     <form
       noValidate
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const r = emailField.safeParse(email);
         if (!r.success) return setError(r.error.issues[0].message);
-        insert("contacts", { id: uid("msg"), name: "Newsletter subscriber", email, topic: "Newsletter", message: "Subscribed to monthly cleaning tips from the footer form.", createdAt: new Date().toISOString(), status: "new", type: "newsletter" });
-        notify({ type: "enquiry", title: "Newsletter sign-up", body: `${email} subscribed to the newsletter.`, section: "enquiries" });
+        setBusy(true);
+        const res = await subscribeNewsletterAction(email, hp);
+        setBusy(false);
+        if (!res.ok) return setError(res.error);
         setEmail("");
         setError("");
-        success("You're subscribed!", "Monthly cleaning tips are on their way (demo).");
+        success(res.already ? "You're already subscribed" : "You're subscribed!", res.already ? "This email is already on our list." : "Monthly cleaning tips are on their way.");
       }}
-      className="w-full"
+      className="relative w-full"
     >
+      <Honeypot value={hp} onChange={setHp} />
       <label htmlFor="newsletter" className="mb-2 block text-sm font-semibold text-white">
         Cleaning tips & offers, monthly
       </label>
       <div className="flex gap-2 rounded-full bg-white/10 p-1.5 ring-1 ring-white/15 focus-within:ring-white/40">
         <input id="newsletter" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="min-w-0 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-white/50 focus:outline-none" />
-        <button type="submit" aria-label="Subscribe" className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white hover:bg-brand-dark">
+        <button type="submit" aria-label="Subscribe" disabled={busy} className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-white hover:bg-brand-dark">
           <ArrowRight className="size-4" />
         </button>
       </div>
@@ -49,6 +52,7 @@ function Newsletter() {
 
 export function Footer() {
   const services = useActiveServices();
+  const cities = useCities();
   const settings = useStore("settings");
   const col = "space-y-2.5 text-[15px] text-white/70";
   const head = "mb-4 text-sm font-bold tracking-wide text-white uppercase";
@@ -82,12 +86,13 @@ export function Footer() {
               </ul>
             </div>
             <div>
-              <p className={head}>Cities</p>
+              <p className={head}>Where we clean</p>
               <ul className={col}>
-                {CITIES.map((c) => (
+                {cities.map((c) => (
                   <li key={c.slug}>
                     <Link className={link} href={`/cleaning/${c.slug}`}>
                       {c.name}
+                      {!c.open && <span className="ml-1.5 text-[11px] text-white/45">· coming soon</span>}
                     </Link>
                   </li>
                 ))}
@@ -153,7 +158,7 @@ export function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col gap-3 text-[13px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Ginnara Cleaning Service, London. Frontend demo — no real bookings or payments are processed.</p>
+          <p>© {new Date().getFullYear()} Ginnara Cleaning Service, London. All rights reserved.</p>
           <p>
             Powered by{" "}
             <a href="https://www.noortechnolab.online/" target="_blank" rel="noopener noreferrer" className="font-semibold text-white/80 underline-offset-4 hover:text-white hover:underline">

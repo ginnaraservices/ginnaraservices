@@ -4,10 +4,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check, MapPin, Search, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useRef, useState } from "react";
-import { DEMO_POSTCODES, CITIES } from "@/data/mock-cities";
-import { useBookableServices } from "@/hooks/useStore";
+import { DEMO_POSTCODES } from "@/data/mock-cities";
+import { useBookableServices, useCities } from "@/hooks/useStore";
 import { bookingHref } from "@/lib/routes";
-import { coveredAreaNames, isCovered, normalisePostcode, UK_POSTCODE } from "@/lib/validation";
+import { isCovered, normalisePostcode, UK_POSTCODE } from "@/lib/validation";
+import { checkCoverageAction } from "@/lib/actions/postcode";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -21,6 +22,7 @@ interface Props {
 export function PostcodeSearch({ defaultService = "", hideService = false, className, compact, ctaLabel = "See prices" }: Props) {
   const router = useRouter();
   const services = useBookableServices();
+  const openCities = useCities().filter((c) => c.open);
   const [service, setService] = useState(defaultService);
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
@@ -32,27 +34,30 @@ export function PostcodeSearch({ defaultService = "", hideService = false, class
 
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const pcs = DEMO_POSTCODES.map((p) => ({ value: p.postcode, label: p.postcode, sub: p.area }));
-    const cities = CITIES.map((c) => ({ value: DEMO_POSTCODES.find((d) => d.area.includes(c.name))?.postcode ?? "", label: c.name, sub: `${c.pros.toLocaleString()} pros nearby` }));
+    const pcs = DEMO_POSTCODES.filter((p) => isCovered(p.postcode)).map((p) => ({ value: p.postcode, label: p.postcode, sub: p.area }));
+    const cities = openCities.map((c) => ({ value: DEMO_POSTCODES.find((d) => d.area.includes(c.name))?.postcode ?? "", label: c.name, sub: `${c.pros.toLocaleString()} pros nearby` }));
     if (!q) return pcs.slice(0, 5);
     return [...pcs, ...cities].filter((s) => s.value && (s.label.toLowerCase().includes(q) || s.sub.toLowerCase().includes(q))).slice(0, 6);
-  }, [query]);
+  }, [query, openCities]);
 
   const validNow = UK_POSTCODE.test(query.trim());
 
-  const go = (value: string) => {
+  const go = async (value: string) => {
     const pc = normalisePostcode(value);
     if (!UK_POSTCODE.test(pc)) {
       setError("Enter a full UK postcode, e.g. SW4 7AA");
       inputRef.current?.focus();
       return;
     }
-    if (!isCovered(pc)) {
-      setError(`We don't cover ${pc.split(" ")[0]} yet. Areas we cover: ${coveredAreaNames().join(", ")}.`);
-      return;
-    }
     setError("");
     setSubmitting(true);
+    // Checked on the server with postcodes.io: real postcode + inside an open area
+    const coverage = await checkCoverageAction(pc).catch(() => null);
+    if (coverage && coverage.kind !== "covered") {
+      setSubmitting(false);
+      setError(coverage.message);
+      return;
+    }
     router.push(bookingHref({ service: service || undefined, postcode: pc }));
   };
 

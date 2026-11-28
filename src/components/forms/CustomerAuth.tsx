@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Honeypot } from "@/components/common/Honeypot";
 import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -205,6 +206,7 @@ const signupSchema = z
 type SignupValues = z.infer<typeof signupSchema>;
 
 export function RegisterForm() {
+  const [hp, setHp] = useState("");
   const router = useRouter();
   const params = useSearchParams();
   const settings = useStore("settings");
@@ -224,6 +226,7 @@ export function RegisterForm() {
     const phone = `${v.dial} ${national.slice(0, 4)} ${national.slice(4)}`.trim();
     const addr = parseAddress(v.address, { requireCoverage: false });
     const res = await registerCustomer({
+      website: hp,
       title: v.title,
       firstName: v.firstName,
       lastName: v.lastName,
@@ -242,7 +245,8 @@ export function RegisterForm() {
     <AuthShell title="New customer">
       <GoogleButton label="Sign up with Google" />
       <OrDivider />
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form onSubmit={onSubmit} noValidate className="relative space-y-4">
+        <Honeypot value={hp} onChange={setHp} />
         <Controller
           control={control}
           name="title"

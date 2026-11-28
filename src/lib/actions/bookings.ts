@@ -1,6 +1,8 @@
 "use server";
 
 import type { Booking, Coupon, Customer, Location, Service, ServiceExtra, SiteSettings } from "@/types";
+import { resolveCoverage } from "@/lib/coverage";
+import { lookupPostcode } from "@/lib/postcodes";
 import type { BookingDraft } from "@/lib/bookings";
 import { currentUser, supabaseAdmin } from "@/lib/supabase/server";
 import { calculatePrice } from "@/lib/pricing";
@@ -34,7 +36,6 @@ async function notifyAdmins(title: string, body: string, type: "booking" | "cust
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
-const outward = (pc: string) => pc.trim().toUpperCase().match(/^([A-Z]{1,2})\d/)?.[1] ?? "";
 
 async function myBooking(ref: string) {
   const user = await currentUser();
@@ -82,9 +83,8 @@ export async function createBookingAction(draft: BookingDraft): Promise<{ ok: tr
     const minNotice = POLICY.minNoticeHours;
     if (hoursUntil({ date: draft.date, time: draft.time }) < minNotice) return fail(`Bookings must start at least ${minNotice} hours from now. Please choose a later time.`);
 
-    const area = outward(draft.address.postcode);
-    const covered = locations.filter((l) => l.active).some((l) => l.postcodes.map((p) => p.toUpperCase()).includes(area));
-    if (!covered) return fail(`Sorry, we don't cover ${area || "that"} postcodes yet.`);
+    const coverage = resolveCoverage(draft.address.postcode, locations, await lookupPostcode(draft.address.postcode));
+    if (coverage.kind !== "covered") return fail(coverage.message);
     if (service.kind === "cleaning" && !draft.equipmentConfirmed) return fail("Please confirm you'll provide a vacuum cleaner and mop.");
     if (draft.forWhom === "loved" && (!draft.recipient.name.trim() || !draft.recipient.phone.trim())) return fail("Add the name and phone of the person you're booking for.");
 

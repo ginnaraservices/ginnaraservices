@@ -122,7 +122,7 @@ export function DomesticCleaningHub() {
       <section className="bg-cream-2 py-16 lg:py-24">
         <div className="container-site max-w-4xl space-y-6 text-[17px] leading-relaxed text-ink-soft">
           <h2 className="text-3xl font-extrabold text-ink sm:text-4xl">About Ginnara Cleaning Service</h2>
-          <p>Ginnara delivers dependable domestic cleaning across the UK. Whether you need a weekly cleaner, a one-off refresh before guests or a deep clean before moving out, we match you with a vetted professional near you and handle the admin.</p>
+          <p>Ginnara delivers dependable domestic cleaning across London, with more cities coming soon. Whether you need a weekly cleaner, a one-off refresh before guests or a deep clean before moving out, we match you with a vetted professional near you and handle the admin.</p>
           <h3 className="pt-2 text-xl font-extrabold text-ink">Customised to your home</h3>
           <p>Tell us the size of your home and your priorities and we&apos;ll recommend the right duration. Add extras like inside the oven, fridge or interior windows in one tap.</p>
           <h3 className="pt-2 text-xl font-extrabold text-ink">No contracts, no hassle</h3>

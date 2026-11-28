@@ -44,6 +44,9 @@ async function userByEmail(email: string) {
       for (const t of ["customers", "pros", "admins"]) await db.from(t).delete().eq("id", u.id);
       await db.auth.admin.deleteUser(u.id);
     }
+    const { data: msgs } = await db.from("contacts").select("id, data");
+    const qaMsgs = (msgs ?? []).filter((m) => /qa\..+@example\.com/i.test(String((m.data as { email?: string }).email))).map((m) => m.id);
+    if (qaMsgs.length) await db.from("contacts").delete().in("id", qaMsgs);
     const { data: notes } = await db.from("notifications").select("id, data");
     const qaNotes = (notes ?? []).filter((n) => /QA |qa\.|example\.com/.test(JSON.stringify(n.data))).map((n) => n.id);
     if (qaNotes.length) await db.from("notifications").delete().in("id", qaNotes);

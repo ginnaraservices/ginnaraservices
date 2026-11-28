@@ -90,15 +90,6 @@ export function ServiceHero({ service }: { service: Service }) {
           <div className="relative aspect-[4/3.4] overflow-hidden rounded-[40px] shadow-lift">
             <Photo src={service.image} alt={service.name} fill priority sizes="(max-width: 1024px) 100vw, 560px" />
           </div>
-          <div className="absolute -bottom-5 left-4 flex items-center gap-3 rounded-3xl bg-white p-4 shadow-lift sm:left-8">
-            <span className="grid size-12 place-items-center rounded-2xl bg-brand text-white">
-              <CalendarCheck className="size-6" />
-            </span>
-            <div>
-              <p className="text-xs text-muted">{quote ? "Quotes" : "Next available"}</p>
-              <p className="font-bold">{quote ? "Usually within the hour" : service.sameDay ? "Today, from 3pm" : "Tomorrow, 9:00"}</p>
-            </div>
-          </div>
         </motion.div>
       </div>
     </section>

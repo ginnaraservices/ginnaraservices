@@ -33,6 +33,21 @@ export function coveredAreaNames() {
   }
 }
 
+/** Friendly message for a postcode we can't book yet — "coming soon" if it belongs to a city that isn't open yet. */
+export function coverageMessage(pc: string) {
+  const area = outwardArea(pc);
+  let locations: { name: string; active: boolean; postcodes: string[] }[] = [];
+  try {
+    locations = read("locations");
+  } catch {
+    /* store not ready */
+  }
+  const soon = locations.find((l) => !l.active && l.postcodes.map((p) => p.toUpperCase()).includes(area));
+  const open = coveredAreaNames();
+  const now = open.length ? ` Right now we clean homes across ${open.join(", ")}.` : "";
+  return soon ? `We're not in ${soon.name} yet — coming soon!${now}` : `Sorry, we don't cover ${area || "that"} postcodes yet.${now}`;
+}
+
 export function isCovered(pc: string) {
   if (!UK_POSTCODE.test(pc.trim())) return false;
   return coveredPrefixes().includes(outwardArea(pc));

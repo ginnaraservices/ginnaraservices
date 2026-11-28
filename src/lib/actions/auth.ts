@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { clientIp, HOUR, isBot, withinLimit } from "@/lib/spam";
 import type { AdminRole, AdminUser, Customer, Pro } from "@/types";
 import { currentUser, supabaseAdmin, STAFF_ROLES } from "@/lib/supabase/server";
 import { AVATARS } from "@/data/images";
@@ -39,6 +40,7 @@ const customerInput = z.object({
   password,
   marketing: z.boolean().optional(),
   address: z.object({ street: z.string().max(120), city: z.string().max(80), postcode: z.string().max(10), unit: z.string().max(80) }).optional(),
+  website: z.string().optional(), // honeypot
 });
 
 /** Create a customer login + profile. The browser then signs in with the same email/password. */
@@ -46,6 +48,8 @@ export async function registerCustomerAction(input: z.input<typeof customerInput
   const parsed = customerInput.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check your details.");
   const v = parsed.data;
+  if (isBot(v.website)) return fail("We couldn't create your account. Please try again.");
+  if (!(await withinLimit(`signup:ip:${await clientIp()}`, 5, HOUR))) return fail("Too many sign-ups from this connection. Please try again in an hour.");
   const created = await createAuthUser(v.email, v.password, "customer");
   if ("error" in created) return fail(created.error!);
   const customer: Omit<Customer, "password"> = {
@@ -94,6 +98,7 @@ const proInput = z.object({
   bio: z.string().max(1000),
   password,
   avatar: z.string().max(1_500_000).optional(),
+  website: z.string().optional(), // honeypot
 });
 
 /** Cleaner application: creates their login and a "pending" profile for the admin to approve. */
@@ -101,6 +106,8 @@ export async function registerProAction(input: z.input<typeof proInput>): Promis
   const parsed = proInput.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check your details.");
   const v = parsed.data;
+  if (isBot(v.website)) return fail("We couldn't save your application. Please try again.");
+  if (!(await withinLimit(`apply:ip:${await clientIp()}`, 3, HOUR))) return fail("Too many applications from this connection. Please try again in an hour.");
   const created = await createAuthUser(v.email, v.password, "pro");
   if ("error" in created) return fail(created.error!);
   const avatar = v.avatar && (v.avatar.startsWith("data:image/") || v.avatar.startsWith("https://")) ? v.avatar : AVATARS[Math.floor(Math.random() * AVATARS.length)];

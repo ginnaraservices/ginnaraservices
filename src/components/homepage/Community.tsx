@@ -1,17 +1,12 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { ArrowRight, Bell, CalendarDays, Check, Smartphone, Sparkles, Star } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Button, LinkButton } from "@/components/common/Button";
-import { Modal } from "@/components/common/Modal";
-import { Photo, Reveal, Stars } from "@/components/common/ui";
+import { Photo, Reveal } from "@/components/common/ui";
 import { IMG, AVATARS } from "@/data/images";
 import { useStore } from "@/hooks/useStore";
 import { ReviewCarousel } from "@/components/common/ReviewCarousel";
-import { useToast } from "@/components/common/Toast";
-import { Input } from "@/components/common/Field";
-import { phoneField } from "@/lib/validation";
 
 export function Testimonials() {
   const reviews = useStore("reviews").filter((r) => r.published);
@@ -36,7 +31,7 @@ export function Testimonials() {
               ))}
             </div>
             <p className="text-sm text-ink-soft">
-              <span className="block font-semibold text-ink">3,100+ vetted pros</span>across the UK
+              <span className="block font-semibold text-ink">3,100+ vetted pros</span>across London
             </p>
           </div>
         </div>
@@ -82,95 +77,6 @@ export function AboutStrip() {
           </LinkButton>
         </Reveal>
       </div>
-    </section>
-  );
-}
-
-export function AppPromo() {
-  const [open, setOpen] = useState(false);
-  const [phone, setPhone] = useState("");
-  const [error, setError] = useState("");
-  const { success } = useToast();
-  return (
-    <section className="py-20 lg:py-28">
-      <div className="container-site">
-        <div className="relative grid items-center gap-10 overflow-hidden rounded-[40px] bg-ink px-6 pt-12 text-white sm:px-12 lg:grid-cols-2 lg:px-16 lg:pt-0">
-          <div className="absolute -top-24 -left-24 size-80 rounded-full bg-brand/30 blur-3xl" />
-          <div className="relative py-4 lg:py-20">
-            <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold">
-              <Smartphone className="size-4 text-sun" /> The Ginnara app
-            </p>
-            <h2 className="text-4xl leading-[1.02] font-extrabold sm:text-5xl">Your home, managed from your pocket</h2>
-            <ul className="mt-6 space-y-3 text-white/85">
-              {["Book and reschedule in two taps", "Message your pro directly", "Live arrival notifications", "Rate and rebook favourites"].map((t) => (
-                <li key={t} className="flex items-center gap-3">
-                  <Check className="size-5 text-sun" /> {t}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button variant="light" onClick={() => setOpen(true)}>
-                Text me the app link
-              </Button>
-              <div className="flex items-center gap-2 text-sm text-white/70">
-                <Stars value={5} size={14} /> 4.8 on app stores
-              </div>
-            </div>
-          </div>
-          <div className="relative flex justify-center lg:self-end">
-            <motion.div initial={{ y: 60 }} whileInView={{ y: 0 }} viewport={{ once: true }} transition={{ type: "spring", damping: 20 }} className="w-[280px] rounded-t-[44px] border-[10px] border-b-0 border-[#111] bg-cream-2 px-4 pt-8 pb-6 shadow-2xl">
-              <div className="mx-auto mb-5 h-5 w-24 rounded-full bg-[#111]" />
-              <p className="text-xs font-semibold text-muted">Good morning, Amelia</p>
-              <p className="font-display text-xl font-extrabold text-ink">Your next clean</p>
-              <div className="mt-3 rounded-2xl bg-white p-3 text-ink shadow-soft">
-                <div className="flex items-center gap-3">
-                  <span className="relative size-11 overflow-hidden rounded-full">
-                    <Photo src={AVATARS[4]} alt="" fill sizes="44px" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-bold">Zara M.</p>
-                    <p className="flex items-center gap-1 text-xs text-muted">
-                      <Star className="size-3 fill-sun text-sun" /> 4.97 · 412 cleans
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center gap-2 rounded-xl bg-cream px-3 py-2 text-xs font-semibold">
-                  <CalendarDays className="size-4 text-brand" /> Thu 10:00 · Regular · 3h
-                </div>
-              </div>
-              <div className="mt-3 flex items-center gap-2 rounded-2xl bg-ink p-3 text-xs text-white">
-                <Bell className="size-4 text-sun" /> Zara is on her way — 12 min
-              </div>
-              <div className="bg-brand-gradient mt-3 flex items-center justify-center gap-2 rounded-full py-3 text-sm font-semibold text-white">
-                <Sparkles className="size-4" /> Book again
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </div>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Get the app"
-        description="We'll text you a download link. (Demo: no SMS is actually sent.)"
-        size="sm"
-        footer={
-          <Button
-            onClick={() => {
-              const r = phoneField.safeParse(phone);
-              if (!r.success) return setError(r.error.issues[0].message);
-              setOpen(false);
-              setPhone("");
-              setError("");
-              success("Link sent!", `Demo: we'd text ${r.data} a download link.`);
-            }}
-          >
-            Send link
-          </Button>
-        }
-      >
-        <Input label="Mobile number" name="app-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07700 900123" error={error} inputMode="tel" />
-      </Modal>
     </section>
   );
 }

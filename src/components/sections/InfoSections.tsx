@@ -1,12 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
+import { useCities } from "@/hooks/useStore";
 import { ArrowRight, CalendarCheck, CalendarClock, CircleDollarSign, Clock4, HeartHandshake, Leaf, MapPin, Search, ShieldCheck, Sparkles, ThumbsUp, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { LinkButton } from "@/components/common/Button";
 import { Accordion, Photo, Reveal, SectionHeading } from "@/components/common/ui";
 import { IMG } from "@/data/images";
-import { CITIES } from "@/data/mock-cities";
 import { useActiveServices, useStore } from "@/hooks/useStore";
 import { serviceHref } from "@/lib/routes";
 import type { Faq } from "@/types";
@@ -142,21 +143,24 @@ export function FaqSection({ faqs: faqsProp, title = "Questions? We've got answe
   );
 }
 
-export function LocationsSection({ title = "Ginnara cleaners in our top cities" }: { title?: string }) {
+export function LocationsSection({ title = "Where we clean" }: { title?: string }) {
   const services = useActiveServices();
+  const cities = useCities();
+  const open = cities.filter((c) => c.open);
   return (
     <section className="py-20 lg:py-28">
       <div className="container-site">
-        <SectionHeading eyebrow="Locations" title={title} intro="Local pros who know your neighbourhood. Choose your city to see prices and availability." />
+        <SectionHeading eyebrow="Locations" title={title} intro={`We're starting in ${open.map((c) => c.name).join(" and ") || "London"} — more cities are coming soon.`} />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          {CITIES.map((c, i) => (
+          {cities.map((c, i) => (
             <Reveal key={c.slug} delay={(i % 4) * 0.05}>
-              <Link href={`/cleaning/${c.slug}`} className="group relative block aspect-[4/5] overflow-hidden rounded-3xl sm:aspect-[4/3]">
+              <Link href={`/cleaning/${c.slug}`} className={cn("group relative block aspect-[4/5] overflow-hidden rounded-3xl sm:aspect-[4/3]", !c.open && "grayscale-[60%]")}>
                 <Photo src={c.image} alt={`Home in ${c.name}`} fill sizes="(max-width: 768px) 50vw, 300px" className="transition duration-700 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/10 to-transparent" />
+                <span className={cn("absolute top-3 left-3 rounded-full px-3 py-1 text-xs font-bold shadow", c.open ? "bg-success text-white" : "bg-white text-ink")}>{c.open ? "Now open" : "Coming soon"}</span>
                 <div className="absolute inset-x-0 bottom-0 p-4 text-white">
                   <p className="flex items-center gap-1 text-xs text-white/80">
-                    <MapPin className="size-3.5" /> {c.pros.toLocaleString()} pros
+                    <MapPin className="size-3.5" /> {c.region}
                   </p>
                   <p className="font-display text-xl font-extrabold">{c.name}</p>
                 </div>
@@ -165,8 +169,8 @@ export function LocationsSection({ title = "Ginnara cleaners in our top cities" 
           ))}
         </div>
         <div className="mt-10 grid gap-x-8 gap-y-2 rounded-3xl bg-cream-2 p-6 text-[15px] sm:grid-cols-2 lg:grid-cols-4">
-          {CITIES.slice(0, 4).flatMap((c) =>
-            services.slice(0, 3).map((s) => (
+          {open.flatMap((c) =>
+            services.filter((x) => x.kind !== "trade").slice(0, 6).map((s) => (
               <Link key={c.slug + s.id} href={`/cleaning/${c.slug}?service=${s.slug}`} className="truncate text-ink-soft hover:text-brand">
                 {s.name} in {c.name}
               </Link>

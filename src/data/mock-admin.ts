@@ -24,7 +24,7 @@ export const SEED_CATEGORIES: ServiceCategory[] = [
   { id: "cat-other", name: "Other home services", description: "Plumbing and house moving — quotes on WhatsApp", color: "#25d366" },
 ];
 
-export const SEED_LOCATIONS: Location[] = CITIES.map((c) => ({ id: `loc-${c.slug}`, slug: c.slug, name: c.name, region: c.region, postcodes: [...c.postcodes], active: true }));
+export const SEED_LOCATIONS: Location[] = CITIES.map((c) => ({ id: `loc-${c.slug}`, slug: c.slug, name: c.name, region: c.region, postcodes: [...c.postcodes], active: c.slug === "london", ...(c.slug === "london" ? { regions: ["London"] } : {}) }));
 
 export const SEED_PACKAGES: ServicePackage[] = [
   { id: "pkg-weekly-4", name: "4-week home refresh", serviceId: "svc-residential", sessions: 4, hoursPerSession: 3, discountPct: 10, description: "Four weekly 3-hour cleans with the same cleaner, paid as a bundle.", active: true },

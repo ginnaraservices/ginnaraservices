@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { CITIES } from "@/data/mock-cities";
 import { isReady, read, readServer, subscribe, type Store, type StoreKey } from "@/lib/storage";
 
 export function useStore<K extends StoreKey>(key: K): Store[K] {
@@ -44,6 +45,15 @@ export function useCurrentPro() {
   const session = useSession();
   const pros = useStore("pros");
   return session.proId ? pros.find((p) => p.id === session.proId) ?? null : null;
+}
+
+/** Cities with a page, each marked open (bookable) or coming soon — follows Admin → Locations */
+export function useCities() {
+  const locations = useStore("locations");
+  return CITIES.flatMap((c) => {
+    const loc = locations.find((l) => l.slug === c.slug);
+    return loc ? [{ ...c, open: loc.active }] : [];
+  }).sort((a, b) => Number(b.open) - Number(a.open));
 }
 
 export function useActiveServices() {

@@ -302,8 +302,12 @@ export interface Location {
   slug: string;
   name: string;
   region: string;
+  /** Postcode-area letters (fallback when the official area isn't set or postcodes.io is unavailable) */
   postcodes: string[];
   active: boolean;
+  /** Official area from postcodes.io — e.g. regions ["London"] or districts ["Manchester", "Salford"] */
+  regions?: string[];
+  districts?: string[];
 }
 
 export interface ServicePackage {
