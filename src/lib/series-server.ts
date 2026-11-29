@@ -17,6 +17,18 @@ export async function saveSeries(s: BookingSeries) {
   if (error) throw new Error(error.message);
 }
 
+/** Update a plan only while it is still active — a cancelled plan can never be switched back on by a late update */
+export async function updateActiveSeries(s: BookingSeries) {
+  const { data, error } = await supabaseAdmin().from("booking_series").update({ data: { ...s, active: true } }).eq("id", s.id).eq("active", true).select("id");
+  if (error) throw new Error(error.message);
+  return !!data?.length;
+}
+
+async function stillActive(id: string) {
+  const { data } = await supabaseAdmin().from("booking_series").select("active").eq("id", id).maybeSingle();
+  return !!data?.active;
+}
+
 /** All visits of a series, by visit number */
 export async function seriesVisits(id: string) {
   const { data, error } = await supabaseAdmin().from("bookings").select("data, updated_at").eq("data->series->>id", id);
@@ -47,6 +59,7 @@ export async function topUpSeries(series: BookingSeries): Promise<Booking[]> {
   for (; plannedDate(series, idx) <= limit; idx++) {
     const date = plannedDate(series, idx);
     if (hoursUntil({ date, time: series.time }) < POLICY.minNoticeHours) continue; // too soon (series was idle)
+    if (!(await stillActive(series.id))) break; // the plan was cancelled meanwhile
     const ref = await uniqueRef();
     let visit: Booking = {
       ...series.template,
@@ -69,7 +82,7 @@ export async function topUpSeries(series: BookingSeries): Promise<Booking[]> {
     }
     created.push(visit);
   }
-  if (idx - 1 > series.lastIndex) await saveSeries({ ...series, lastIndex: idx - 1 });
+  if (idx - 1 > series.lastIndex) await updateActiveSeries({ ...series, lastIndex: idx - 1 });
   return created;
 }
 

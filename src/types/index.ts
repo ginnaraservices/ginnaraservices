@@ -125,6 +125,12 @@ export interface Booking {
   /** Set when the customer moves the booking to a new date/time */
   rescheduledAt?: string;
   rescheduledFrom?: { date: string; time: string };
+  /** Money actually collected for this booking/visit (charged ~24h before the clean) */
+  payment?: { amountPence: number; chargedAt?: string; provider: "demo" | "stripe"; failureReason?: string };
+  /** Refund owed after a cancellation — tracked separately from the booking and payment status */
+  refund?: { id?: string; status: RefundStatus; pct: number; amountPence: number; feePence: number; provider: "manual" | "stripe"; providerRef?: string; failureReason?: string; completedAt?: string; attempts?: number };
+  /** Who cancelled, how and when */
+  cancellation?: { at: string; by: CancelledBy; byName?: string; type: CancellationType; reason?: string; hoursBefore: number; prevStatus: BookingStatus; prevProId?: string; fullRefundOverride?: boolean; feeUncollected?: boolean };
   /** Set on each visit of a repeat (weekly / fortnightly / monthly) booking */
   series?: { id: string; index: number; frequency: Frequency };
   /** How many times the customer has moved this booking, and their last reason */
@@ -156,13 +162,16 @@ export interface BookingSeries {
   template: Omit<Booking, "ref" | "date" | "time" | "status" | "proId" | "assignedAt" | "series" | "createdAt">;
   createdAt: string;
   endedAt?: string;
+  cancelledBy?: CancelledBy;
+  cancelledByName?: string;
+  cancelReason?: string;
 }
 
 /** One entry in a booking's change history (reschedules and partner changes) */
 export interface BookingEvent {
   id: string;
   bookingRef: string;
-  kind: "rescheduled" | "assigned" | "reassigned" | "unassigned";
+  kind: "rescheduled" | "assigned" | "reassigned" | "unassigned" | "cancelled" | "charged" | "refund_updated";
   prevDate?: string;
   prevTime?: string;
   newDate?: string;
@@ -175,7 +184,42 @@ export interface BookingEvent {
   actorId?: string;
   actorRole?: string;
   actorName?: string;
+  details?: Record<string, unknown>;
   createdAt: string;
+}
+
+/** One refund record (one per cancelled booking at most) */
+export interface RefundRecord {
+  id: string;
+  bookingRef: string;
+  customerId?: string;
+  seriesId?: string;
+  originalPence: number;
+  refundPct: number;
+  amountPence: number;
+  feePence: number;
+  currency: string;
+  status: Exclude<RefundStatus, "not_applicable">;
+  provider: string;
+  providerRefundId?: string;
+  failureReason?: string;
+  policy?: string;
+  hoursBefore?: number;
+  reason?: string;
+  cancelledBy?: string;
+  attempts: number;
+  initiatedAt: string;
+  completedAt?: string;
+}
+
+/** A message for a cleaning partner (e.g. a job was cancelled) */
+export interface PartnerNotice {
+  id: string;
+  title: string;
+  body: string;
+  bookingRef?: string;
+  createdAt: string;
+  read: boolean;
 }
 
 export interface Customer {
@@ -333,7 +377,12 @@ export interface ConsentState {
   decidedAt?: string;
 }
 
-export type PaymentStatus = "authorised" | "paid" | "partially_refunded" | "refunded" | "voided";
+/** authorised = card saved, not charged yet (charged 24h before the clean); voided = cancelled before any charge */
+export type PaymentStatus = "authorised" | "paid" | "failed" | "partially_refunded" | "refunded" | "voided";
+export type RefundStatus = "not_applicable" | "pending" | "processing" | "completed" | "failed";
+export type CancelledBy = "customer" | "admin" | "system";
+/** one_off = a single booking; single_visit = one visit of a repeat plan; plan = the whole repeat plan was stopped */
+export type CancellationType = "one_off" | "single_visit" | "plan";
 
 export interface ServiceCategory {
   id: string;

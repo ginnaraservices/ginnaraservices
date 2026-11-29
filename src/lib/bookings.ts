@@ -1,6 +1,6 @@
 import type { Booking, BookingOptions } from "@/types";
 import { upsertLocal } from "./storage";
-import { cancelBookingAction, createBookingAction, findBookingAction, rescheduleBookingAction } from "./actions/bookings";
+import { cancelBookingAction, cancelPlanAction, createBookingAction, findBookingAction, rescheduleBookingAction } from "./actions/bookings";
 
 export { POLICY, POLICY_LINES, cancellationTerms, canReschedule, hoursUntil, isUpcoming, londonTime } from "./policy";
 
@@ -87,11 +87,19 @@ export async function findBooking(ref: string, email: string) {
 }
 
 /** Customer cancellation: the server applies the refund policy and records it on the booking */
-export async function cancelBooking(ref: string, scope: "one" | "future" = "one") {
-  const res = await cancelBookingAction(ref, scope);
+export async function cancelBooking(ref: string, reason = "") {
+  const res = await cancelBookingAction(ref, reason);
+  if (!res.ok) throw new Error(res.error);
+  upsertLocal("bookings", res.booking);
+  return res.preview;
+}
+
+/** Customer stops a whole weekly / fortnightly plan (every upcoming visit is cancelled, each with its own refund) */
+export async function cancelPlan(seriesId: string, reason = "") {
+  const res = await cancelPlanAction(seriesId, reason);
   if (!res.ok) throw new Error(res.error);
   res.bookings.forEach((b) => upsertLocal("bookings", b));
-  return { ...res.terms, count: res.bookings.length };
+  return res;
 }
 
 /** Customer reschedule: only allowed up to POLICY.rescheduleHours before the current start (checked on the server).

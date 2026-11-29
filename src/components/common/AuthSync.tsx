@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useToast } from "@/components/common/Toast";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { read, syncAuth } from "@/lib/storage";
+import { isSyncing, read, syncAuth } from "@/lib/storage";
 
 /** Loads the visitor's login + data from Supabase, follows sign-outs in other tabs, and reports failed saves. */
 export function AuthSync() {
@@ -21,15 +21,16 @@ export function AuthSync() {
 
     // All tabs share one login. If another tab signed in as someone else (e.g. the admin),
     // reload this tab's data when it's shown again so it never acts as the old account.
-    const recheck = async () => {
-      if (document.visibilityState !== "visible") return;
+    const recheck = async (e: Event) => {
+      if (document.visibilityState !== "visible" || isSyncing()) return; // a sign-in/out is already being handled
       const { data: s } = await sb.auth.getSession();
       const now = s.session?.user.id ?? null;
       const shown = read("session");
       const was = shown.customerId ?? shown.proId ?? shown.adminId ?? null;
       if (now === was) return;
       await syncAuth();
-      if (was) info("Your account changed", "You signed in or out in another tab, so this page now shows the account that is signed in.");
+      // Only tell the user when they come back to this tab — not while they're signing in here
+      if (was && e.type === "visibilitychange") info("Your account changed", "You signed in or out in another tab, so this page now shows the account that is signed in.");
     };
     document.addEventListener("visibilitychange", recheck);
     window.addEventListener("focus", recheck);

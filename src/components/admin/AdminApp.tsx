@@ -25,6 +25,8 @@ import {
   UserCog,
   Users,
   UsersRound,
+  CalendarX,
+  Repeat,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -61,12 +63,16 @@ import { NotificationsAdmin } from "./NotificationsAdmin";
 import { AdminUsersAdmin } from "./AdminUsersAdmin";
 import { SettingsAdmin } from "./SettingsAdmin";
 import { ActivityAdmin } from "./ActivityAdmin";
+import { CancellationsAdmin } from "./CancellationsAdmin";
+import { PlansAdmin } from "./PlansAdmin";
 
 export type AdminTab = AdminSection;
 
 const SECTION_DESCRIPTIONS: Record<AdminSection, string> = {
   dashboard: "Today at a glance",
   bookings: "All cleans, calendar and assignments",
+  cancellations: "Cancelled bookings, refunds and fees",
+  plans: "Weekly and fortnightly cleaning plans",
   customers: "Customer accounts and history",
   pros: "Cleaners, approvals and payouts",
   services: "Services and categories shown on the website",
@@ -235,6 +241,8 @@ export function AdminApp() {
   const all: (NavItem<AdminSection> & { group: string })[] = [
     { group: "Main menu", key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { group: "Main menu", key: "bookings", label: "Bookings", icon: CalendarDays, badge: bookings.filter(needsPartner).length },
+    { group: "Main menu", key: "cancellations", label: "Cancellations & refunds", icon: CalendarX, badge: bookings.filter((b) => b.refund?.status === "pending" || b.refund?.status === "failed").length },
+    { group: "Main menu", key: "plans", label: "Regular plans", icon: Repeat },
     { group: "Main menu", key: "customers", label: "Customers", icon: Users },
     { group: "Main menu", key: "pros", label: "Professionals", icon: UserCog, badge: pros.filter((p) => p.status === "pending").length },
     { group: "Main menu", key: "services", label: "Services & Categories", icon: Sparkles },
@@ -296,6 +304,8 @@ export function AdminApp() {
     >
       {active === "dashboard" && <Dashboard onTab={setTab} role={me.role} />}
       {active === "bookings" && <BookingsAdmin />}
+      {active === "cancellations" && <CancellationsAdmin />}
+      {active === "plans" && <PlansAdmin />}
       {active === "customers" && <CustomersAdmin />}
       {active === "pros" && <ProsAdmin />}
       {active === "services" && <ServicesAdmin />}

@@ -15,6 +15,7 @@ import { useToast } from "@/components/common/Toast";
 import { Badge, EmptyState, PillTabs, Spinner, StatusBadge } from "@/components/common/ui";
 import { BookingDetails } from "@/components/booking/BookingDetails";
 import { BookingHistory } from "@/components/booking/BookingHistory";
+import { CancelModal, cancelSummary, PlanCancelModal, RegularPlans } from "./Cancellation";
 import { topUpMySeriesAction } from "@/lib/actions/bookings";
 import { FREQ_NAME, seriesLabel } from "@/lib/series";
 import { londonTime } from "@/lib/policy";
@@ -23,10 +24,10 @@ import { StatCard, Panel } from "./DashboardShell";
 import { useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
 import { logoutCustomer, updatePassword, verifyPassword } from "@/lib/auth";
 import { deleteMyAccountAction } from "@/lib/actions/auth";
-import { cancelBooking, cancellationTerms, canReschedule, isUpcoming, POLICY, POLICY_LINES, rescheduleBooking } from "@/lib/bookings";
+import { canReschedule, isUpcoming, POLICY, POLICY_LINES, rescheduleBooking } from "@/lib/bookings";
 import { patch, upsertLocal } from "@/lib/storage";
 import { addressSchema, nameField, passwordField, phoneField, type AddressValues } from "@/lib/validation";
-import { cn, formatDate, gbp2, initials, sleep, uid } from "@/lib/utils";
+import { cn, formatDate, gbp2, initials, uid } from "@/lib/utils";
 import { bookingHref } from "@/lib/routes";
 
 type Tab = "overview" | "bookings" | "addresses" | "profile" | "settings";
@@ -201,11 +202,13 @@ function Overview({ onTab }: { onTab: (t: Tab) => void }) {
 
 function Bookings({ initialRef }: { initialRef: string | null }) {
   const mine = useMyBookings();
-  const { success, error } = useToast();
   const [filter, setFilter] = useState<"upcoming" | "past" | "cancelled">("upcoming");
   const [viewRef, setViewRef] = useState<string | null>(initialRef);
   const [cancelRef, setCancelRef] = useState<string | null>(null);
   const [rescheduleRef, setRescheduleRef] = useState<string | null>(null);
+  const [planCancel, setPlanCancel] = useState<string | null>(null);
+  const [plansVersion, setPlansVersion] = useState(0);
+  const [focus, setFocus] = useState<{ id: string; hint?: string } | null>(null);
   const [reviewFor, setReviewFor] = useState<Booking | null>(null);
   const reviews = useStore("reviews");
   const services = useStore("services");
@@ -215,11 +218,10 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
     past: mine.filter((b) => b.status === "completed" || (b.status !== "cancelled" && !isUpcoming(b))).sort((a, b) => b.date.localeCompare(a.date)),
     cancelled: mine.filter((b) => b.status === "cancelled").sort((a, b) => b.date.localeCompare(a.date)),
   };
-  const list = lists[filter];
+  const list = focus ? lists[filter].filter((b) => b.series?.id === focus.id) : lists[filter];
   const viewing = mine.find((b) => b.ref === viewRef);
   const cancelling = mine.find((b) => b.ref === cancelRef);
   const rescheduling = mine.find((b) => b.ref === rescheduleRef);
-  const terms = cancelling ? cancellationTerms(cancelling) : null;
 
   return (
     <Panel>
@@ -233,6 +235,24 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
           { value: "cancelled", label: "Cancelled", count: lists.cancelled.length },
         ]}
       />
+      <RegularPlans
+        mine={mine}
+        focus={focus?.id ?? null}
+        onFocus={(id, hint) => {
+          setFocus(id ? { id, hint } : null);
+          if (id) setFilter("upcoming");
+        }}
+        onCancelPlan={setPlanCancel}
+        refresh={plansVersion}
+      />
+      {focus && (
+        <p className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-brand/10 px-4 py-3 text-sm">
+          <span className="font-semibold">{focus.hint ?? "Showing only the cleanings of this plan."}</span>
+          <button type="button" onClick={() => setFocus(null)} className="font-semibold underline underline-offset-2">
+            Show all bookings
+          </button>
+        </p>
+      )}
       {list.length === 0 ? (
         <EmptyState icon={<CalendarX className="size-6" />} title={`No ${filter} bookings`} description={filter === "upcoming" ? "Your next sparkle is just a few taps away." : "Nothing to show here yet."} action={filter === "upcoming" ? <LinkButton href="/booking">Book a clean</LinkButton> : undefined} />
       ) : (
@@ -255,9 +275,11 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
                     <p className="truncate text-xs text-muted">
                       {b.ref} · {b.address.postcode}
                     </p>
-                    {b.status === "cancelled" && b.refundPct !== undefined && (
+                    {b.status === "cancelled" && cancelSummary(b) && (
                       <p className="mt-1 text-xs font-semibold text-ink-soft">
-                        {b.refundPct === 100 ? `Full refund · ${gbp2(b.refundAmount ?? 0)}` : b.refundPct > 0 ? `${b.refundPct}% refund · ${gbp2(b.refundAmount ?? 0)} back, ${gbp2(b.cancellationFee ?? 0)} fee` : `No refund · ${gbp2(b.cancellationFee ?? 0)} charged`}
+                        {cancelSummary(b)}
+                        {b.cancellation?.type === "plan" ? " · plan cancelled" : ""}
+                        {b.cancellation?.by === "admin" ? " · cancelled by Ginnara" : ""}
                       </p>
                     )}
                     {isUpcoming(b) && !b.proId && <p className="mt-1 text-xs font-semibold text-[#9a6b00]">Waiting for a cleaner — confirmed within 12h of booking</p>}
@@ -303,37 +325,26 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
         {viewing && <div className="mt-5"><BookingHistory bookingRef={viewing.ref} version={`${viewing.date}|${viewing.time}|${viewing.proId ?? ""}`} /></div>}
       </Modal>
 
-      {cancelling?.series && terms && (
-        <CancelVisitModal booking={cancelling} terms={terms} onClose={() => setCancelRef(null)} />
+      {cancelling && (
+        <CancelModal
+          booking={cancelling}
+          onClose={() => setCancelRef(null)}
+          onCancelPlan={(id) => {
+            setCancelRef(null);
+            setPlanCancel(id);
+          }}
+        />
       )}
-      <ConfirmDialog
-        open={!!cancelling && !cancelling.series}
-        onClose={() => setCancelRef(null)}
-        title="Cancel this booking?"
-        description={
-          cancelling && terms
-            ? `${cancelling.serviceName} on ${formatDate(cancelling.date)} at ${cancelling.time} (${gbp2(cancelling.pricing.total)}). ${
-                terms.pct === 100
-                  ? `It's more than ${POLICY.fullRefundHours} hours away, so you'll get a full refund of ${gbp2(terms.refund)}.`
-                  : terms.pct > 0
-                    ? `It's less than ${POLICY.fullRefundHours} hours away, so you'll get a ${terms.pct}% refund of ${gbp2(terms.refund)} and ${gbp2(terms.fee)} will be kept as a late-cancellation fee.`
-                    : `It's less than ${POLICY.noRefundHours} hours away, so no refund is due and the full ${gbp2(terms.fee)} will be charged.`
-              } (Demo: no money moves.)`
-            : ""
-        }
-        confirmLabel="Yes, cancel it"
-        onConfirm={async () => {
-          await sleep(500);
-          if (!cancelling) return;
-          let t: Awaited<ReturnType<typeof cancelBooking>> | null = null;
-          try {
-            t = await cancelBooking(cancelling.ref);
-          } catch (e) {
-            return error("Couldn't cancel", e instanceof Error ? e.message : "Please try again.");
-          }
-          success("Booking cancelled", t ? (t.pct === 100 ? `Full refund of ${gbp2(t.refund)} (demo).` : t.pct > 0 ? `${t.pct}% refund of ${gbp2(t.refund)} (demo).` : "No refund is due (demo).") : undefined);
-        }}
-      />
+      {planCancel && (
+        <PlanCancelModal
+          seriesId={planCancel}
+          onClose={() => setPlanCancel(null)}
+          onDone={() => {
+            setPlansVersion((v) => v + 1);
+            setFocus(null);
+          }}
+        />
+      )}
 
       {rescheduling && <RescheduleModal booking={rescheduling} onClose={() => setRescheduleRef(null)} onCancelInstead={() => { setRescheduleRef(null); setCancelRef(rescheduling.ref); }} />}
 
@@ -491,61 +502,6 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
         </>
       )}
       {error && <p role="alert" className="mt-4 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">{error}</p>}
-    </Modal>
-  );
-}
-
-/** Cancel one visit of a repeat booking, or this and all future visits (stops the repeat) */
-function CancelVisitModal({ booking, terms, onClose }: { booking: Booking; terms: ReturnType<typeof cancellationTerms>; onClose: () => void }) {
-  const { success, error } = useToast();
-  const [scope, setScope] = useState<"one" | "future">("one");
-  const [busy, setBusy] = useState(false);
-  const freq = booking.series && booking.series.frequency !== "once" ? FREQ_NAME[booking.series.frequency].toLowerCase() : "";
-  const refundText =
-    terms.pct === 100
-      ? `full refund of ${gbp2(terms.refund)}`
-      : terms.pct > 0
-        ? `${terms.pct}% refund of ${gbp2(terms.refund)} (${gbp2(terms.fee)} late-cancellation fee)`
-        : `no refund — the full ${gbp2(terms.fee)} is charged`;
-  const go = async () => {
-    setBusy(true);
-    try {
-      const t = await cancelBooking(booking.ref, scope);
-      success(scope === "future" ? "Repeat booking stopped" : "Visit cancelled", scope === "future" ? `${t.count} visit(s) cancelled. This visit: ${refundText} (demo).` : `${formatDate(booking.date)}: ${refundText} (demo).`);
-      onClose();
-    } catch (e) {
-      error("Couldn't cancel", e instanceof Error ? e.message : "Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Cancel your clean?"
-      description={`${booking.serviceName} · ${seriesLabel(booking)} · ${formatDate(booking.date)} at ${booking.time}`}
-      size="sm"
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Keep it
-          </Button>
-          <Button variant="danger" loading={busy} onClick={go}>
-            {scope === "future" ? "Cancel all future visits" : "Cancel this visit"}
-          </Button>
-        </>
-      }
-    >
-      <ScopeChoice
-        value={scope}
-        onChange={setScope}
-        one={{ title: "Only this visit", text: `Skip ${formatDate(booking.date, { weekday: "short", day: "numeric", month: "short" })}. Your ${freq} cleaning carries on as normal.` }}
-        future={{ title: "This and all future visits", text: `Stops your ${freq} cleaning from this date. Later visits are more than ${POLICY.fullRefundHours}h away, so they're refunded in full.` }}
-      />
-      <p className="mt-4 rounded-2xl bg-cream-2 px-4 py-3 text-sm text-ink-soft">
-        This visit is {Math.max(0, Math.floor(terms.hours))} hours away: <strong className="text-ink">{refundText}</strong>. (Demo: no money moves.)
-      </p>
     </Modal>
   );
 }

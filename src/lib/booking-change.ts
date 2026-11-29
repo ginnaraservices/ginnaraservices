@@ -48,6 +48,7 @@ export async function applyChange(ref: string, expectedUpdated: string | null, b
           actor_id: event.actorId ?? null,
           actor_role: event.actorRole ?? null,
           actor_name: event.actorName ?? null,
+          details: event.details ?? null,
         }
       : null,
   });
@@ -75,6 +76,7 @@ type EventRow = {
   actor_id: string | null;
   actor_role: string | null;
   actor_name: string | null;
+  details: Record<string, unknown> | null;
   created_at: string;
 };
 
@@ -96,6 +98,7 @@ export async function readHistory(ref: string): Promise<BookingEvent[]> {
     actorId: r.actor_id ?? undefined,
     actorRole: r.actor_role ?? undefined,
     actorName: r.actor_name ?? undefined,
+    details: r.details ?? undefined,
     createdAt: r.created_at,
   }));
 }

@@ -9,6 +9,8 @@ import { hash, uid } from "./utils";
 export type AdminSection =
   | "dashboard"
   | "bookings"
+  | "cancellations"
+  | "plans"
   | "customers"
   | "pros"
   | "services"
@@ -30,8 +32,8 @@ export const ROLE_LABEL: Record<AdminRole, string> = { owner: "Owner", manager: 
 
 export const ROLE_ACCESS: Record<AdminRole, AdminSection[] | "all"> = {
   owner: "all",
-  manager: ["dashboard", "bookings", "customers", "pros", "services", "locations", "pricing", "coupons", "payments", "reviews", "reports", "content", "blog", "enquiries", "notifications", "activity"],
-  staff: ["dashboard", "bookings", "customers", "pros", "reviews", "enquiries", "notifications"],
+  manager: ["dashboard", "bookings", "cancellations", "plans", "customers", "pros", "services", "locations", "pricing", "coupons", "payments", "reviews", "reports", "content", "blog", "enquiries", "notifications", "activity"],
+  staff: ["dashboard", "bookings", "plans", "customers", "pros", "reviews", "enquiries", "notifications"],
 };
 
 export function canAccess(role: AdminRole | undefined, section: AdminSection) {
@@ -76,7 +78,7 @@ export function paymentMethodOf(b: Booking): "card" | "paypal" {
   return b.paymentMethod ?? (hash(b.ref) % 4 === 0 ? "paypal" : "card");
 }
 
-export const PAYMENT_LABEL: Record<PaymentStatus, string> = { authorised: "Authorised", paid: "Paid", partially_refunded: "Part refunded", refunded: "Refunded", voided: "Voided" };
+export const PAYMENT_LABEL: Record<PaymentStatus, string> = { authorised: "Not charged yet", paid: "Paid", failed: "Payment failed", partially_refunded: "Part refunded", refunded: "Refunded", voided: "Not charged" };
 
 /** CSV download built in the browser */
 export function downloadCsv(filename: string, rows: (string | number)[][]) {

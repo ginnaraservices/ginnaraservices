@@ -2,6 +2,8 @@
 
 import type { Booking, Pro } from "@/types";
 import { currentUser, supabaseAdmin } from "@/lib/supabase/server";
+import type { PartnerNotice } from "@/types";
+import { markNoticesRead, partnerNotices } from "@/lib/cancellation-server";
 
 type Result = { ok: true; booking: Booking } | { ok: false; error: string };
 
@@ -33,4 +35,17 @@ export async function completeJobAction(ref: string): Promise<Result> {
   await saveBooking(booking);
   await supabaseAdmin().from("pros").update({ data: { ...pro, jobs: pro.jobs + 1 } }).eq("id", pro.id);
   return { ok: true, booking };
+}
+
+/** The signed-in partner's notices (e.g. "Job cancelled") */
+export async function myNoticesAction(): Promise<PartnerNotice[]> {
+  const user = await currentUser();
+  if (!user || user.role !== "pro") return [];
+  return partnerNotices(user.id);
+}
+
+export async function markNoticesReadAction(): Promise<void> {
+  const user = await currentUser();
+  if (!user || user.role !== "pro") return;
+  await markNoticesRead(user.id);
 }

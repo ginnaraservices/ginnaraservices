@@ -140,6 +140,26 @@ const count = async (c: SupabaseClient, table: string) => (await c.from(table).s
   await admin.from("bookings").delete().in("id", ["GN-SECV01", "GN-SECV02"]);
   await admin.from("booking_series").delete().eq("id", "ser-SECTST");
 
+  console.log("\nCancellations & refunds");
+  check("visitors cannot read refunds", ((await anon.from("refunds").select("id")).data ?? []).length === 0);
+  check("partners cannot read refunds", ((await p.from("refunds").select("id")).data ?? []).length === 0);
+  const fakeRefund = await c.from("refunds").insert({ booking_ref: "GN-NOPE01", original_pence: 100, refund_pct: 100, amount_pence: 100, fee_pence: 0, status: "completed" });
+  check("customers cannot create refunds", !!fakeRefund.error);
+  const custCancel = await c.rpc("cancel_booking", { p_ref: "GN-NOPE01", p_expected_updated: null, p_data: {}, p_event: {}, p_refund: null });
+  check("customers cannot call the cancellation step directly", !!custCancel.error);
+  const custRefund = await c.rpc("update_refund", { p_id: "00000000-0000-0000-0000-000000000000", p_status: "completed", p_reference: "x", p_failure: null, p_actor: {} });
+  check("customers cannot settle refunds", !!custRefund.error);
+  const anonRefund = await anon.rpc("update_refund", { p_id: "00000000-0000-0000-0000-000000000000", p_status: "completed", p_reference: "x", p_failure: null, p_actor: {} });
+  check("visitors cannot settle refunds", !!anonRefund.error);
+  await admin.from("partner_notices").insert({ id: "pn-SECTST", pro_id: pro!.id, data: { title: "Test", body: "Test" } });
+  check("partner reads their own notices", ((await p.from("partner_notices").select("id").eq("id", "pn-SECTST")).data ?? []).length === 1);
+  check("customers cannot read partner notices", ((await c.from("partner_notices").select("id")).data ?? []).length === 0);
+  const fakeNotice = await c.from("partner_notices").insert({ id: "pn-HACK01", pro_id: pro!.id, data: {} });
+  check("customers cannot write partner notices", !!fakeNotice.error);
+  const editNotice = await p.from("partner_notices").update({ data: { title: "edited" } }).eq("id", "pn-SECTST").select();
+  check("partners cannot edit notices", !editNotice.data?.length);
+  await admin.from("partner_notices").delete().eq("id", "pn-SECTST");
+
   console.log("\nOwner admin");
   const o = await as(env.SEED_OWNER_EMAIL, env.SEED_OWNER_PASSWORD);
   check("role is owner", (await o.from("profiles").select("role").eq("id", owner!.id).single()).data?.role === "owner");

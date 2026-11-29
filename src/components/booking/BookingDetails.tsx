@@ -158,17 +158,66 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
           {booking.cancelledAt ? ` · Cancelled ${formatDateTime(booking.cancelledAt)}` : ""}
         </p>
         {booking.equipmentConfirmed && <p className="px-1 text-xs font-semibold text-ink-soft">🧹 Customer provides vacuum cleaner and mop</p>}
-        {booking.status === "cancelled" && booking.refundPct !== undefined && (
-          <p className="rounded-2xl bg-cream-2 px-4 py-3 text-sm">
-            <span className="font-semibold">Cancellation: </span>
-            {booking.refundPct === 100
-              ? `full refund of £${(booking.refundAmount ?? 0).toFixed(2)}.`
-              : booking.refundPct > 0
-                ? `${booking.refundPct}% refund of £${(booking.refundAmount ?? 0).toFixed(2)} · late-cancellation fee £${(booking.cancellationFee ?? 0).toFixed(2)}.`
-                : `cancelled less than 4 hours before — no refund, £${(booking.cancellationFee ?? 0).toFixed(2)} charged.`}
-          </p>
+        {booking.status === "cancelled" && booking.cancellation ? (
+          <CancellationInfo booking={booking} />
+        ) : (
+          booking.status === "cancelled" &&
+          booking.refundPct !== undefined && (
+            <p className="rounded-2xl bg-cream-2 px-4 py-3 text-sm">
+              <span className="font-semibold">Cancellation: </span>
+              {booking.refundPct === 100
+                ? `full refund of £${(booking.refundAmount ?? 0).toFixed(2)}.`
+                : booking.refundPct > 0
+                  ? `${booking.refundPct}% refund of £${(booking.refundAmount ?? 0).toFixed(2)} · late-cancellation fee £${(booking.cancellationFee ?? 0).toFixed(2)}.`
+                  : `cancelled less than 4 hours before — no refund, £${(booking.cancellationFee ?? 0).toFixed(2)} charged.`}
+            </p>
+          )
         )}
       </div>
+    </div>
+  );
+}
+
+const REFUND_TEXT: Record<string, string> = {
+  not_applicable: "No refund needed",
+  pending: "Pending — on its way back to your card",
+  processing: "Processing",
+  completed: "Refunded",
+  failed: "Delayed — our team is sorting it out",
+};
+const PAY_TEXT: Record<string, string> = { authorised: "Not charged", voided: "Not charged", paid: "Paid", failed: "Payment failed", refunded: "Refunded", partially_refunded: "Partly refunded" };
+const TYPE_TEXT = { one_off: "One-off booking", single_visit: "One cleaning of a repeat plan (plan continues)", plan: "Whole repeat plan cancelled" } as const;
+
+/** Full cancellation & refund breakdown (customer and admin) */
+function CancellationInfo({ booking: b }: { booking: Booking }) {
+  const c = b.cancellation!;
+  const r = b.refund;
+  const p = (n?: number) => `£${((n ?? 0) / 100).toFixed(2)}`;
+  const rows: [string, string][] = [
+    ["Cancelled", `${formatDateTime(c.at)} by ${c.by === "customer" ? "the customer" : c.by === "admin" ? `Ginnara${c.byName ? ` (${c.byName})` : ""}` : "the system"}`],
+    ["Type", TYPE_TEXT[c.type]],
+    ["Was scheduled", `${formatDate(b.date)} at ${b.time}`],
+    ["Notice given", c.hoursBefore >= 1 ? `${Math.floor(c.hoursBefore)} hours before` : `${Math.max(0, Math.round(c.hoursBefore * 60))} minutes before`],
+    ["Booking amount", `£${b.pricing.total.toFixed(2)}`],
+    ["Payment", PAY_TEXT[b.paymentStatus ?? "authorised"] + (b.payment?.amountPence ? ` (${p(b.payment.amountPence)} collected)` : "")],
+    ["Refund", `${r?.pct ?? b.refundPct ?? 0}% · ${p(r?.amountPence)}`],
+    ["Cancellation fee", `${p(r?.feePence)}${c.feeUncollected ? " (not collected)" : ""}`],
+    ["Refund status", REFUND_TEXT[r?.status ?? "not_applicable"]],
+  ];
+  if (r?.providerRef) rows.push(["Refund reference", r.providerRef]);
+  if (c.fullRefundOverride) rows.push(["Policy", "Full refund — cancelled by Ginnara"]);
+  if (c.reason) rows.push(["Reason", c.reason]);
+  return (
+    <div className="rounded-2xl bg-cream-2 px-4 py-3 text-sm">
+      <p className="mb-1 font-semibold">Cancellation &amp; refund</p>
+      <dl className="space-y-1">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4">
+            <dt className="text-ink-soft">{k}</dt>
+            <dd className="text-right font-semibold">{v}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

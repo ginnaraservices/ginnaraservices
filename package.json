@@ -10,7 +10,8 @@
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
     "db:check": "tsx --env-file=.env.local scripts/check-db.ts",
     "db:test-security": "tsx --env-file=.env.local scripts/test-security.ts",
-    "qa": "tsx --env-file=.env.local scripts/qa.ts"
+    "qa": "tsx --env-file=.env.local scripts/qa.ts",
+    "test:cancellation": "tsx --tsconfig scripts/tsconfig.test.json --env-file=.env.local scripts/test-cancellation.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",

@@ -3,10 +3,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BadgeCheck, CalendarCheck, CalendarDays, CheckCircle2, Clock, Hourglass, Inbox, LayoutDashboard, MapPin, PoundSterling, Star, User, Wallet, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import type { Booking } from "@/types";
+import type { Booking, PartnerNotice } from "@/types";
+import { markNoticesReadAction, myNoticesAction } from "@/lib/actions/pros";
 import { Button, LinkButton } from "@/components/common/Button";
 import { FieldWrap, Input, Select, Textarea } from "@/components/common/Field";
 import { Modal } from "@/components/common/Modal";
@@ -155,7 +156,41 @@ function Overview({ mine, onTab }: { mine: Booking[]; onTab: (t: Tab) => void })
           <p className="mt-3 text-sm text-ink-soft">About {Math.max(0, Math.ceil((target - monthEarn) / 60))} more average jobs to hit your goal.</p>
         </Panel>
       </div>
+      <Notices />
     </div>
+  );
+}
+
+/** Messages from Ginnara, e.g. a job that was cancelled or moved — the slot is free again */
+function Notices() {
+  const [list, setList] = useState<PartnerNotice[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    myNoticesAction().then((n) => {
+      if (!live) return;
+      setList(n);
+      if (n.some((x) => !x.read)) void markNoticesReadAction();
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!list || list.length === 0) return null;
+  return (
+    <Panel title="Notices">
+      <ul className="divide-y divide-line">
+        {list.slice(0, 10).map((n) => (
+          <li key={n.id} className="flex items-start gap-3 py-3 text-sm">
+            <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read ? "bg-line" : "bg-brand")} />
+            <span className="min-w-0">
+              <span className="block font-semibold">{n.title}</span>
+              <span className="block text-ink-soft">{n.body}</span>
+              <span className="block text-xs text-muted">{new Date(n.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 

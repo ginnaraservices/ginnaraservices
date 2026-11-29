@@ -1,4 +1,4 @@
-import type { Booking } from "@/types";
+import type { Booking, PaymentStatus } from "@/types";
 
 /** Hours until a booking starts (negative once it has started) */
 export function hoursUntil(b: Pick<Booking, "date" | "time">) {
@@ -38,20 +38,81 @@ export const POLICY = {
 };
 
 export const POLICY_LINES = [
-  `More than ${POLICY.fullRefundHours} hours before: free cancellation, full refund.`,
-  `Between ${POLICY.fullRefundHours} and ${POLICY.noRefundHours} hours before: ${POLICY.partialRefundPct}% refund.`,
+  `More than ${POLICY.fullRefundHours} hours before: free cancellation — you're not charged (or fully refunded).`,
+  `From ${POLICY.fullRefundHours} hours down to ${POLICY.noRefundHours} hours before: ${POLICY.partialRefundPct}% refund (${100 - POLICY.partialRefundPct}% cancellation fee).`,
   `Less than ${POLICY.noRefundHours} hours before: no refund.`,
+  `Your card is charged automatically ${POLICY.fullRefundHours} hours before each clean.`,
   `Rescheduling is free up to ${POLICY.rescheduleHours} hours before the start time.`,
 ];
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+/** Card is charged automatically this many hours before each clean (payment option B) */
+export const CHARGE_BEFORE_HOURS = 24;
 
-/** What the customer gets back if they cancel right now */
-export function cancellationTerms(b: Booking) {
-  const hours = hoursUntil(b);
-  const pct = hours >= POLICY.fullRefundHours ? 100 : hours >= POLICY.noRefundHours ? POLICY.partialRefundPct : 0;
-  const refund = round2((b.pricing.total * pct) / 100);
-  return { hours, pct, refund, fee: round2(b.pricing.total - refund) };
+/**
+ * Refund % for a cancellation `hours` before the start:
+ * more than 24h → 100%; exactly 24h down to exactly 4h → 50%; less than 4h → 0%.
+ */
+export function refundPctFor(hours: number) {
+  if (hours > POLICY.fullRefundHours) return 100;
+  if (hours >= POLICY.noRefundHours) return POLICY.partialRefundPct;
+  return 0;
+}
+
+/** Money is handled in whole pence to avoid rounding errors */
+export const toPence = (pounds: number) => Math.round(pounds * 100);
+export const fromPence = (pence: number) => pence / 100;
+
+export type Settlement = {
+  /** Hours from `now` until the start (UK time) */
+  hours: number;
+  pct: number;
+  pricePence: number;
+  /** Already collected before cancelling */
+  chargedPence: number;
+  /** To pay back to the customer */
+  refundPence: number;
+  /** Kept by Ginnara (cancellation fee) */
+  feePence: number;
+  /** Not charged yet, so only the fee is charged now (instead of charge-then-refund) */
+  chargeNowPence: number;
+  /** The card failed earlier, so the fee can't be collected automatically */
+  feeUncollected: boolean;
+  /** Payment status after the cancellation */
+  paymentAfter: PaymentStatus;
+  outcome: "free" | "refund" | "fee_charged" | "no_refund" | "fee_uncollected";
+};
+
+/**
+ * What happens to the money if this booking is cancelled at `now`. Pure function — the server calls it
+ * with the real booking; the browser never decides amounts.
+ * Payment option B: the card is charged 24h before. So a booking cancelled early was never charged (free),
+ * and a booking cancelled later was charged (refund 50% / 0%) — or, if the automatic charge hasn't run yet,
+ * only the cancellation fee is charged.
+ */
+export function settle(b: Booking, opts: { now?: number; fullRefund?: boolean } = {}): Settlement {
+  const now = opts.now ?? Date.now();
+  const hours = (londonTime(b.date, b.time).getTime() - now) / 3_600_000;
+  const pct = opts.fullRefund ? 100 : refundPctFor(hours);
+  const pricePence = toPence(b.pricing.total);
+  const status = b.paymentStatus ?? "authorised";
+  const charged = status === "paid" ? Math.min(b.payment?.amountPence ?? pricePence, pricePence) : 0;
+  const base = { hours, pct, pricePence, chargedPence: charged, chargeNowPence: 0, feeUncollected: false };
+
+  if (charged > 0) {
+    const refundPence = Math.round((charged * pct) / 100);
+    const feePence = charged - refundPence;
+    return { ...base, refundPence, feePence, paymentAfter: "paid", outcome: refundPence > 0 ? "refund" : "no_refund" };
+  }
+  const feePence = pricePence - Math.round((pricePence * pct) / 100);
+  if (feePence === 0) return { ...base, refundPence: 0, feePence: 0, paymentAfter: status === "failed" ? "failed" : "voided", outcome: "free" };
+  if (status === "failed") return { ...base, refundPence: 0, feePence, feeUncollected: true, paymentAfter: "failed", outcome: "fee_uncollected" };
+  return { ...base, refundPence: 0, feePence, chargeNowPence: feePence, paymentAfter: "paid", outcome: "fee_charged" };
+}
+
+/** Short summary in pounds (kept for screens that show a quick estimate) */
+export function cancellationTerms(b: Booking, now?: number) {
+  const s = settle(b, { now });
+  return { hours: s.hours, pct: s.pct, refund: fromPence(s.refundPence), fee: fromPence(s.feePence) };
 }
 
 export const canReschedule = (b: Booking) => isUpcoming(b) && hoursUntil(b) > POLICY.rescheduleHours;

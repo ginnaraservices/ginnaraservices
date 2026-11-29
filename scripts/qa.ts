@@ -42,6 +42,7 @@ async function userByEmail(email: string) {
     for (const u of qa) {
       await db.from("bookings").delete().eq("customer_id", u.id);
       await db.from("booking_series").delete().eq("customer_id", u.id);
+      await db.from("partner_notices").delete().eq("pro_id", u.id);
       for (const t of ["customers", "pros", "admins"]) await db.from(t).delete().eq("id", u.id);
       await db.auth.admin.deleteUser(u.id);
     }

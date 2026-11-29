@@ -4,7 +4,6 @@ import { Banknote, CreditCard, Download, Hourglass, RotateCcw, Wallet } from "lu
 import { useState } from "react";
 import type { Booking, PaymentStatus } from "@/types";
 import { Button } from "@/components/common/Button";
-import { ConfirmDialog } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
 import { Badge, DemoNote, Photo, PillTabs } from "@/components/common/ui";
 import { DataTable } from "@/components/dashboard/DataTable";
@@ -15,13 +14,14 @@ import { PRO_SHARE } from "@/lib/pros";
 import { patch } from "@/lib/storage";
 import { formatDate, formatDateTime, gbp2, toISODate } from "@/lib/utils";
 
-const TONE: Record<PaymentStatus, "success" | "warning" | "danger" | "neutral"> = { paid: "success", authorised: "warning", partially_refunded: "danger", refunded: "danger", voided: "neutral" };
+const pence = (p: number) => gbp2(p / 100);
+const TONE: Record<PaymentStatus, "success" | "warning" | "danger" | "neutral"> = { paid: "success", authorised: "warning", failed: "danger", partially_refunded: "danger", refunded: "danger", voided: "neutral" };
 
 export function PaymentsAdmin() {
   const [tab, setTab] = useState<"transactions" | "payouts">("transactions");
   return (
     <div className="space-y-5">
-      <DemoNote>Payments are simulated for this demo — no card is charged and no money moves.</DemoNote>
+      <DemoNote>Payments are simulated until Stripe is connected — cards are “charged” automatically 24h before each clean (demo). Refunds are settled in Cancellations &amp; refunds.</DemoNote>
       <PillTabs value={tab} onChange={setTab} tabs={[{ value: "transactions", label: "Transactions" }, { value: "payouts", label: "Cleaner payouts" }]} />
       {tab === "transactions" ? <Transactions /> : <Payouts />}
     </div>
@@ -30,10 +30,8 @@ export function PaymentsAdmin() {
 
 function Transactions() {
   const bookings = useStore("bookings");
-  const { success } = useToast();
   const [filter, setFilter] = useState<"all" | PaymentStatus>("all");
   const [method, setMethod] = useState<"all" | "card" | "paypal">("all");
-  const [confirm, setConfirm] = useState<{ b: Booking; action: "capture" | "refund" } | null>(null);
 
   // Amount kept / returned per booking: part refunds and late cancellations split the price
   const kept = (b: Booking) => (b.refundAmount !== undefined ? b.pricing.total - b.refundAmount : b.pricing.total);
@@ -98,36 +96,15 @@ function Transactions() {
               header: "",
               className: "text-right",
               render: (b) => {
-                const s = paymentStatusOf(b);
-                if (s === "authorised" && b.status !== "cancelled") return <Button size="sm" variant="soft" onClick={() => setConfirm({ b, action: "capture" })}>Capture</Button>;
-                if (s === "paid") return <Button size="sm" variant="ghost" className="text-danger" onClick={() => setConfirm({ b, action: "refund" })}>Refund</Button>;
+                const r = b.refund;
+                if (r && (r.status === "pending" || r.status === "failed")) return <Badge tone={r.status === "failed" ? "danger" : "warning"}>Refund {pence(r.amountPence)} {r.status}</Badge>;
+                if (paymentStatusOf(b) === "authorised" && b.status !== "cancelled") return <span className="text-xs text-muted">Charged 24h before</span>;
                 return <span className="text-xs text-muted">{b.refundedAt ? formatDate(b.refundedAt.slice(0, 10)) : "—"}</span>;
               },
             },
           ]}
         />
       </Panel>
-      <ConfirmDialog
-        open={!!confirm}
-        tone={confirm?.action === "refund" ? "danger" : "primary"}
-        onClose={() => setConfirm(null)}
-        title={confirm?.action === "refund" ? "Refund payment?" : "Capture payment?"}
-        description={confirm ? `${gbp2(confirm.b.pricing.total)} for ${confirm.b.ref} (${confirm.b.customer.name}). Simulated — no money moves.` : ""}
-        confirmLabel={confirm?.action === "refund" ? "Refund" : "Capture"}
-        onConfirm={() => {
-          if (!confirm) return;
-          const { b, action } = confirm;
-          if (action === "refund") {
-            patch("bookings", (x) => x.ref === b.ref, { paymentStatus: "refunded", refundedAt: new Date().toISOString() });
-            logActivity("Payments", `Refunded ${gbp2(b.pricing.total)}`, b.ref);
-            success("Refund recorded", b.ref);
-          } else {
-            patch("bookings", (x) => x.ref === b.ref, { paymentStatus: "paid" });
-            logActivity("Payments", `Captured ${gbp2(b.pricing.total)}`, b.ref);
-            success("Payment captured", b.ref);
-          }
-        }}
-      />
     </>
   );
 }

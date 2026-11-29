@@ -4,7 +4,7 @@ import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Download, Eye, 
 import { useMemo, useState } from "react";
 import type { Booking, BookingStatus } from "@/types";
 import { Button, LinkButton } from "@/components/common/Button";
-import { ConfirmDialog, Modal } from "@/components/common/Modal";
+import { Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
 import { Badge, PillTabs } from "@/components/common/ui";
 import { BookingDetails } from "@/components/booking/BookingDetails";
@@ -16,6 +16,7 @@ import { patch } from "@/lib/storage";
 import { cn, formatDate, gbp2, toISODate } from "@/lib/utils";
 import { STATUS_COLORS } from "./Dashboard";
 import { AssignPartner } from "./AssignPartner";
+import { AdminCancelModal } from "./CancellationsAdmin";
 import { endTime, isUrgent, needsPartner, rescheduledNeedsPartner } from "@/lib/assign";
 import { isUpcoming, POLICY } from "@/lib/policy";
 import { seriesLabel } from "@/lib/series";
@@ -51,7 +52,7 @@ function StatusSelect({ b }: { b: Booking }) {
       }}
       className="h-9 rounded-full border border-line bg-white px-3 text-xs font-semibold capitalize"
     >
-      {STATUSES.filter((s) => b.proId || s === b.status || s === "pending" || s === "cancelled").map((s) => (
+      {STATUSES.filter((s) => s === b.status || (s !== "cancelled" && (b.proId || s === "pending"))).map((s) => (
         <option key={s} value={s}>
           {s}
         </option>
@@ -150,7 +151,7 @@ export function BookingsAdmin() {
   const [filter, setFilter] = useState<"waiting" | "rescheduled" | "upcoming" | "all" | BookingStatus>("all");
   const [service, setService] = useState("all");
   const [viewingRef, setViewingRef] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<{ b: Booking; action: "cancel" | "refund" } | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
 
   const rows = bookings
     .filter((b) => (service === "all" || b.serviceId === service) && (filter === "all" || (filter === "waiting" ? needsPartner(b) : filter === "rescheduled" ? rescheduledNeedsPartner(b) : filter === "upcoming" ? isUpcoming(b) : b.status === filter)))
@@ -247,14 +248,9 @@ export function BookingsAdmin() {
         footer={
           viewing && (
             <>
-              {viewing.status !== "cancelled" && (
-                <Button variant="ghost" className="text-danger" onClick={() => setConfirm({ b: viewing, action: "cancel" })}>
+              {(viewing.status === "pending" || viewing.status === "confirmed") && (
+                <Button variant="ghost" className="text-danger" onClick={() => setCancelTarget(viewing)}>
                   Cancel booking
-                </Button>
-              )}
-              {paymentStatusOf(viewing) === "paid" && (
-                <Button variant="outline" onClick={() => setConfirm({ b: viewing, action: "refund" })}>
-                  Refund {gbp2(viewing.pricing.total)}
                 </Button>
               )}
               {viewing.status === "confirmed" && (
@@ -283,30 +279,7 @@ export function BookingsAdmin() {
         )}
       </Modal>
 
-      <ConfirmDialog
-        open={!!confirm}
-        onClose={() => setConfirm(null)}
-        title={confirm?.action === "refund" ? "Refund this booking?" : "Cancel this booking?"}
-        description={
-          confirm
-            ? confirm.action === "refund"
-              ? `${gbp2(confirm.b.pricing.total)} will be marked as refunded to ${confirm.b.customer.name} (simulated — no money moves).`
-              : `${confirm.b.serviceName} for ${confirm.b.customer.name} on ${formatDate(confirm.b.date)} will be cancelled.`
-            : ""
-        }
-        confirmLabel={confirm?.action === "refund" ? "Refund" : "Cancel booking"}
-        onConfirm={() => {
-          if (!confirm) return;
-          if (confirm.action === "refund") {
-            patch("bookings", (x) => x.ref === confirm.b.ref, { paymentStatus: "refunded", refundedAt: new Date().toISOString() });
-            logActivity("Payments", `Refunded ${gbp2(confirm.b.pricing.total)}`, confirm.b.ref);
-            success("Refund recorded", confirm.b.ref);
-          } else {
-            setStatus(confirm.b, "cancelled");
-            success("Booking cancelled", confirm.b.ref);
-          }
-        }}
-      />
+      {cancelTarget && <AdminCancelModal booking={cancelTarget} onClose={() => setCancelTarget(null)} />}
     </Panel>
   );
 }

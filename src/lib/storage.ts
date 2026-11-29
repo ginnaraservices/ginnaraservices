@@ -309,15 +309,23 @@ function listen(keys: StoreKey[]) {
 }
 
 let generation = 0;
+/** The newest syncAuth run — older callers wait for it, so they never read a half-finished login */
+let newest: Promise<void> = Promise.resolve();
+let inFlight = 0;
+/** True while the login/data is being (re)loaded */
+export const isSyncing = () => inFlight > 0;
 
 /**
  * Work out who is signed in, load their data and start live updates. Safe to call repeatedly:
  * data is gathered off to the side and swapped in at once, and only the newest call is applied.
+ * Every caller resolves only after the NEWEST call has finished, so e.g. a sign-in never reads
+ * the role before it's been loaded (even if another tab/focus check started a sync meanwhile).
  */
 export function syncAuth(): Promise<void> {
   if (!isBrowser()) return Promise.resolve();
   const gen = ++generation;
-  return (async () => {
+  inFlight++;
+  const run = (async () => {
     const sb = supabaseBrowser();
     const { data } = await sb.auth.getSession();
     const user = data.session?.user ?? null;
@@ -340,7 +348,17 @@ export function syncAuth(): Promise<void> {
     ready = true;
     emit();
     listen(keys);
-  })();
+  })().finally(() => {
+    inFlight--;
+  });
+  newest = run;
+  return run.then(async () => {
+    // A newer sync started meanwhile: wait until the newest one has finished
+    for (let current = newest; ; current = newest) {
+      await current.catch(() => undefined);
+      if (current === newest) break;
+    }
+  });
 }
 
 /** Re-load data for the current login (e.g. the admin "refresh" button). */
