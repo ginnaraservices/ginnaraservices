@@ -1,5 +1,8 @@
 "use server";
 
+import { brand, emailProApplication, siteUrl } from "@/lib/email/notify";
+import { sendEmail } from "@/lib/email/send";
+import { passwordReset } from "@/lib/email/templates";
 import { z } from "zod";
 import { clientIp, HOUR, isBot, withinLimit } from "@/lib/spam";
 import type { AdminRole, AdminUser, Customer, Pro } from "@/types";
@@ -135,6 +138,7 @@ export async function registerProAction(input: z.input<typeof proInput>): Promis
     return fail("We couldn't save your application. Please try again.");
   }
   await notify("pro", "New cleaner application", `${pro.name} applied to join (postcode ${pro.postcode}).`);
+  emailProApplication(pro);
   return { ok: true };
 }
 
@@ -211,4 +215,34 @@ export async function deleteAdminAction(id: string): Promise<Ok | Fail> {
   await db.from("admins").delete().eq("id", id);
   const { error } = await db.auth.admin.deleteUser(id);
   return error ? fail(error.message) : { ok: true };
+}
+
+/* ---------------------------------------------------------------- password reset */
+
+/**
+ * "Forgot password": emails a branded reset link through Resend. The link carries a one-time token
+ * (valid 1 hour) and works in any browser. The answer is always the same, so nobody can find out
+ * which emails have accounts. Max 5 requests per hour per connection and 3 per email.
+ */
+export async function requestPasswordResetAction(input: string, website?: string): Promise<Ok | Fail> {
+  const parsed = email.safeParse(input);
+  if (!parsed.success) return fail("Enter a valid email address.");
+  if (isBot(website)) return { ok: true };
+  const mail = parsed.data;
+  if (!(await withinLimit(`reset:ip:${await clientIp()}`, 5, HOUR)) || !(await withinLimit(`reset:email:${mail}`, 3, HOUR))) return fail("Too many reset requests. Please try again in an hour.");
+  const db = supabaseAdmin();
+  const { data, error } = await db.auth.admin.generateLink({ type: "recovery", email: mail });
+  const token = data?.properties?.hashed_token;
+  if (error || !token || !data.user) return { ok: true }; // no account — same answer
+  const id = data.user.id;
+  const [c, p, a] = await Promise.all([
+    db.from("customers").select("data").eq("id", id).maybeSingle(),
+    db.from("pros").select("data").eq("id", id).maybeSingle(),
+    db.from("admins").select("data").eq("id", id).maybeSingle(),
+  ]);
+  const name = ((c.data?.data ?? p.data?.data ?? a.data?.data) as { name?: string } | undefined)?.name;
+  const link = `${siteUrl()}/forgot-password?token_hash=${encodeURIComponent(token)}&type=recovery`;
+  const res = await sendEmail(passwordReset(mail, name, link, await brand()));
+  if (res === "failed" || res === "skipped") return fail("We couldn't send the email right now. Please try again in a few minutes.");
+  return { ok: true };
 }

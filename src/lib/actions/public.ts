@@ -1,5 +1,6 @@
 "use server";
 
+import { emailContact } from "@/lib/email/notify";
 import { z } from "zod";
 import type { Booking, ContactMessage, Pro, Review } from "@/types";
 import { currentUser, supabaseAdmin } from "@/lib/supabase/server";
@@ -37,6 +38,7 @@ export async function sendContactAction(input: z.input<typeof contactInput>): Pr
   const { error } = await supabaseAdmin().from("contacts").insert({ id: msg.id, data: msg });
   if (error) return { ok: false, error: "We couldn't send your message. Please try again." };
   await notify("enquiry", type === "quote" ? "New quote request" : "New contact message", `${v.name}: ${v.topic}`, "enquiries");
+  emailContact({ id: msg.id, name: msg.name, email: msg.email, phone: msg.phone, topic: msg.topic, message: msg.message });
   return { ok: true };
 }
 

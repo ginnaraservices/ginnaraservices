@@ -65,6 +65,7 @@ import { SettingsAdmin } from "./SettingsAdmin";
 import { ActivityAdmin } from "./ActivityAdmin";
 import { CancellationsAdmin } from "./CancellationsAdmin";
 import { PlansAdmin } from "./PlansAdmin";
+import { EmailsAdmin } from "./EmailsAdmin";
 
 export type AdminTab = AdminSection;
 
@@ -72,6 +73,7 @@ const SECTION_DESCRIPTIONS: Record<AdminSection, string> = {
   dashboard: "Today at a glance",
   bookings: "All cleans, calendar and assignments",
   cancellations: "Cancelled bookings, refunds and fees",
+  emails: "Emails to customers and the admin inbox",
   plans: "Weekly and fortnightly cleaning plans",
   customers: "Customer accounts and history",
   pros: "Cleaners, approvals and payouts",
@@ -256,6 +258,7 @@ export function AdminApp() {
     { group: "Website management", key: "blog", label: "Blog Management", icon: Newspaper },
     { group: "Website management", key: "enquiries", label: "Enquiries & Support", icon: Inbox, badge: contacts.filter((c) => c.status === "new").length },
     { group: "Website management", key: "notifications", label: "Notifications", icon: Bell, badge: notifications.filter((n) => !n.read).length },
+    { group: "Website management", key: "emails", label: "Emails", icon: Mail },
     { group: "System", key: "admins", label: "Admin Users & Roles", icon: UsersRound },
     { group: "System", key: "settings", label: "Settings", icon: Settings },
     { group: "System", key: "activity", label: "Activity Logs", icon: Activity },
@@ -306,6 +309,7 @@ export function AdminApp() {
       {active === "bookings" && <BookingsAdmin />}
       {active === "cancellations" && <CancellationsAdmin />}
       {active === "plans" && <PlansAdmin />}
+      {active === "emails" && <EmailsAdmin />}
       {active === "customers" && <CustomersAdmin />}
       {active === "pros" && <ProsAdmin />}
       {active === "services" && <ServicesAdmin />}

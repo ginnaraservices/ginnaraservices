@@ -1,0 +1,409 @@
+import "server-only";
+import type { Booking, BookingSeries, Pro } from "@/types";
+import { FREQ_NAME } from "@/lib/series";
+import { formatDate } from "@/lib/utils";
+import type { Email } from "./send";
+
+/* ---------------- building blocks ---------------- */
+
+const BRAND = "#f2602b";
+const INK = "#2a2725";
+const SOFT = "#6b625b";
+const LINE = "#ece4da";
+const CREAM = "#fdf8f2";
+
+export type Brand = { phone: string; whatsapp: string; site: string };
+
+export const esc = (s: unknown) =>
+  String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+const money = (pounds: number) => `£${pounds.toFixed(2)}`;
+const pence = (p: number) => money(p / 100);
+const longDate = (iso: string) => formatDate(iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const first = (name: string) => (name || "there").trim().split(/\s+/)[0];
+const endTime = (b: Pick<Booking, "time" | "options">) => {
+  const [h, m] = b.time.split(":").map(Number);
+  const mins = h * 60 + m + Math.round(b.options.hours * 60);
+  return `${String(Math.floor(mins / 60) % 24).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+};
+const bookingUrl = (site: string, ref: string) => `${site}/account?tab=bookings&booking=${encodeURIComponent(ref)}`;
+
+function layout(brand: Brand, title: string, body: string, preheader = "") {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head>
+<body style="margin:0;padding:0;background:${CREAM};font-family:Arial,Helvetica,sans-serif;color:${INK};">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREAM};padding:24px 12px;"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid ${LINE};">
+<tr><td style="background:${BRAND};padding:22px 28px;"><span style="font-size:22px;font-weight:800;color:#ffffff;letter-spacing:-0.3px;">Ginnara Services</span><br><span style="font-size:12px;color:#ffe8dc;">Home cleaning in London</span></td></tr>
+<tr><td style="padding:28px;font-size:15px;line-height:1.6;">${body}</td></tr>
+<tr><td style="padding:20px 28px;background:${CREAM};font-size:12px;line-height:1.6;color:${SOFT};border-top:1px solid ${LINE};">
+Questions? Just reply to this email${brand.whatsapp ? `, or WhatsApp us on <a href="https://wa.me/${brand.whatsapp.replace(/\D/g, "")}" style="color:${BRAND};">${esc(brand.whatsapp)}</a>` : ""}.<br>
+Ginnara Services · London · <a href="${esc(brand.site)}" style="color:${SOFT};">${esc(brand.site.replace(/^https?:\/\//, ""))}</a>
+</td></tr></table></td></tr></table></body></html>`;
+}
+
+const h1 = (t: string) => `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:${INK};">${t}</h1>`;
+const p = (t: string) => `<p style="margin:0 0 14px;">${t}</p>`;
+const button = (href: string, label: string) =>
+  `<p style="margin:22px 0;"><a href="${esc(href)}" style="display:inline-block;background:${BRAND};color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">${esc(label)}</a></p>`;
+const note = (t: string, tone: "info" | "warn" | "ok" = "info") =>
+  `<p style="margin:16px 0;padding:12px 14px;border-radius:12px;background:${tone === "warn" ? "#fff4d6" : tone === "ok" ? "#e6f6ee" : "#fdeee7"};font-size:14px;">${t}</p>`;
+const table = (rows: [string, string][]) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${LINE};border-radius:14px;margin:8px 0 16px;">${rows
+    .map(
+      ([k, v], i) =>
+        `<tr><td style="padding:9px 14px;font-size:14px;color:${SOFT};${i ? `border-top:1px solid ${LINE};` : ""}">${esc(k)}</td><td style="padding:9px 14px;font-size:14px;font-weight:700;text-align:right;${i ? `border-top:1px solid ${LINE};` : ""}">${v}</td></tr>`,
+    )
+    .join("")}</table>`;
+const textOf = (lines: (string | false | undefined)[]) => lines.filter(Boolean).join("\n");
+
+function bookingRows(b: Booking): [string, string][] {
+  const rows: [string, string][] = [
+    ["Service", esc(b.serviceName)],
+    ["Date", esc(longDate(b.date))],
+    ["Time", `${esc(b.time)} – ${esc(endTime(b))} (${b.options.hours}h)`],
+    ["Address", esc([b.address.street, b.address.unit, b.address.postcode].filter(Boolean).join(", "))],
+    ["Price", esc(money(b.pricing.total))],
+    ["Reference", esc(b.ref)],
+  ];
+  if (b.series && b.series.frequency !== "once") rows.splice(1, 0, ["Plan", `${esc(FREQ_NAME[b.series.frequency])} · cleaning ${b.series.index + 1}`]);
+  return rows;
+}
+const bookingText = (b: Booking) =>
+  textOf([`Service: ${b.serviceName}`, `Date: ${longDate(b.date)}`, `Time: ${b.time}–${endTime(b)} (${b.options.hours}h)`, `Address: ${[b.address.street, b.address.postcode].filter(Boolean).join(", ")}`, `Price: ${money(b.pricing.total)}`, `Reference: ${b.ref}`]);
+
+const POLICY_HTML = `<p style="margin:0 0 8px;font-size:13px;color:${SOFT};"><strong>Cancellation policy:</strong> more than 24 hours before — free; from 24 hours down to 4 hours before — 50% refund; less than 4 hours before — no refund. Free rescheduling up to 24 hours before.</p>`;
+const EQUIPMENT = "Please have a working <strong>vacuum cleaner and mop</strong> ready — our cleaners don't bring equipment.";
+
+/* ---------------- customer emails ---------------- */
+
+export function bookingReceived(b: Booking, brand: Brand, visits = 1): Email {
+  const repeat = b.series && b.series.frequency !== "once";
+  const day = formatDate(b.date, { weekday: "long" });
+  const plan = repeat ? `Your ${FREQ_NAME[b.series!.frequency as keyof typeof FREQ_NAME].toLowerCase()} cleaning is set up: every ${b.series!.frequency === "fortnightly" ? "other " : ""}${day} at ${b.time}. We've booked your first ${visits} cleanings and add more automatically. You can move or cancel any single cleaning — or the whole plan — from your account.` : "";
+  return {
+    key: `booking_received:${b.ref}`,
+    kind: "booking_received",
+    to: b.customer.email,
+    bookingRef: b.ref,
+    subject: `Booking received — ${b.serviceName}, ${formatDate(b.date, { weekday: "short", day: "numeric", month: "short" })}`,
+    html: layout(
+      brand,
+      "Booking received",
+      h1(`Thanks, ${esc(first(b.customer.name))}! We've got your booking.`) +
+        p("Our team is now matching you with a vetted cleaner. We'll confirm your cleaner within 12 hours and email you as soon as they're assigned.") +
+        table(bookingRows(b)) +
+        (repeat ? note(esc(plan)) : "") +
+        note(EQUIPMENT, "warn") +
+        p(`Your card is charged automatically 24 hours before ${repeat ? "each" : "your"} cleaning — nothing is taken now.`) +
+        button(bookingUrl(brand.site, b.ref), "View my booking") +
+        POLICY_HTML,
+      "We'll confirm your cleaner within 12 hours.",
+    ),
+    text: textOf([`Thanks, ${first(b.customer.name)}! We've got your booking.`, "We'll confirm your cleaner within 12 hours.", "", bookingText(b), repeat && `\n${plan}`, "", "Please have a working vacuum cleaner and mop ready.", `View your booking: ${bookingUrl(brand.site, b.ref)}`]),
+  };
+}
+
+export function cleanerConfirmed(b: Booking, pro: Pick<Pro, "id" | "name"> | null, brand: Brand, laterVisits = 0): Email {
+  const name = pro?.name ? first(pro.name) : "your cleaner";
+  return {
+    key: `cleaner_confirmed:${b.ref}:${pro?.id ?? ""}:${b.date}:${b.time}`,
+    kind: "cleaner_confirmed",
+    to: b.customer.email,
+    bookingRef: b.ref,
+    subject: `Your cleaner is confirmed — ${formatDate(b.date, { weekday: "short", day: "numeric", month: "short" })} at ${b.time}`,
+    html: layout(
+      brand,
+      "Cleaner confirmed",
+      h1(`Good news — ${esc(name)} will be cleaning for you`) +
+        p(`Your booking is confirmed. ${esc(name)} is a vetted Ginnara cleaner and will arrive at ${esc(b.time)}.`) +
+        table([["Cleaner", esc(pro?.name ?? "Confirmed")], ...bookingRows(b)]) +
+        (laterVisits ? note(`${esc(name)} is also your regular cleaner for the next ${laterVisits} cleaning(s) in your plan.`, "ok") : "") +
+        note(EQUIPMENT, "warn") +
+        button(bookingUrl(brand.site, b.ref), "View my booking") +
+        POLICY_HTML,
+      `${name} is confirmed for your cleaning.`,
+    ),
+    text: textOf([`Your cleaner is confirmed: ${pro?.name ?? ""}`, "", bookingText(b), "", "Please have a working vacuum cleaner and mop ready.", `View your booking: ${bookingUrl(brand.site, b.ref)}`]),
+  };
+}
+
+export function rescheduled(b: Booking, from: { date: string; time: string }, outcome: "retained" | "removed" | "none", brand: Brand, moved = 1): Email {
+  const cleaner =
+    outcome === "retained" ? "Your cleaner is free at the new time and stays the same." : outcome === "removed" ? "Your previous cleaner isn't free at the new time, so we're assigning another vetted cleaner — we'll email you when they're confirmed." : "We'll confirm your cleaner for the new time and email you when they're assigned.";
+  return {
+    key: `rescheduled:${b.ref}:${b.rescheduledAt ?? `${b.date}${b.time}`}`,
+    kind: "rescheduled",
+    to: b.customer.email,
+    bookingRef: b.ref,
+    subject: `Booking rescheduled — now ${formatDate(b.date, { weekday: "short", day: "numeric", month: "short" })} at ${b.time}`,
+    html: layout(
+      brand,
+      "Booking rescheduled",
+      h1("Your booking has been moved") +
+        table([
+          ["Was", `<span style="text-decoration:line-through;color:${SOFT};font-weight:400;">${esc(longDate(from.date))} at ${esc(from.time)}</span>`],
+          ["Now", `${esc(longDate(b.date))} at ${esc(b.time)}`],
+        ]) +
+        (moved > 1 ? note(`This and your ${moved - 1} later cleaning(s) have moved — your regular cleaning now continues every ${b.series?.frequency === "fortnightly" ? "other " : ""}${esc(formatDate(b.date, { weekday: "long" }))} at ${esc(b.time)}.`) : "") +
+        p(esc(cleaner)) +
+        table(bookingRows(b)) +
+        button(bookingUrl(brand.site, b.ref), "View my booking") +
+        POLICY_HTML,
+      `Now ${formatDate(b.date)} at ${b.time}.`,
+    ),
+    text: textOf([`Your booking has been moved from ${longDate(from.date)} ${from.time} to ${longDate(b.date)} ${b.time}.`, moved > 1 && `${moved - 1} later cleaning(s) moved too.`, cleaner, "", bookingText(b)]),
+  };
+}
+
+/** The 3 subjects from the policy brief, plus "No Charge" for early, uncharged cancellations */
+export function cancellationSubject(b: Booking) {
+  const r = b.refund;
+  if (r && r.amountPence > 0) return r.pct >= 100 ? "Booking Cancelled — Full Refund Initiated" : "Booking Cancelled — Partial Refund Initiated";
+  if (r && r.feePence > 0) return "Booking Cancelled — Cancellation Fee Applied";
+  return "Booking Cancelled — No Charge";
+}
+
+export function cancelled(b: Booking, brand: Brand, planContinues?: { next?: Booking }): Email {
+  const r = b.refund;
+  const c = b.cancellation;
+  const paid = b.payment?.amountPence && b.paymentStatus !== "voided" ? pence(b.payment.amountPence) : "Not charged";
+  const rows: [string, string][] = [
+    ["Service", esc(b.serviceName)],
+    ["Was scheduled", `${esc(longDate(b.date))} at ${esc(b.time)}`],
+    ["Reference", esc(b.ref)],
+    ["Booking amount", esc(money(b.pricing.total))],
+    ["Payment", esc(paid)],
+    ["Refund", `${r?.pct ?? 0}% · ${pence(r?.amountPence ?? 0)}`],
+    ["Cancellation fee", esc(pence(r?.feePence ?? 0))],
+    ["Cancelled on", esc(c ? new Date(c.at).toLocaleString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "")],
+  ];
+  const money_ =
+    r && r.amountPence > 0
+      ? note(`We've started your refund of <strong>${pence(r.amountPence)}</strong>${r.feePence ? ` (a ${pence(r.feePence)} cancellation fee applies)` : ""}. Refunds usually reach your card within 5–10 working days — we'll email you when it's completed.`, "ok")
+      : r && r.feePence > 0
+        ? note(
+            c?.feeUncollected
+              ? `A cancellation fee of <strong>${pence(r.feePence)}</strong> applies under our policy. Your last payment didn't go through, so our team will be in touch.`
+              : `Because the booking was cancelled ${c && c.hoursBefore < 4 ? "less than 4 hours" : "less than 24 hours"} before the start, a cancellation fee of <strong>${pence(r.feePence)}</strong> applies under our cancellation policy${r.amountPence === 0 && c && c.hoursBefore < 4 ? " and no refund is due" : ""}.`,
+            "warn",
+          )
+        : note("You haven't been charged anything for this booking.", "ok");
+  return {
+    key: `cancelled:${b.ref}`,
+    kind: "cancelled",
+    to: b.customer.email,
+    bookingRef: b.ref,
+    subject: cancellationSubject(b),
+    html: layout(
+      brand,
+      "Booking cancelled",
+      h1("Your booking is cancelled") +
+        (c?.by === "admin" ? p(`This booking was cancelled by our team${c.reason ? `: “${esc(c.reason)}”` : "."} We're sorry for any inconvenience.`) : p(`We've cancelled your ${esc(b.serviceName.toLowerCase())} as requested.`)) +
+        table(rows) +
+        money_ +
+        (planContinues ? note(`Only this cleaning was cancelled — your regular plan continues${planContinues.next ? `. Next cleaning: ${esc(longDate(planContinues.next.date))} at ${esc(planContinues.next.time)}` : ""}.`) : "") +
+        POLICY_HTML +
+        button(`${brand.site}/booking`, "Book another clean"),
+      cancellationSubject(b),
+    ),
+    text: textOf([cancellationSubject(b), "", `Service: ${b.serviceName}`, `Was scheduled: ${longDate(b.date)} at ${b.time}`, `Reference: ${b.ref}`, `Payment: ${paid}`, `Refund: ${r?.pct ?? 0}% · ${pence(r?.amountPence ?? 0)}`, `Cancellation fee: ${pence(r?.feePence ?? 0)}`, planContinues && "Your regular plan continues."]),
+  };
+}
+
+export function planCancelled(series: BookingSeries, visits: Booking[], brand: Brand, byAdmin?: { reason?: string }): Email {
+  const freq = FREQ_NAME[series.frequency].toLowerCase();
+  const to = visits[0]?.customer.email ?? series.template.customer.email;
+  const name = visits[0]?.customer.name ?? series.template.customer.name;
+  const refund = visits.reduce((t, b) => t + (b.refund?.amountPence ?? 0), 0);
+  const fees = visits.reduce((t, b) => t + (b.refund?.feePence ?? 0), 0);
+  const rows = visits
+    .slice()
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
+    .map(
+      (b) =>
+        `<tr><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;">${esc(formatDate(b.date, { weekday: "short", day: "numeric", month: "short" }))} ${esc(b.time)}</td><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;">${b.payment?.amountPence && b.paymentStatus !== "voided" ? `Paid ${pence(b.payment.amountPence)}` : "Not charged"}</td><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;text-align:right;">${pence(b.refund?.amountPence ?? 0)}</td><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;text-align:right;">${pence(b.refund?.feePence ?? 0)}</td></tr>`,
+    )
+    .join("");
+  return {
+    key: `plan_cancelled:${series.id}`,
+    kind: "plan_cancelled",
+    to,
+    subject: `Your ${freq} cleaning plan is cancelled`,
+    html: layout(
+      brand,
+      "Plan cancelled",
+      h1(`Your ${esc(freq)} cleaning plan is cancelled`) +
+        p(byAdmin ? `Our team has cancelled your ${esc(freq)} plan${byAdmin.reason ? `: “${esc(byAdmin.reason)}”` : "."}` : `Hi ${esc(first(name))}, as requested we've stopped your ${esc(freq)} cleaning. No new cleanings will be booked. Your past cleanings and history stay in your account.`) +
+        (visits.length
+          ? `<p style="margin:0 0 6px;font-weight:700;">${visits.length} upcoming cleaning(s) cancelled</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${LINE};border-radius:14px;margin:0 0 16px;"><tr><th align="left" style="padding:8px 10px;font-size:12px;color:${SOFT};">Date</th><th align="left" style="padding:8px 10px;font-size:12px;color:${SOFT};">Payment</th><th align="right" style="padding:8px 10px;font-size:12px;color:${SOFT};">Refund</th><th align="right" style="padding:8px 10px;font-size:12px;color:${SOFT};">Fee</th></tr>${rows}</table>`
+          : p("You had no upcoming cleanings, so only the plan was stopped.")) +
+        table([
+          ["Total refunds", pence(refund)],
+          ["Cancellation fees", pence(fees)],
+        ]) +
+        (refund ? note("Refunds usually reach your card within 5–10 working days — we'll email you when each one is completed.", "ok") : note("Cleanings that hadn't been charged yet are simply cancelled — you won't be charged for them.", "ok")) +
+        POLICY_HTML +
+        button(`${brand.site}/booking`, "Book a one-off clean"),
+      `${visits.length} cleaning(s) cancelled.`,
+    ),
+    text: textOf([`Your ${freq} cleaning plan is cancelled.`, `${visits.length} upcoming cleaning(s) cancelled.`, `Total refunds: ${pence(refund)} · Fees: ${pence(fees)}`, ...visits.map((b) => `- ${b.date} ${b.time}: refund ${pence(b.refund?.amountPence ?? 0)}, fee ${pence(b.refund?.feePence ?? 0)}`)]),
+  };
+}
+
+export function refundCompleted(b: Booking, refundId: string, amountPence: number, reference: string | undefined, brand: Brand): Email {
+  return {
+    key: `refund_completed:${refundId}`,
+    kind: "refund_completed",
+    to: b.customer.email,
+    bookingRef: b.ref,
+    subject: `Your refund of ${pence(amountPence)} is on its way`,
+    html: layout(
+      brand,
+      "Refund completed",
+      h1(`Refund of ${pence(amountPence)} sent`) +
+        p(`We've refunded <strong>${pence(amountPence)}</strong> for your cancelled ${esc(b.serviceName.toLowerCase())} on ${esc(longDate(b.date))}. Depending on your bank it can take a few working days to show on your statement.`) +
+        table([
+          ["Booking", esc(b.ref)],
+          ["Refund", esc(pence(amountPence))],
+          ...(reference ? ([["Reference", esc(reference)]] as [string, string][]) : []),
+        ]),
+      `Refund of ${pence(amountPence)} sent.`,
+    ),
+    text: textOf([`Refund of ${pence(amountPence)} sent for booking ${b.ref}.`, reference && `Reference: ${reference}`]),
+  };
+}
+
+export function reminder(b: Booking, pro: Pick<Pro, "name"> | null, brand: Brand): Email {
+  return {
+    key: `reminder:${b.ref}:${b.date}:${b.time}`,
+    kind: "reminder",
+    to: b.customer.email,
+    bookingRef: b.ref,
+    subject: `Reminder: your cleaning tomorrow at ${b.time}`,
+    html: layout(
+      brand,
+      "Cleaning tomorrow",
+      h1(`See you tomorrow, ${esc(first(b.customer.name))}!`) +
+        p(`Just a reminder that ${pro?.name ? `<strong>${esc(first(pro.name))}</strong> is` : "your cleaner is"} coming tomorrow at <strong>${esc(b.time)}</strong>.`) +
+        table(bookingRows(b)) +
+        note(EQUIPMENT, "warn") +
+        (b.accessNotes ? p(`<strong>Access notes you gave us:</strong> ${esc(b.accessNotes)}`) : "") +
+        p("Need to change something? Rescheduling is no longer available online within 24 hours, but you can still cancel from your account (cancellation fees may apply) or reply to this email.") +
+        button(bookingUrl(brand.site, b.ref), "View my booking"),
+      `Your cleaning is tomorrow at ${b.time}.`,
+    ),
+    text: textOf([`Reminder: your cleaning is tomorrow at ${b.time}.`, "", bookingText(b), "", "Please have a working vacuum cleaner and mop ready."]),
+  };
+}
+
+export function passwordReset(email: string, name: string | undefined, link: string, brand: Brand): Email {
+  return {
+    key: `password_reset:${email}:${Date.now()}`,
+    kind: "password_reset",
+    to: email,
+    subject: "Reset your Ginnara password",
+    html: layout(
+      brand,
+      "Reset your password",
+      h1("Reset your password") +
+        p(`Hi ${esc(first(name ?? ""))}, we received a request to reset the password for your Ginnara account. Click below to choose a new one. This link works once and expires in 1 hour.`) +
+        button(link, "Choose a new password") +
+        p(`<span style="font-size:13px;color:${SOFT};">If the button doesn't work, copy this link into your browser:<br><a href="${esc(link)}" style="color:${BRAND};word-break:break-all;">${esc(link)}</a></span>`) +
+        note("Didn't ask for this? You can ignore this email — your password won't change."),
+      "Choose a new password for your Ginnara account.",
+    ),
+    text: textOf(["Reset your Ginnara password", `Open this link to choose a new password (works once, expires in 1 hour): ${link}`, "", "Didn't ask for this? Ignore this email."]),
+  };
+}
+
+/* ---------------- admin emails ---------------- */
+
+function adminEmail(key: string, kind: Email["kind"], subject: string, lines: [string, string][], brand: Brand, intro: string, link: string): Email {
+  return {
+    key,
+    kind,
+    to: "",
+    subject: `[Ginnara admin] ${subject}`,
+    html: layout(brand, subject, h1(esc(subject)) + p(esc(intro)) + table(lines.map(([k, v]) => [k, esc(v)])) + button(link, "Open admin panel"), intro),
+    text: textOf([subject, intro, ...lines.map(([k, v]) => `${k}: ${v}`), link]),
+  };
+}
+
+export function adminNewBooking(b: Booking, brand: Brand, visits = 1): Email {
+  return adminEmail(
+    `admin_new_booking:${b.ref}`,
+    "admin_new_booking",
+    `New booking ${b.ref} — assign a cleaner`,
+    [
+      ["Customer", `${b.customer.name} · ${b.customer.phone} · ${b.customer.email}`],
+      ["Service", `${b.serviceName}${b.series && b.series.frequency !== "once" ? ` (${FREQ_NAME[b.series.frequency]}, ${visits} visits created)` : ""}`],
+      ["When", `${longDate(b.date)} at ${b.time} (${b.options.hours}h)`],
+      ["Also available", (b.altTimes ?? []).join(", ") || "—"],
+      ["Address", [b.address.street, b.address.unit, b.address.postcode].filter(Boolean).join(", ")],
+      ["Price", money(b.pricing.total)],
+    ],
+    brand,
+    "A new booking is waiting for a cleaner. Please confirm one within 12 hours.",
+    `${brand.site}/admin#bookings`,
+  );
+}
+
+export function adminNeedsPartner(b: Booking, why: string, brand: Brand): Email {
+  return adminEmail(
+    `admin_needs_partner:${b.ref}:${b.rescheduledAt ?? b.date}`,
+    "admin_needs_partner",
+    `${b.ref} needs a cleaner (rescheduled)`,
+    [
+      ["Customer", `${b.customer.name} · ${b.customer.phone}`],
+      ["New time", `${longDate(b.date)} at ${b.time}`],
+      ["Was", b.rescheduledFrom ? `${b.rescheduledFrom.date} ${b.rescheduledFrom.time}` : "—"],
+      ["Why", why],
+    ],
+    brand,
+    "The customer moved this booking and the previous cleaner isn't free. Please assign a new cleaner.",
+    `${brand.site}/admin#bookings`,
+  );
+}
+
+export function adminProApplication(pro: Pick<Pro, "id" | "name" | "email" | "phone" | "postcode" | "experience">, brand: Brand): Email {
+  return adminEmail(
+    `admin_pro_application:${pro.id}`,
+    "admin_pro_application",
+    `New partner application — ${pro.name}`,
+    [
+      ["Name", pro.name],
+      ["Email", pro.email],
+      ["Phone", pro.phone],
+      ["Postcode", pro.postcode],
+      ["Experience", pro.experience],
+    ],
+    brand,
+    "A cleaner has applied to join Ginnara. Review and approve or reject the application.",
+    `${brand.site}/admin#pros`,
+  );
+}
+
+export function adminContact(c: { id: string; name: string; email: string; phone?: string; topic: string; message: string; bookingRef?: string }, brand: Brand): Email {
+  return adminEmail(
+    `admin_contact:${c.id}`,
+    "admin_contact",
+    `New message: ${c.topic}`,
+    [
+      ["From", `${c.name} · ${c.email}${c.phone ? ` · ${c.phone}` : ""}`],
+      ["Topic", c.topic],
+      ...(c.bookingRef ? ([["Booking", c.bookingRef]] as [string, string][]) : []),
+      ["Message", c.message],
+    ],
+    brand,
+    "A new message arrived through the contact form.",
+    `${brand.site}/admin#enquiries`,
+  );
+}
+
+export function adminAttention(key: string, title: string, details: [string, string][], brand: Brand, section = "cancellations"): Email {
+  return adminEmail(`admin_attention:${key}`, "admin_attention", title, details, brand, "Something needs your attention.", `${brand.site}/admin#${section}`);
+}

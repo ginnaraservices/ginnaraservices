@@ -12,7 +12,8 @@ import { Input } from "@/components/common/Field";
 import { useToast } from "@/components/common/Toast";
 import { Photo } from "@/components/common/ui";
 import { IMG } from "@/data/images";
-import { exchangeRecoveryCode, sendPasswordReset, updatePassword } from "@/lib/auth";
+import { exchangeRecoveryCode, sendPasswordReset, updatePassword, verifyRecoveryToken } from "@/lib/auth";
+import { currentRole, isStaffRole } from "@/lib/storage";
 import { emailField, passwordField } from "@/lib/validation";
 
 export function AuthLayout({ title, subtitle, children, image = IMG.coupleKitchen, quote }: { title: string; subtitle?: ReactNode; children: ReactNode; image?: string; quote?: string }) {
@@ -46,9 +47,11 @@ export function ForgotPasswordForm() {
 
   // Opened from the reset email: swap the one-time code for a session, then ask for the new password
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("code");
-    if (!code) return;
-    void exchangeRecoveryCode(code).then((err) => {
+    const q = new URLSearchParams(window.location.search);
+    const tokenHash = q.get("token_hash");
+    const code = q.get("code");
+    if (!tokenHash && !code) return;
+    void (tokenHash ? verifyRecoveryToken(tokenHash) : exchangeRecoveryCode(code!)).then((err) => {
       window.history.replaceState(null, "", "/forgot-password");
       if (err) setLinkError(err);
       else setStage("reset");
@@ -69,7 +72,7 @@ export function ForgotPasswordForm() {
             setLoading(true);
             const err = await sendPasswordReset(email);
             setLoading(false);
-            if (err && /rate|limit|seconds/i.test(err)) return setEmailError("Please wait a minute before requesting another link.");
+            if (err) return setEmailError(err);
             setStage("sent");
           }}
           className="space-y-5"
@@ -86,7 +89,7 @@ export function ForgotPasswordForm() {
             <MailCheck className="size-7" />
           </span>
           <h2 className="mt-4 text-xl font-extrabold">Check your inbox</h2>
-          <p className="mt-2 text-sm text-ink-soft">If an account exists for {email}, we&apos;ve sent a link to reset your password. Open it in this browser.</p>
+          <p className="mt-2 text-sm text-ink-soft">If an account exists for {email}, we&apos;ve sent a link to reset your password. It works once and expires in 1 hour — check your spam folder if you can&apos;t see it.</p>
         </div>
       )}
       {stage === "reset" && (
@@ -96,7 +99,8 @@ export function ForgotPasswordForm() {
             const err = await updatePassword(v.password);
             if (err) return resetForm.setError("password", { message: err });
             success("Password updated", "You're signed in with your new password.");
-            router.push("/account");
+            const role = currentRole();
+            router.push(isStaffRole(role) ? "/admin" : role === "pro" ? "/pro" : "/account");
           })}
           className="space-y-5"
         >

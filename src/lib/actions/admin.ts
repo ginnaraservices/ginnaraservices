@@ -5,6 +5,9 @@ import { currentUser, supabaseAdmin, STAFF_ROLES } from "@/lib/supabase/server";
 import { customerTimes, partnerChecks } from "@/lib/assign";
 import { applyChange, proBookings, readBooking, readPro } from "@/lib/booking-change";
 import { uid } from "@/lib/utils";
+import { emailCancelled, emailCleanerConfirmed, emailPlanCancelled, emailRefundCompleted, emailRefundFailed, later, sendTomorrowReminders, siteUrl, toAdmin } from "@/lib/email/notify";
+import { adminInbox, disabledKinds, emailConfigured, setDisabledKinds } from "@/lib/email/send";
+import { EMAIL_KINDS, type EmailLogEntry } from "@/lib/email/kinds";
 import type { BookingSeries, RefundRecord } from "@/types";
 import { FREQ_NAME } from "@/lib/series";
 import { cancelOne, cancelPlan, chargeDue, listRefunds, notifyAdmins, previewOne, previewPlan, setRefundStatus, type Actor, type Preview } from "@/lib/cancellation-server";
@@ -104,6 +107,7 @@ export async function assignPartnerAction(ref: string, proId: string, time: stri
       }
       await record(admin, `Made ${pro.name} the regular partner: ${others.length} later visit(s) assigned${skipped.length ? `, ${skipped.length} skipped` : ""}`, ref);
     }
+    emailCleanerConfirmed(booking, others.length);
     return { ok: true, booking, warnings: check.soft, others, skipped };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Something went wrong." };
@@ -146,6 +150,7 @@ export async function topUpAllSeriesAction(): Promise<number> {
     if (!(await staff())) return 0;
     const n = await topUpAll();
     await chargeDue();
+    later(sendTomorrowReminders);
     return n;
   } catch {
     return 0;
@@ -174,6 +179,7 @@ export async function adminCancelBookingAction(ref: string, reason: string, full
     const r = await cancelOne(ref, adminActor(admin), { reason, fullRefund });
     if (!r.ok) return { ok: false, error: r.message };
     await record(admin, `Cancelled booking${fullRefund ? " (full refund)" : ""}: refund ${pounds(r.settlement.refundPence)}, fee ${pounds(r.settlement.feePence)}`, ref);
+    emailCancelled(r.booking);
     return { ok: true, booking: r.booking, warnings: [] };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Something went wrong." };
@@ -199,6 +205,7 @@ export async function adminCancelPlanAction(seriesId: string, reason: string, fu
     const refund = r.cancelled.reduce((t, c) => t + c.settlement.refundPence, 0);
     await record(admin, `Cancelled ${FREQ_NAME[r.series.frequency].toLowerCase()} plan ${seriesId}: ${r.cancelled.length} visit(s), refunds ${pounds(refund)}`, seriesId);
     if (r.problems.length) await notifyAdmins("Plan cancellation needs attention", `${seriesId}: ${r.problems.join("; ")}`);
+    if (r.wasActive || r.cancelled.length) emailPlanCancelled(r.series, r.cancelled.map((c) => c.booking), { reason }, r.problems);
     return { ok: true as const, bookings: r.cancelled.map((c) => c.booking), refundPence: refund, problems: r.problems };
   } catch (e) {
     return { ok: false as const, error: e instanceof Error ? e.message : "Something went wrong." };
@@ -228,5 +235,57 @@ export async function adminSetRefundAction(id: string, status: "completed" | "fa
   if (!r.ok) return { ok: false as const, error: r.message };
   await record(admin, `Refund ${status === "pending" ? "retried" : `marked ${status}`} (${pounds(r.refund.amountPence)})${note ? ` — ${note.slice(0, 80)}` : ""}`, r.refund.bookingRef);
   const { data } = await supabaseAdmin().from("bookings").select("data").eq("id", r.refund.bookingRef).maybeSingle();
-  return { ok: true as const, refund: r.refund, booking: data?.data as Booking | undefined };
+  const booking = data?.data as Booking | undefined;
+  if (booking && status === "completed") emailRefundCompleted(booking, r.refund.id, r.refund.amountPence, r.refund.providerRefundId);
+  if (booking && status === "failed") emailRefundFailed(booking, r.refund.id, r.refund.amountPence, r.refund.failureReason ?? note, r.refund.attempts);
+  return { ok: true as const, refund: r.refund, booking };
+}
+
+/* ---------------- Emails (admin) ---------------- */
+
+async function ownerOrManager() {
+  const admin = await staff();
+  return admin && (admin.role === "owner" || admin.role === "manager") ? admin : null;
+}
+
+/** Email settings + the latest emails sent (for Admin → Emails) */
+export async function adminEmailOverviewAction(): Promise<{ ok: true; configured: boolean; from: string; inbox: string; site: string; disabled: string[]; log: EmailLogEntry[] } | { ok: false; error: string }> {
+  if (!(await ownerOrManager())) return { ok: false, error: "Only the owner or a manager can manage emails." };
+  const { data } = await supabaseAdmin().from("email_log").select("id, kind, to_email, subject, booking_ref, status, error, created_at").order("created_at", { ascending: false }).limit(60);
+  const log: EmailLogEntry[] = (data ?? []).map((r) => ({ id: r.id, kind: r.kind, toEmail: r.to_email, subject: r.subject, bookingRef: r.booking_ref ?? undefined, status: r.status, error: r.error ?? undefined, createdAt: r.created_at }));
+  return { ok: true, configured: emailConfigured(), from: process.env.EMAIL_FROM ?? "", inbox: adminInbox(), site: siteUrl(), disabled: await disabledKinds(), log };
+}
+
+export async function adminSetEmailKindAction(kind: string, on: boolean) {
+  const admin = await ownerOrManager();
+  if (!admin) return { ok: false as const, error: "Only the owner or a manager can manage emails." };
+  if (!EMAIL_KINDS.some((k) => k.kind === kind)) return { ok: false as const, error: "Unknown email type." };
+  const current = await disabledKinds();
+  const next = on ? current.filter((k) => k !== kind) : Array.from(new Set([...current, kind]));
+  await setDisabledKinds(next);
+  await record(admin, `${on ? "Turned on" : "Turned off"} "${EMAIL_KINDS.find((k) => k.kind === kind)!.label}" emails`, "Emails");
+  return { ok: true as const, disabled: next };
+}
+
+/** Sends a test email to the admin inbox to check the domain and settings */
+export async function adminSendTestEmailAction() {
+  const admin = await ownerOrManager();
+  if (!admin) return { ok: false as const, error: "Only the owner or a manager can send test emails." };
+  const to = adminInbox();
+  if (!to) return { ok: false as const, error: "No admin inbox is set (EMAIL_ADMIN)." };
+  const res = await toAdmin((br) => ({
+    key: `test:${Date.now()}`,
+    kind: "test",
+    to,
+    subject: "Ginnara test email — your emails are working",
+    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6"><h2 style="color:#f2602b">Emails are working ✓</h2><p>This test was sent by ${admin.name} from the Ginnara admin panel through Resend.</p><p>Customers will receive emails from <strong>${process.env.EMAIL_FROM}</strong>, and replies come to this inbox.</p><p style="color:#6b625b;font-size:12px">${br.site}</p></div>`,
+    text: `Emails are working. Sent by ${admin.name} from the Ginnara admin panel.`,
+  }));
+  return res === "sent" ? { ok: true as const, to } : { ok: false as const, error: res === "failed" ? "Resend refused the email — check the domain is verified and the API key is correct (see the log below)." : "Email isn't configured on the server." };
+}
+
+export async function adminSendRemindersAction() {
+  if (!(await ownerOrManager())) return { ok: false as const, error: "Only the owner or a manager can send reminders." };
+  const r = await sendTomorrowReminders();
+  return { ok: true as const, ...r };
 }

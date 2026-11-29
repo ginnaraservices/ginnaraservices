@@ -13,6 +13,7 @@ import { canReschedule, hoursUntil, isUpcoming, POLICY, type Settlement } from "
 import { cancelOne, cancelPlan, chargeDue, noticeToPartner, OTHER_ACCOUNT, previewOne, previewPlan, type Preview } from "@/lib/cancellation-server";
 import { DEFAULT_SETTINGS } from "@/data/mock-settings";
 import { uid } from "@/lib/utils";
+import { emailBookingCreated, emailCancelled, emailPlanCancelled, emailRescheduled } from "@/lib/email/notify";
 import { FREQ_NAME, plannedDate, toTemplate } from "@/lib/series";
 import { readSeries, saveSeries, seriesVisits, topUpAll, topUpSeries, uniqueRef, updateActiveSeries } from "@/lib/series-server";
 
@@ -150,6 +151,7 @@ export async function createBookingAction(draft: BookingDraft): Promise<{ ok: tr
         ? `${booking.customer.name} booked ${booking.serviceName} (${FREQ_NAME[options.frequency as BookingSeries["frequency"]].toLowerCase()}) starting ${booking.date} at ${booking.time} (${ref}) — ${visits} visits created, each needs a partner.`
         : `${booking.customer.name} booked ${booking.serviceName} for ${booking.date} at ${booking.time} (${ref}).`,
     );
+    emailBookingCreated(booking, visits);
     return { ok: true, booking };
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");
@@ -208,6 +210,7 @@ export async function cancelBookingAction(ref: string, reason = ""): Promise<{ o
       "Booking cancelled by customer",
       `${me.actor.name} cancelled ${ref}${b.series ? ` (one visit of their ${FREQ_NAME[b.series.frequency as BookingSeries["frequency"]].toLowerCase()} plan — the plan continues)` : ""}, ${Math.max(0, Math.floor(r.settlement.hours))}h before start: ${outcomeText(r.settlement)}.${reason ? ` Reason: “${reason.slice(0, 200)}”.` : ""}`,
     );
+    emailCancelled(b);
     return { ok: true, booking: b, preview: (await previewFromBooking(b, r.settlement)) };
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");
@@ -270,6 +273,7 @@ export async function cancelPlanAction(seriesId: string, reason = ""): Promise<{
         `${me.actor.name} cancelled their ${FREQ_NAME[r.series.frequency].toLowerCase()} plan (${seriesId}): ${r.cancelled.length} upcoming visit(s) cancelled. Refunds pending ${money(refundPence)}, fees ${money(fees)}.${r.problems.length ? ` Problems: ${r.problems.join("; ")}` : ""}${reason ? ` Reason: “${reason.slice(0, 200)}”.` : ""}`,
       );
     }
+    if (r.wasActive || r.cancelled.length) emailPlanCancelled(r.series, r.cancelled.map((c) => c.booking), undefined, r.problems);
     return { ok: true, bookings: r.cancelled.map((c) => c.booking), refundPence, problems: r.problems };
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");
@@ -395,6 +399,7 @@ export async function rescheduleBookingAction(
         `${b.customer.name} moved ${ref} and all later visits (${done.length} in total) ${where}; the repeat is now ${day}s at ${time}. ${kept ? `Partner kept on ${kept} visit(s). ` : ""}${released ? `${released} visit(s) need a partner.` : ""}${why2}`,
       );
       const first = done.find((x) => x.ref === ref) ?? done[0];
+      emailRescheduled(first, { date: b.date, time: b.time }, released ? "removed" : kept ? "retained" : "none", done.length, released ? `${released} visit(s) need a cleaner` : undefined);
       return { ok: true, booking: first, bookings: done, partner: released ? "removed" : kept ? "retained" : "none", moved: done.length };
     }
 
@@ -404,6 +409,7 @@ export async function rescheduleBookingAction(
     if (r.outcome === "retained") await notifyAdmins("Booking rescheduled — partner kept", `${what}. The same partner is free and stays assigned.${why2}`);
     else if (r.outcome === "removed") await notifyAdmins("Rescheduled booking needs a partner", `${what}. The previous partner was released (${r.issues.join("; ")}) — please assign a partner.${why2}`);
     else await notifyAdmins("Booking rescheduled", `${what}. It is still waiting for a partner.${why2}`);
+    emailRescheduled(r.booking, { date: b.date, time: b.time }, r.outcome, 1, r.issues.join("; "));
     return { ok: true, booking: r.booking, bookings: [r.booking], partner: r.outcome, moved: 1 };
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");

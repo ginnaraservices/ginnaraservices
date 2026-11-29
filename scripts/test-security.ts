@@ -160,6 +160,15 @@ const count = async (c: SupabaseClient, table: string) => (await c.from(table).s
   check("partners cannot edit notices", !editNotice.data?.length);
   await admin.from("partner_notices").delete().eq("id", "pn-SECTST");
 
+  console.log("\nEmails");
+  check("visitors cannot read the email log", ((await anon.from("email_log").select("id")).data ?? []).length === 0);
+  check("customers cannot read the email log", ((await c.from("email_log").select("id")).data ?? []).length === 0);
+  check("partners cannot read the email log", ((await p.from("email_log").select("id")).data ?? []).length === 0);
+  const fakeLog = await c.from("email_log").insert({ key: "hack", kind: "test", to_email: "x@example.com", subject: "x", status: "sent" });
+  check("customers cannot write to the email log", !!fakeLog.error);
+  const settingsWrite = await c.from("site_config").upsert({ id: "email_settings", data: { disabled: ["cancelled"] } }).select();
+  check("customers cannot switch emails off", !settingsWrite.data?.length);
+
   console.log("\nOwner admin");
   const o = await as(env.SEED_OWNER_EMAIL, env.SEED_OWNER_PASSWORD);
   check("role is owner", (await o.from("profiles").select("role").eq("id", owner!.id).single()).data?.role === "owner");

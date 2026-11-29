@@ -24,6 +24,7 @@ export type AdminSection =
   | "blog"
   | "enquiries"
   | "notifications"
+  | "emails"
   | "admins"
   | "settings"
   | "activity";
@@ -32,7 +33,7 @@ export const ROLE_LABEL: Record<AdminRole, string> = { owner: "Owner", manager: 
 
 export const ROLE_ACCESS: Record<AdminRole, AdminSection[] | "all"> = {
   owner: "all",
-  manager: ["dashboard", "bookings", "cancellations", "plans", "customers", "pros", "services", "locations", "pricing", "coupons", "payments", "reviews", "reports", "content", "blog", "enquiries", "notifications", "activity"],
+  manager: ["dashboard", "bookings", "cancellations", "plans", "customers", "pros", "services", "locations", "pricing", "coupons", "payments", "reviews", "reports", "content", "blog", "enquiries", "notifications", "emails", "activity"],
   staff: ["dashboard", "bookings", "plans", "customers", "pros", "reviews", "enquiries", "notifications"],
 };
 

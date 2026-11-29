@@ -5,7 +5,7 @@
 import type { Address, Customer, Pro } from "@/types";
 import { supabaseBrowser } from "./supabase/client";
 import { currentRole, isStaffRole, read, syncAuth } from "./storage";
-import { adminLoginCheckAction, registerCustomerAction } from "./actions/auth";
+import { adminLoginCheckAction, registerCustomerAction, requestPasswordResetAction } from "./actions/auth";
 
 type Fail = { ok: false; error: string };
 const norm = (e: string) => e.trim().toLowerCase();
@@ -52,10 +52,17 @@ export async function registerCustomer(data: {
   return loginCustomer(data.email, data.password);
 }
 
-/** Emails a password-reset link that opens /forgot-password in this browser. */
+/** Emails a branded password-reset link (sent by our server through Resend). */
 export async function sendPasswordReset(email: string) {
-  const { error } = await supabaseBrowser().auth.resetPasswordForEmail(norm(email), { redirectTo: `${window.location.origin}/forgot-password` });
-  return error ? error.message : null;
+  const res = await requestPasswordResetAction(norm(email));
+  return res.ok ? null : res.error;
+}
+
+/** Finish a reset from our email link: the one-time token signs the visitor in (works in any browser). */
+export async function verifyRecoveryToken(tokenHash: string) {
+  const { error } = await supabaseBrowser().auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+  if (!error) await syncAuth();
+  return error ? "This reset link has expired or was already used. Please request a new one." : null;
 }
 
 /** Finish a reset: the link's one-time code signs the visitor in so they can choose a new password. */
