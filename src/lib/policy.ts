@@ -29,7 +29,7 @@ export const POLICY = {
   /** Cancel between this and fullRefundHours: 50% refund; later than this: no refund */
   noRefundHours: 4,
   partialRefundPct: 50,
-  /** Reschedule only allowed at least this many hours before the start */
+  /** Reschedule only allowed more than this many hours before the start */
   rescheduleHours: 24,
   /** New bookings (and new times when rescheduling) must start at least this far ahead */
   minNoticeHours: 24,
@@ -54,5 +54,5 @@ export function cancellationTerms(b: Booking) {
   return { hours, pct, refund, fee: round2(b.pricing.total - refund) };
 }
 
-export const canReschedule = (b: Booking) => isUpcoming(b) && hoursUntil(b) >= POLICY.rescheduleHours;
+export const canReschedule = (b: Booking) => isUpcoming(b) && hoursUntil(b) > POLICY.rescheduleHours;
 

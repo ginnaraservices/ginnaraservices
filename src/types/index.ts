@@ -125,12 +125,57 @@ export interface Booking {
   /** Set when the customer moves the booking to a new date/time */
   rescheduledAt?: string;
   rescheduledFrom?: { date: string; time: string };
+  /** Set on each visit of a repeat (weekly / fortnightly / monthly) booking */
+  series?: { id: string; index: number; frequency: Frequency };
+  /** How many times the customer has moved this booking, and their last reason */
+  rescheduleCount?: number;
+  lastRescheduleReason?: string;
   /** Customer confirmed they'll provide a vacuum cleaner and mop */
   equipmentConfirmed?: boolean;
   /** Every start time the customer said they can do (kept after a partner is assigned) */
   requestedTimes?: string[];
   /** When the admin assigned the partner */
   assignedAt?: string;
+}
+
+/** A repeat booking: the rule that creates its visits. Each visit is its own Booking (with `series`). */
+export interface BookingSeries {
+  id: string;
+  customerId: string;
+  frequency: Exclude<Frequency, "once">;
+  /** Visit number `anchorIndex` falls on `anchorDate`; the others are every `frequency` from there */
+  anchorDate: string;
+  anchorIndex: number;
+  time: string;
+  /** Highest visit number created so far */
+  lastIndex: number;
+  active: boolean;
+  /** The regular partner, used for newly created visits when they're free */
+  proId?: string;
+  /** Visit details copied to each new visit (price without the first-visit coupon) */
+  template: Omit<Booking, "ref" | "date" | "time" | "status" | "proId" | "assignedAt" | "series" | "createdAt">;
+  createdAt: string;
+  endedAt?: string;
+}
+
+/** One entry in a booking's change history (reschedules and partner changes) */
+export interface BookingEvent {
+  id: string;
+  bookingRef: string;
+  kind: "rescheduled" | "assigned" | "reassigned" | "unassigned";
+  prevDate?: string;
+  prevTime?: string;
+  newDate?: string;
+  newTime?: string;
+  prevProId?: string;
+  newProId?: string;
+  /** What happened to the partner: kept, removed (back to the queue), replaced, newly assigned */
+  partnerOutcome?: "retained" | "removed" | "replaced" | "assigned" | "none";
+  reason?: string;
+  actorId?: string;
+  actorRole?: string;
+  actorName?: string;
+  createdAt: string;
 }
 
 export interface Customer {

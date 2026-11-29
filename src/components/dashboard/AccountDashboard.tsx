@@ -14,6 +14,10 @@ import { ConfirmDialog, Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
 import { Badge, EmptyState, PillTabs, Spinner, StatusBadge } from "@/components/common/ui";
 import { BookingDetails } from "@/components/booking/BookingDetails";
+import { BookingHistory } from "@/components/booking/BookingHistory";
+import { topUpMySeriesAction } from "@/lib/actions/bookings";
+import { FREQ_NAME, seriesLabel } from "@/lib/series";
+import { londonTime } from "@/lib/policy";
 import { BookingCalendar, TimeGrid } from "@/components/booking/flow/ui";
 import { StatCard, Panel } from "./DashboardShell";
 import { useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
@@ -49,6 +53,12 @@ export function AccountDashboard() {
     if (customer) leaving.current = false;
     if (hydrated && !customer && !leaving.current) router.replace(`/login?next=${encodeURIComponent("/account")}`);
   }, [hydrated, customer, router]);
+
+  // Repeat bookings: create the next visits that are now within the booking horizon
+  const customerId = customer?.id;
+  useEffect(() => {
+    if (customerId) void topUpMySeriesAction();
+  }, [customerId]);
 
   if (!hydrated || !customer) return <Spinner label="Checking your session" />;
 
@@ -238,6 +248,7 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
                   </div>
                   <div className="min-w-0">
                     <p className="font-extrabold">{b.serviceName}</p>
+                    {b.series && <p className="text-xs font-bold text-brand">{seriesLabel(b)}</p>}
                     <p className="text-sm text-ink-soft">
                       {b.time} · {b.options.hours}h · {gbp2(b.pricing.total)}
                     </p>
@@ -249,7 +260,7 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
                         {b.refundPct === 100 ? `Full refund · ${gbp2(b.refundAmount ?? 0)}` : b.refundPct > 0 ? `${b.refundPct}% refund · ${gbp2(b.refundAmount ?? 0)} back, ${gbp2(b.cancellationFee ?? 0)} fee` : `No refund · ${gbp2(b.cancellationFee ?? 0)} charged`}
                       </p>
                     )}
-                    {b.status === "pending" && !b.proId && <p className="mt-1 text-xs font-semibold text-[#9a6b00]">Waiting for a cleaner — confirmed within 12h of booking</p>}
+                    {isUpcoming(b) && !b.proId && <p className="mt-1 text-xs font-semibold text-[#9a6b00]">Waiting for a cleaner — confirmed within 12h of booking</p>}
                     {b.status === "confirmed" && b.proId && <p className="mt-1 text-xs font-semibold text-success">Cleaner confirmed</p>}
                     {b.rescheduledFrom && b.status !== "cancelled" && <p className="mt-1 text-xs text-ink-soft">Rescheduled from {formatDate(b.rescheduledFrom.date, { day: "numeric", month: "short" })} at {b.rescheduledFrom.time}</p>}
                   </div>
@@ -289,10 +300,14 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
 
       <Modal open={!!viewing} onClose={() => setViewRef(null)} title="Booking details" size="lg" footer={viewing && isUpcoming(viewing) ? <><Button variant="outline" onClick={() => { setRescheduleRef(viewing.ref); setViewRef(null); }}>Reschedule</Button><Button variant="danger" onClick={() => { setCancelRef(viewing.ref); setViewRef(null); }}>Cancel booking</Button></> : undefined}>
         {viewing && <BookingDetails booking={viewing} compact />}
+        {viewing && <div className="mt-5"><BookingHistory bookingRef={viewing.ref} version={`${viewing.date}|${viewing.time}|${viewing.proId ?? ""}`} /></div>}
       </Modal>
 
+      {cancelling?.series && terms && (
+        <CancelVisitModal booking={cancelling} terms={terms} onClose={() => setCancelRef(null)} />
+      )}
       <ConfirmDialog
-        open={!!cancelling}
+        open={!!cancelling && !cancelling.series}
         onClose={() => setCancelRef(null)}
         title="Cancel this booking?"
         description={
@@ -328,65 +343,237 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
 }
 
 function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booking; onClose: () => void; onCancelInstead: () => void }) {
-  const { success } = useToast();
+  const { success, info } = useToast();
+  const settings = useStore("settings");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
+  const [reason, setReason] = useState("");
+  const [scope, setScope] = useState<"one" | "future">("one");
+  const [review, setReview] = useState(false);
+  const repeat = !!booking.series && booking.series.frequency !== "once";
+  const freq = repeat ? FREQ_NAME[booking.series!.frequency as keyof typeof FREQ_NAME].toLowerCase() : "";
+  const weekday = (d: string) => formatDate(d, { weekday: "long" });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const allowed = canReschedule(booking);
+  const deadline = new Date(londonTime(booking.date, booking.time).getTime() - POLICY.rescheduleHours * 3600_000);
+  const deadlineText = deadline.toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const phone = settings.whatsappNumber ?? settings.supportPhone;
+  const wa = `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hi, I'd like to change my booking ${booking.ref}.`)}`;
+  const long = (d: string) => formatDate(d, { weekday: "long", day: "numeric", month: "long" });
 
   if (!allowed) {
     return (
       <Modal open onClose={onClose} title="Rescheduling is closed" size="sm" footer={<><Button variant="ghost" onClick={onClose}>Keep booking</Button><Button variant="danger" onClick={onCancelInstead}>Cancel instead</Button></>}>
         <p className="text-[15px] leading-relaxed text-ink-soft">
-          Bookings can only be rescheduled more than <strong className="text-ink">{POLICY.rescheduleHours} hours</strong> before the start time. Your {booking.serviceName.toLowerCase()} on {formatDate(booking.date)} at {booking.time} is less than {POLICY.rescheduleHours} hours away.
+          Online rescheduling closed on <strong className="text-ink">{deadlineText}</strong>, {POLICY.rescheduleHours} hours before your {booking.serviceName.toLowerCase()} on {formatDate(booking.date)} at {booking.time}.
         </p>
+        <div className="mt-4 rounded-2xl bg-cream-2 px-4 py-3 text-sm">
+          <p className="font-semibold">Need to change it anyway?</p>
+          <p className="mt-1 text-ink-soft">Contact our support team and we&apos;ll do our best to help.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <LinkButton size="sm" href={wa} target="_blank" rel="noreferrer">
+              WhatsApp {phone}
+            </LinkButton>
+            <LinkButton size="sm" variant="outline" href="/contact">
+              Contact support
+            </LinkButton>
+          </div>
+        </div>
         <PolicyList className="mt-4" />
       </Modal>
     );
   }
 
+  const confirm = async () => {
+    setSaving(true);
+    const r = await rescheduleBooking(booking.ref, date, time, reason, repeat ? scope : "one");
+    setSaving(false);
+    if (!r.ok) {
+      setReview(false);
+      return setError(r.error);
+    }
+    success(repeat && scope === "future" ? "Repeat booking moved" : "Booking rescheduled", repeat && scope === "future" ? `${r.moved} visits now on ${weekday(date)}s at ${time}, starting ${formatDate(date)}.` : `${formatDate(date)} at ${time}`);
+    if (r.partner === "retained") info("Same cleaner", repeat && scope === "future" ? "Your cleaner is free at the new times and stays the same." : "Your cleaner is free at the new time and stays the same.");
+    else if (r.partner === "removed") info("Finding your cleaner", "Your previous cleaner isn't free at the new time. We'll assign another vetted cleaner and you'll see them here.");
+    onClose();
+  };
+
   return (
     <Modal
       open
       onClose={onClose}
-      title="Reschedule booking"
+      title={review ? "Confirm new time" : "Reschedule booking"}
       description={`Currently ${formatDate(booking.date)} at ${booking.time} · ${booking.ref}`}
       size="lg"
       footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            Keep current time
-          </Button>
-          <Button
-            loading={saving}
-            disabled={!date || !time}
-            onClick={async () => {
-              setSaving(true);
-              await sleep(400);
-              const r = await rescheduleBooking(booking.ref, date, time);
-              setSaving(false);
-              if (!r.ok) return setError(r.error);
-              success("Booking rescheduled", `${formatDate(date)} at ${time}`);
-              onClose();
-            }}
-          >
-            Confirm new time
-          </Button>
-        </>
+        review ? (
+          <>
+            <Button variant="ghost" onClick={() => setReview(false)} disabled={saving}>
+              Back
+            </Button>
+            <Button loading={saving} onClick={confirm}>
+              Confirm reschedule
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="ghost" onClick={onClose}>
+              Keep current time
+            </Button>
+            <Button disabled={!date || !time} onClick={() => setReview(true)}>
+              Review change
+            </Button>
+          </>
+        )
       }
     >
-      <p className="mb-5 rounded-2xl bg-cream-2 px-4 py-3 text-sm text-ink-soft">Free to reschedule until {POLICY.rescheduleHours} hours before your current start time. The new time must be at least {POLICY.minNoticeHours} hours from now, and we&apos;ll confirm your cleaner for it again. Your price stays the same.</p>
-      <p className="mb-3 font-extrabold">1. Choose a new date</p>
-      <BookingCalendar value={date} onChange={(d) => { setDate(d); setTime(""); setError(""); }} />
-      {date && (
+      {review ? (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl bg-cream-2 px-4 py-3">
+              <p className="text-xs font-bold text-muted uppercase">Current</p>
+              <p className="mt-1 font-semibold text-ink-soft line-through">{long(booking.date)}</p>
+              <p className="text-ink-soft line-through">
+                {booking.time} · {booking.options.hours}h
+              </p>
+            </div>
+            <div className="rounded-2xl bg-brand/10 px-4 py-3 ring-2 ring-brand">
+              <p className="text-xs font-bold text-brand uppercase">New</p>
+              <p className="mt-1 font-semibold">{repeat && scope === "future" ? `${freq === "weekly" ? "Every" : freq === "every 2 weeks" ? "Every other" : "Every 4th"} ${weekday(date)} from ${formatDate(date, { day: "numeric", month: "long" })}` : long(date)}</p>
+              <p>
+                {time} · {booking.options.hours}h
+              </p>
+            </div>
+          </div>
+          <ul className="space-y-1.5 text-sm text-ink-soft">
+            <li className="flex gap-2">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" /> Same service, address and price ({gbp2(booking.pricing.total)}).
+            </li>
+            <li className="flex gap-2">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+              {booking.proId ? "If your cleaner is free at the new time they stay the same; otherwise we'll assign another vetted cleaner." : "We'll assign a vetted cleaner for the new time."}
+            </li>
+            {repeat && (
+              <li className="flex gap-2">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+                {scope === "future" ? `This visit and all later visits move; your ${freq} cleaning continues from the new day and time.` : `Only this visit moves; your other ${freq} visits stay as they are.`}
+              </li>
+            )}
+          </ul>
+          <Textarea label="Reason for rescheduling" optional name="reschedule-reason" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. I'll be away that day" className="min-h-20" />
+        </div>
+      ) : (
         <>
-          <p className="mt-6 mb-3 font-extrabold">2. Choose a start time</p>
-          <TimeGrid date={date} primary={time} alts={[]} onPick={(t) => { setTime(t === time ? "" : t); setError(""); }} />
+          <p className="mb-5 rounded-2xl bg-cream-2 px-4 py-3 text-sm text-ink-soft">
+            Free to reschedule until <strong className="text-ink">{deadlineText}</strong> ({POLICY.rescheduleHours} hours before your current start). Pick any time at least {POLICY.minNoticeHours} hours from now. Your price stays the same.
+          </p>
+          {repeat && (
+            <>
+              <p className="mb-3 font-extrabold">What do you want to move?</p>
+              <ScopeChoice
+                value={scope}
+                onChange={setScope}
+                one={{ title: "Only this visit", text: `Move just ${formatDate(booking.date, { weekday: "short", day: "numeric", month: "short" })}. Your other visits stay the same.` }}
+                future={{ title: "This and all future visits", text: `Change the day or time of your ${freq} cleaning from this visit onwards.` }}
+              />
+              <div className="mb-6" />
+            </>
+          )}
+          <p className="mb-3 font-extrabold">{repeat ? (scope === "future" ? "1. Choose the new first date" : "1. Choose a new date for this visit") : "1. Choose a new date"}</p>
+          <BookingCalendar value={date} onChange={(d) => { setDate(d); setTime(""); setError(""); }} />
+          {date && (
+            <>
+              <p className="mt-6 mb-3 font-extrabold">2. Choose a start time</p>
+              <TimeGrid date={date} primary={time} alts={[]} onPick={(t) => { setTime(t === time ? "" : t); setError(""); }} />
+            </>
+          )}
         </>
       )}
       {error && <p role="alert" className="mt-4 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">{error}</p>}
     </Modal>
+  );
+}
+
+/** Cancel one visit of a repeat booking, or this and all future visits (stops the repeat) */
+function CancelVisitModal({ booking, terms, onClose }: { booking: Booking; terms: ReturnType<typeof cancellationTerms>; onClose: () => void }) {
+  const { success, error } = useToast();
+  const [scope, setScope] = useState<"one" | "future">("one");
+  const [busy, setBusy] = useState(false);
+  const freq = booking.series && booking.series.frequency !== "once" ? FREQ_NAME[booking.series.frequency].toLowerCase() : "";
+  const refundText =
+    terms.pct === 100
+      ? `full refund of ${gbp2(terms.refund)}`
+      : terms.pct > 0
+        ? `${terms.pct}% refund of ${gbp2(terms.refund)} (${gbp2(terms.fee)} late-cancellation fee)`
+        : `no refund — the full ${gbp2(terms.fee)} is charged`;
+  const go = async () => {
+    setBusy(true);
+    try {
+      const t = await cancelBooking(booking.ref, scope);
+      success(scope === "future" ? "Repeat booking stopped" : "Visit cancelled", scope === "future" ? `${t.count} visit(s) cancelled. This visit: ${refundText} (demo).` : `${formatDate(booking.date)}: ${refundText} (demo).`);
+      onClose();
+    } catch (e) {
+      error("Couldn't cancel", e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Cancel your clean?"
+      description={`${booking.serviceName} · ${seriesLabel(booking)} · ${formatDate(booking.date)} at ${booking.time}`}
+      size="sm"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Keep it
+          </Button>
+          <Button variant="danger" loading={busy} onClick={go}>
+            {scope === "future" ? "Cancel all future visits" : "Cancel this visit"}
+          </Button>
+        </>
+      }
+    >
+      <ScopeChoice
+        value={scope}
+        onChange={setScope}
+        one={{ title: "Only this visit", text: `Skip ${formatDate(booking.date, { weekday: "short", day: "numeric", month: "short" })}. Your ${freq} cleaning carries on as normal.` }}
+        future={{ title: "This and all future visits", text: `Stops your ${freq} cleaning from this date. Later visits are more than ${POLICY.fullRefundHours}h away, so they're refunded in full.` }}
+      />
+      <p className="mt-4 rounded-2xl bg-cream-2 px-4 py-3 text-sm text-ink-soft">
+        This visit is {Math.max(0, Math.floor(terms.hours))} hours away: <strong className="text-ink">{refundText}</strong>. (Demo: no money moves.)
+      </p>
+    </Modal>
+  );
+}
+
+/** Two big choices: just this visit, or this and every later visit */
+function ScopeChoice({ value, onChange, one, future }: { value: "one" | "future"; onChange: (v: "one" | "future") => void; one: { title: string; text: string }; future: { title: string; text: string } }) {
+  return (
+    <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
+      {(["one", "future"] as const).map((k) => {
+        const o = k === "one" ? one : future;
+        return (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={value === k}
+            onClick={() => onChange(k)}
+            className={cn("rounded-2xl border-2 p-4 text-left transition", value === k ? "border-brand bg-brand/5" : "border-line bg-white hover:border-ink")}
+          >
+            <span className="flex items-center gap-2 font-bold">
+              <span className={cn("grid size-4 place-items-center rounded-full border-2", value === k ? "border-brand" : "border-line")}>{value === k && <span className="size-2 rounded-full bg-brand" />}</span>
+              {o.title}
+            </span>
+            <span className="mt-1 block text-sm text-ink-soft">{o.text}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

@@ -98,6 +98,48 @@ const count = async (c: SupabaseClient, table: string) => (await c.from(table).s
   check("cannot change own rating or jobs", proAfter.rating === proRow.rating && proAfter.jobs === proRow.jobs);
   await admin.from("pros").update({ data: proRow }).eq("id", pro!.id);
 
+  console.log("\nRescheduling & partner assignment");
+  const job = (ref: string, time: string, proId?: string) => ({ ref, customerId: cust!.id, status: "confirmed", serviceId: "svc-residential", date: "2099-01-01", time, options: { hours: 2 }, proId });
+  await admin.from("bookings").insert([
+    { id: "GN-SECJA1", data: job("GN-SECJA1", "10:00", pro!.id) },
+    { id: "GN-SECJA2", data: job("GN-SECJA2", "15:00") },
+  ]);
+  const ev = { kind: "assigned", partner_outcome: "assigned", actor_role: "test" };
+  const anonRpc = await anon.rpc("apply_booking_change", { p_ref: "GN-SECJA2", p_expected_updated: null, p_data: job("GN-SECJA2", "15:00"), p_event: null });
+  check("visitors cannot call the booking update", !!anonRpc.error);
+  const custRpc = await c.rpc("apply_booking_change", { p_ref: "GN-SECJA2", p_expected_updated: null, p_data: { ...job("GN-SECJA2", "15:00"), pricing: { total: 0 } }, p_event: null });
+  check("customers cannot call the booking update directly", !!custRpc.error);
+  const clash = await admin.rpc("apply_booking_change", { p_ref: "GN-SECJA2", p_expected_updated: null, p_data: job("GN-SECJA2", "11:00", pro!.id), p_event: ev });
+  check("double-booking a partner is refused (overlap)", !!clash.error?.message.includes("partner_busy"), clash.error?.message);
+  const tight = await admin.rpc("apply_booking_change", { p_ref: "GN-SECJA2", p_expected_updated: null, p_data: job("GN-SECJA2", "12:15", pro!.id), p_event: ev });
+  check("30-minute travel buffer is enforced", !!tight.error?.message.includes("partner_busy"), tight.error?.message);
+  const okRpc = await admin.rpc("apply_booking_change", { p_ref: "GN-SECJA2", p_expected_updated: null, p_data: job("GN-SECJA2", "12:30", pro!.id), p_event: ev });
+  check("a free slot can be assigned", !okRpc.error, okRpc.error?.message);
+  const stale = await admin.rpc("apply_booking_change", { p_ref: "GN-SECJA2", p_expected_updated: "2000-01-01T00:00:00Z", p_data: job("GN-SECJA2", "16:00"), p_event: null });
+  check("stale edits are rejected", !!stale.error?.message.includes("booking_changed"), stale.error?.message);
+  check("customer reads the history of their own booking", (await c.from("booking_events").select("id").eq("booking_ref", "GN-SECJA2")).data?.length === 1);
+  check("partners cannot read booking history", ((await p.from("booking_events").select("id")).data ?? []).length === 0);
+  check("visitors cannot read booking history", ((await anon.from("booking_events").select("id")).data ?? []).length === 0);
+  const fakeEvent = await c.from("booking_events").insert({ booking_ref: "GN-SECJA2", customer_id: cust!.id, kind: "rescheduled" });
+  check("customers cannot write booking history", !!fakeEvent.error);
+  await admin.from("bookings").delete().in("id", ["GN-SECJA1", "GN-SECJA2"]);
+
+  console.log("\nRepeat bookings");
+  await admin.from("booking_series").upsert({ id: "ser-SECTST", data: { id: "ser-SECTST", customerId: cust!.id, frequency: "weekly", active: true } });
+  check("customer reads their own repeat bookings", ((await c.from("booking_series").select("id").eq("id", "ser-SECTST")).data ?? []).length === 1);
+  check("partners cannot read repeat bookings", ((await p.from("booking_series").select("id")).data ?? []).length === 0);
+  check("visitors cannot read repeat bookings", ((await anon.from("booking_series").select("id")).data ?? []).length === 0);
+  const fakeSeries = await c.from("booking_series").insert({ id: "ser-HACK01", data: { id: "ser-HACK01", customerId: cust!.id } });
+  check("customers cannot create repeat bookings directly", !!fakeSeries.error);
+  const stopSeries = await c.from("booking_series").update({ data: { id: "ser-SECTST", customerId: cust!.id, active: false } }).eq("id", "ser-SECTST").select();
+  check("customers cannot change repeat bookings directly", !stopSeries.data?.length);
+  const v = (i: number) => ({ ref: `GN-SECV0${i}`, customerId: cust!.id, status: "pending", date: "2099-01-01", time: "10:00", options: { hours: 2 }, series: { id: "ser-SECTST", index: 1, frequency: "weekly" } });
+  await admin.from("bookings").insert({ id: "GN-SECV01", data: v(1) });
+  const dup = await admin.from("bookings").insert({ id: "GN-SECV02", data: v(2) });
+  check("the same visit can't be created twice", !!dup.error);
+  await admin.from("bookings").delete().in("id", ["GN-SECV01", "GN-SECV02"]);
+  await admin.from("booking_series").delete().eq("id", "ser-SECTST");
+
   console.log("\nOwner admin");
   const o = await as(env.SEED_OWNER_EMAIL, env.SEED_OWNER_PASSWORD);
   check("role is owner", (await o.from("profiles").select("role").eq("id", owner!.id).single()).data?.role === "owner");

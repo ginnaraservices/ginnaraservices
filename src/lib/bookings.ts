@@ -87,19 +87,20 @@ export async function findBooking(ref: string, email: string) {
 }
 
 /** Customer cancellation: the server applies the refund policy and records it on the booking */
-export async function cancelBooking(ref: string) {
-  const res = await cancelBookingAction(ref);
+export async function cancelBooking(ref: string, scope: "one" | "future" = "one") {
+  const res = await cancelBookingAction(ref, scope);
   if (!res.ok) throw new Error(res.error);
-  upsertLocal("bookings", res.booking);
-  return res.terms;
+  res.bookings.forEach((b) => upsertLocal("bookings", b));
+  return { ...res.terms, count: res.bookings.length };
 }
 
-/** Customer reschedule: only allowed up to POLICY.rescheduleHours before the current start (checked on the server) */
-export async function rescheduleBooking(ref: string, date: string, time: string) {
-  const res = await rescheduleBookingAction(ref, date, time);
+/** Customer reschedule: only allowed up to POLICY.rescheduleHours before the current start (checked on the server).
+ *  For a repeat booking, scope "one" moves only this visit; "future" moves this and every later visit. */
+export async function rescheduleBooking(ref: string, date: string, time: string, reason = "", scope: "one" | "future" = "one") {
+  const res = await rescheduleBookingAction(ref, date, time, reason, scope);
   if (!res.ok) return { ok: false as const, error: res.error };
-  upsertLocal("bookings", res.booking);
-  return { ok: true as const };
+  res.bookings.forEach((b) => upsertLocal("bookings", b));
+  return { ok: true as const, partner: res.partner, moved: res.moved };
 }
 
 

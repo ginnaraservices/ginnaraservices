@@ -42,6 +42,7 @@ import { update } from "@/lib/storage";
 import { loginSchema, type LoginValues } from "@/lib/validation";
 import { cn, formatDateTime, initials } from "@/lib/utils";
 import { needsPartner } from "@/lib/assign";
+import { topUpAllSeriesAction } from "@/lib/actions/admin";
 import { Dashboard } from "./Dashboard";
 import { BookingsAdmin } from "./BookingsAdmin";
 import { CustomersAdmin } from "./CustomersAdmin";
@@ -217,6 +218,11 @@ export function AdminApp() {
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
+  // Repeat bookings: create the next visits that are now within the booking horizon
+  const meId = me?.id;
+  useEffect(() => {
+    if (meId) void topUpAllSeriesAction();
+  }, [meId]);
   const setTab = (t: AdminSection) => {
     setTabState(t);
     history.replaceState(null, "", `#${t}`);

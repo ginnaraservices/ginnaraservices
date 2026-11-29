@@ -16,8 +16,9 @@ import { patch } from "@/lib/storage";
 import { cn, formatDate, gbp2, toISODate } from "@/lib/utils";
 import { STATUS_COLORS } from "./Dashboard";
 import { AssignPartner } from "./AssignPartner";
-import { isUrgent, needsPartner } from "@/lib/assign";
-import { POLICY } from "@/lib/policy";
+import { endTime, isUrgent, needsPartner, rescheduledNeedsPartner } from "@/lib/assign";
+import { isUpcoming, POLICY } from "@/lib/policy";
+import { seriesLabel } from "@/lib/series";
 
 const STATUSES: BookingStatus[] = ["pending", "confirmed", "completed", "cancelled"];
 
@@ -146,15 +147,16 @@ export function BookingsAdmin() {
   const services = useStore("services");
   const { success } = useToast();
   const [view, setView] = useState<"list" | "calendar">("list");
-  const [filter, setFilter] = useState<"waiting" | "all" | BookingStatus>("all");
+  const [filter, setFilter] = useState<"waiting" | "rescheduled" | "upcoming" | "all" | BookingStatus>("all");
   const [service, setService] = useState("all");
   const [viewingRef, setViewingRef] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ b: Booking; action: "cancel" | "refund" } | null>(null);
 
   const rows = bookings
-    .filter((b) => (filter === "all" || (filter === "waiting" ? needsPartner(b) : b.status === filter)) && (service === "all" || b.serviceId === service))
-    .sort((a, b) => (filter === "waiting" ? `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`) : b.createdAt.localeCompare(a.createdAt)));
+    .filter((b) => (service === "all" || b.serviceId === service) && (filter === "all" || (filter === "waiting" ? needsPartner(b) : filter === "rescheduled" ? rescheduledNeedsPartner(b) : filter === "upcoming" ? isUpcoming(b) : b.status === filter)))
+    .sort((a, b) => (filter === "waiting" || filter === "rescheduled" || filter === "upcoming" ? `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`) : b.createdAt.localeCompare(a.createdAt)));
   const waiting = bookings.filter(needsPartner);
+  const rescheduled = bookings.filter(rescheduledNeedsPartner);
   const urgent = waiting.filter(isUrgent);
   const viewing = bookings.find((b) => b.ref === viewingRef) ?? null;
 
@@ -180,7 +182,9 @@ export function BookingsAdmin() {
           value={filter}
           onChange={setFilter}
           tabs={[
-            { value: "waiting" as const, label: "Waiting for partner", count: waiting.length },
+            { value: "waiting" as const, label: "Needs partner", count: waiting.length },
+            { value: "rescheduled" as const, label: "Rescheduled", count: rescheduled.length },
+            { value: "upcoming" as const, label: "Upcoming", count: bookings.filter(isUpcoming).length },
             ...(["all", ...STATUSES] as const).map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1), count: s === "all" ? bookings.length : bookings.filter((b) => b.status === s).length })),
           ]}
         />
@@ -224,9 +228,9 @@ export function BookingsAdmin() {
             </>
           }
           columns={[
-            { key: "ref", header: "Booking", sortValue: (b) => b.createdAt, render: (b) => <span><span className="block font-semibold">{b.ref}</span><span className="text-xs text-muted">{b.serviceName}</span></span> },
-            { key: "customer", header: "Customer", sortValue: (b) => b.customer.name, render: (b) => <span>{b.customer.name}<br /><span className="text-xs text-muted">{b.address.postcode}</span></span> },
-            { key: "date", header: "Date", sortValue: (b) => b.date + b.time, render: (b) => <span>{formatDate(b.date, { day: "numeric", month: "short" })}<br /><span className="text-xs text-muted">{b.time} · {b.options.hours}h</span></span> },
+            { key: "ref", header: "Booking", sortValue: (b) => b.createdAt, render: (b) => <span><span className="flex items-center gap-1.5 font-semibold">{b.ref}{b.rescheduledAt && <span title={b.rescheduledFrom ? `Moved from ${b.rescheduledFrom.date} ${b.rescheduledFrom.time}` : undefined} className="rounded-full bg-sun/40 px-1.5 py-0.5 text-[10px] font-bold">Rescheduled</span>}</span><span className="text-xs text-muted">{b.serviceName}</span>{b.series && <span className="block text-[11px] font-bold text-brand">{seriesLabel(b)}</span>}</span> },
+            { key: "customer", header: "Customer", sortValue: (b) => b.customer.name, render: (b) => <span>{b.customer.name}<br /><span className="text-xs text-muted">{b.address.street ? `${b.address.street}, ` : ""}{b.address.postcode}</span></span> },
+            { key: "date", header: "Date", sortValue: (b) => b.date + b.time, render: (b) => <span>{formatDate(b.date, { day: "numeric", month: "short" })}<br /><span className="text-xs text-muted">{b.time}–{endTime(b)} · {b.options.hours}h</span></span> },
             { key: "total", header: "Total", sortValue: (b) => b.pricing.total, render: (b) => <span><span className="font-semibold">{gbp2(b.pricing.total)}</span><br /><span className="text-xs text-muted">{PAYMENT_LABEL[paymentStatusOf(b)]}</span></span> },
             { key: "pro", header: "Partner", render: (b) => <PartnerCell b={b} onOpen={() => setViewingRef(b.ref)} /> },
             { key: "status", header: "Status", render: (b) => <StatusSelect b={b} /> },

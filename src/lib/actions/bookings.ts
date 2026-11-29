@@ -1,14 +1,19 @@
 "use server";
 
-import type { Booking, Coupon, Customer, Location, Service, ServiceExtra, SiteSettings } from "@/types";
+import type { Booking, BookingEvent, BookingSeries, Coupon, Customer, Location, Service, ServiceExtra, SiteSettings } from "@/types";
 import { resolveCoverage } from "@/lib/coverage";
 import { lookupPostcode } from "@/lib/postcodes";
 import type { BookingDraft } from "@/lib/bookings";
-import { currentUser, supabaseAdmin } from "@/lib/supabase/server";
+import { currentUser, supabaseAdmin, STAFF_ROLES } from "@/lib/supabase/server";
+import { applyChange, proBookings, readBooking, readHistory, readPro } from "@/lib/booking-change";
+import { partnerChecks } from "@/lib/assign";
+import { ALL_SLOTS, BOOKING_WINDOW_DAYS, slotBookable } from "@/lib/availability";
 import { calculatePrice } from "@/lib/pricing";
 import { cancellationTerms, canReschedule, hoursUntil, isUpcoming, POLICY } from "@/lib/policy";
 import { DEFAULT_SETTINGS } from "@/data/mock-settings";
-import { bookingRef, uid } from "@/lib/utils";
+import { uid } from "@/lib/utils";
+import { FREQ_NAME, plannedDate, toTemplate } from "@/lib/series";
+import { readSeries, saveSeries, seriesVisits, topUpAll, topUpSeries, uniqueRef } from "@/lib/series-server";
 
 type Fail = { ok: false; error: string };
 const fail = (error: string): Fail => ({ ok: false, error });
@@ -34,6 +39,9 @@ async function notifyAdmins(title: string, body: string, type: "booking" | "cust
   await supabaseAdmin().from("notifications").insert({ id, data: { id, type, title, body, createdAt: new Date().toISOString(), read: false, section: type === "booking" ? "bookings" : type === "pro" ? "pros" : "customers" } });
 }
 
+/** Shown when the booking belongs to another account — usually because someone signed in as a different user (e.g. the admin) in another tab */
+const OTHER_ACCOUNT = "This booking belongs to a different account. You may have signed in as someone else (for example the admin) in another tab. Please refresh the page and sign in with the account that made this booking.";
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 
@@ -41,7 +49,8 @@ async function myBooking(ref: string) {
   const user = await currentUser();
   if (!user) return { error: "Please sign in again." } as const;
   const booking = await one<Booking>("bookings", ref);
-  if (!booking || booking.customerId !== user.id) return { error: "Booking not found." } as const;
+  if (!booking) return { error: "Booking not found." } as const;
+  if (booking.customerId !== user.id) return { error: OTHER_ACCOUNT } as const;
   return { booking } as const;
 }
 
@@ -90,8 +99,9 @@ export async function createBookingAction(draft: BookingDraft): Promise<{ ok: tr
 
     const pricing = calculatePrice(service, options, settings, { code: draft.couponCode, coupons }, extras);
 
-    let ref = bookingRef();
-    for (let i = 0; i < 5 && (await one("bookings", ref)); i++) ref = bookingRef();
+    const ref = await uniqueRef();
+    const repeat = options.frequency !== "once";
+    const seriesId = repeat ? `ser-${ref}` : undefined;
 
     const booking: Booking = {
       ref,
@@ -114,70 +124,260 @@ export async function createBookingAction(draft: BookingDraft): Promise<{ ok: tr
       pricing,
       status: "pending",
       customerId: user.id,
+      series: repeat ? { id: seriesId!, index: 0, frequency: options.frequency } : undefined,
       createdAt: new Date().toISOString(),
     };
     await save("bookings", ref, booking);
+
+    // Repeat booking: every visit is its own booking, so each one can be moved or cancelled on its own
+    let visits = 1;
+    if (repeat) {
+      const series: BookingSeries = {
+        id: seriesId!,
+        customerId: user.id,
+        frequency: options.frequency as BookingSeries["frequency"],
+        anchorDate: booking.date,
+        anchorIndex: 0,
+        time: booking.time,
+        lastIndex: 0,
+        active: true,
+        // Later visits pay the regular price — a discount code only applies to the first visit
+        template: { ...toTemplate(booking), pricing: calculatePrice(service, options, settings, undefined, extras) },
+        createdAt: booking.createdAt,
+      };
+      await saveSeries(series);
+      visits += (await topUpSeries(series)).length;
+    }
 
     if (pricing.couponCode) {
       const c = coupons.find((x) => x.code === pricing.couponCode);
       if (c) await save("coupons", c.id, { ...c, uses: c.uses + 1 });
     }
-    await notifyAdmins("New booking", `${booking.customer.name} booked ${booking.serviceName} for ${booking.date} at ${booking.time} (${ref}).`);
+    await notifyAdmins(
+      "New booking",
+      repeat
+        ? `${booking.customer.name} booked ${booking.serviceName} (${FREQ_NAME[options.frequency as BookingSeries["frequency"]].toLowerCase()}) starting ${booking.date} at ${booking.time} (${ref}) — ${visits} visits created, each needs a partner.`
+        : `${booking.customer.name} booked ${booking.serviceName} for ${booking.date} at ${booking.time} (${ref}).`,
+    );
     return { ok: true, booking };
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");
   }
 }
 
-/** Customer cancellation with the refund policy (full / 50% / none) applied on the server. */
-export async function cancelBookingAction(ref: string): Promise<{ ok: true; booking: Booking; terms: ReturnType<typeof cancellationTerms> } | Fail> {
-  const found = await myBooking(ref);
-  if ("error" in found) return fail(found.error!);
-  const b = found.booking;
-  if (!isUpcoming(b)) return fail("This booking can no longer be cancelled.");
+type Terms = ReturnType<typeof cancellationTerms>;
+
+function cancelled(b: Booking): { booking: Booking; terms: Terms } {
   const terms = cancellationTerms(b);
   const now = new Date().toISOString();
-  const booking: Booking = {
-    ...b,
-    status: "cancelled",
-    cancelledAt: now,
-    refundPct: terms.pct,
-    refundAmount: terms.refund,
-    cancellationFee: terms.fee,
-    paymentStatus: terms.pct === 100 ? "refunded" : terms.pct > 0 ? "partially_refunded" : "paid",
-    refundedAt: terms.pct > 0 ? now : undefined,
+  return {
+    terms,
+    booking: {
+      ...b,
+      status: "cancelled",
+      cancelledAt: now,
+      refundPct: terms.pct,
+      refundAmount: terms.refund,
+      cancellationFee: terms.fee,
+      paymentStatus: terms.pct === 100 ? "refunded" : terms.pct > 0 ? "partially_refunded" : "paid",
+      refundedAt: terms.pct > 0 ? now : undefined,
+    },
   };
-  await save("bookings", ref, booking);
-  const outcome = terms.pct === 100 ? "full refund" : terms.pct > 0 ? `${terms.pct}% refund (£${terms.refund.toFixed(2)}), fee £${terms.fee.toFixed(2)}` : `no refund, £${terms.fee.toFixed(2)} charged`;
-  await notifyAdmins("Booking cancelled by customer", `${b.customer.name} cancelled ${ref} (${Math.max(0, Math.floor(terms.hours))}h before start): ${outcome}.`);
-  return { ok: true, booking, terms };
 }
 
-/** Customer reschedule — only more than 24 hours before the current start. */
-export async function rescheduleBookingAction(ref: string, date: string, time: string): Promise<{ ok: true; booking: Booking } | Fail> {
-  const found = await myBooking(ref);
-  if ("error" in found) return fail(found.error!);
-  const b = found.booking;
-  if (!canReschedule(b)) return fail("Bookings can only be rescheduled more than 24 hours before the start time.");
-  if (!DATE.test(date) || !TIME.test(time)) return fail("Choose a new date and time.");
-  if (hoursUntil({ date, time }) < POLICY.minNoticeHours) return fail(`The new time must be at least ${POLICY.minNoticeHours} hours from now.`);
-  if (date === b.date && time === b.time) return fail("Choose a different date or time.");
-  // A new time needs a new partner check, so the booking goes back to "waiting for a partner"
-  const booking: Booking = {
+/**
+ * Customer cancellation with the refund policy (full / 50% / none) applied on the server — per visit.
+ * For a repeat booking, scope "future" cancels this visit and every later one and stops the repeat.
+ */
+export async function cancelBookingAction(ref: string, scope: "one" | "future" = "one"): Promise<{ ok: true; booking: Booking; bookings: Booking[]; terms: Terms } | Fail> {
+  try {
+    const found = await myBooking(ref);
+    if ("error" in found) return fail(found.error!);
+    const b = found.booking;
+    if (!isUpcoming(b)) return fail("This booking can no longer be cancelled.");
+    const first = cancelled(b);
+    const done: Booking[] = [first.booking];
+    await save("bookings", ref, first.booking);
+
+    if (scope === "future" && b.series) {
+      const series = await readSeries(b.series.id);
+      const later = (await seriesVisits(b.series.id)).map((v) => v.booking).filter((v) => v.ref !== ref && v.series!.index > b.series!.index && isUpcoming(v));
+      for (const v of later) {
+        const c = cancelled(v);
+        await save("bookings", v.ref, c.booking);
+        done.push(c.booking);
+      }
+      if (series) await saveSeries({ ...series, active: false, endedAt: new Date().toISOString() });
+    }
+
+    const t = first.terms;
+    const outcome = t.pct === 100 ? "full refund" : t.pct > 0 ? `${t.pct}% refund (£${t.refund.toFixed(2)}), fee £${t.fee.toFixed(2)}` : `no refund, £${t.fee.toFixed(2)} charged`;
+    await notifyAdmins(
+      scope === "future" && b.series ? "Repeat booking stopped by customer" : "Booking cancelled by customer",
+      scope === "future" && b.series
+        ? `${b.customer.name} cancelled ${ref} and all ${done.length - 1} later visit(s) of their ${FREQ_NAME[b.series.frequency as BookingSeries["frequency"]].toLowerCase()} booking. ${ref}: ${outcome}.`
+        : `${b.customer.name} cancelled ${ref}${b.series ? ` (one visit of a repeat booking)` : ""} (${Math.max(0, Math.floor(t.hours))}h before start): ${outcome}.`,
+    );
+    return { ok: true, booking: first.booking, bookings: done, terms: t };
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+  }
+}
+
+type Outcome = "retained" | "removed" | "none";
+
+/**
+ * Move one booking/visit to a new date & time. The assigned partner is checked on the server against
+ * their real jobs: kept if free, otherwise released to the admin's "Needs partner" queue.
+ * Booking + history are saved in one locked database step.
+ */
+async function moveVisit(row: { booking: Booking; updatedAt: string }, date: string, time: string, why: string, actor: { id: string; name: string }) {
+  const b = row.booking;
+  const moved: Booking = {
     ...b,
     date,
     time,
     altTimes: [],
     requestedTimes: [time],
-    proId: undefined,
-    assignedAt: undefined,
-    status: "pending",
     rescheduledAt: new Date().toISOString(),
     rescheduledFrom: { date: b.date, time: b.time },
+    rescheduleCount: (b.rescheduleCount ?? 0) + 1,
+    lastRescheduleReason: why || undefined,
   };
-  await save("bookings", ref, booking);
-  await notifyAdmins("Booking rescheduled — assign a partner", `${b.customer.name} moved ${ref} from ${b.date} ${b.time} to ${date} ${time}${b.proId ? ". The previous partner was removed — please assign a partner again." : "."}`);
-  return { ok: true, booking };
+  const released: Booking = { ...moved, proId: undefined, assignedAt: undefined };
+
+  let keep = false;
+  let issues: string[] = [];
+  if (b.proId) {
+    const pro = await readPro(b.proId);
+    if (pro) {
+      const c = partnerChecks(pro, moved, time, await proBookings(pro.id));
+      issues = [...c.hard, ...c.soft];
+      keep = issues.length === 0;
+    } else issues = ["Partner no longer exists"];
+  }
+  const event = (outcome: Outcome) => ({
+    kind: "rescheduled" as const,
+    prevDate: b.date,
+    prevTime: b.time,
+    newDate: date,
+    newTime: time,
+    prevProId: b.proId,
+    newProId: outcome === "retained" ? b.proId : undefined,
+    partnerOutcome: outcome,
+    reason: why || undefined,
+    actorId: actor.id,
+    actorRole: "customer",
+    actorName: actor.name,
+  });
+
+  let outcome: Outcome = b.proId ? (keep ? "retained" : "removed") : "none";
+  let booking = keep ? moved : released;
+  let res = await applyChange(b.ref, row.updatedAt, booking, event(outcome));
+  if (!res.ok && res.code === "partner_busy") {
+    // Someone else booked the partner at the same moment — release them instead
+    outcome = "removed";
+    issues = ["Partner became busy at the new time"];
+    booking = released;
+    res = await applyChange(b.ref, row.updatedAt, booking, event(outcome));
+  }
+  if (!res.ok) return { ok: false as const, error: res.message };
+  return { ok: true as const, booking, outcome, issues };
+}
+
+/**
+ * Customer reschedule — only MORE than 24 hours before the current start, to any time 24h+ ahead.
+ * For a repeat booking, scope "one" moves only this visit; "future" moves this visit and every later one
+ * (the repeat continues from the new day and time).
+ */
+export async function rescheduleBookingAction(
+  ref: string,
+  date: string,
+  time: string,
+  reason = "",
+  scope: "one" | "future" = "one",
+): Promise<{ ok: true; booking: Booking; bookings: Booking[]; partner: Outcome; moved: number } | Fail> {
+  try {
+    const user = await currentUser();
+    if (!user) return fail("Please sign in again.");
+    const row = await readBooking(ref);
+    if (!row) return fail("Booking not found.");
+    if (row.booking.customerId !== user.id) return fail(OTHER_ACCOUNT);
+    const b = row.booking;
+    if (b.status !== "pending" && b.status !== "confirmed") return fail(`This booking is ${b.status} and can't be rescheduled.`);
+    if (!canReschedule(b)) return fail(`Bookings can only be rescheduled more than ${POLICY.rescheduleHours} hours before the start time. Please contact support.`);
+    if (!DATE.test(date) || !TIME.test(time) || !ALL_SLOTS.includes(time)) return fail("Choose a new date and time.");
+    if (!slotBookable(date, time)) return fail(`The new time must be at least ${POLICY.minNoticeHours} hours from now and within the next ${BOOKING_WINDOW_DAYS} days.`);
+    if (date === b.date && time === b.time) return fail("Choose a different date or time.");
+    const why = String(reason ?? "").trim().slice(0, 300);
+    const actor = { id: user.id, name: b.customer.name };
+    const where = `from ${b.date} ${b.time} to ${date} ${time}`;
+    const why2 = why ? ` Reason: “${why}”.` : "";
+
+    if (scope === "future" && b.series) {
+      const series = await readSeries(b.series.id);
+      if (!series) return fail("This repeat booking couldn't be found. Please contact support.");
+      const next: BookingSeries = { ...series, anchorDate: date, anchorIndex: b.series.index, time };
+      await saveSeries(next);
+      const visits = (await seriesVisits(series.id)).filter((v) => v.booking.series!.index >= b.series!.index && isUpcoming(v.booking));
+      const done: Booking[] = [];
+      let kept = 0;
+      let released = 0;
+      for (const v of visits) {
+        const nd = plannedDate(next, v.booking.series!.index);
+        if (nd === v.booking.date && time === v.booking.time) {
+          done.push(v.booking);
+          continue;
+        }
+        const r = await moveVisit(v, nd, time, why, actor);
+        if (!r.ok) return fail(`${done.length} visit(s) were moved, then: ${r.error}`);
+        done.push(r.booking);
+        if (r.outcome === "retained") kept++;
+        if (r.outcome === "removed") released++;
+      }
+      const day = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+      await notifyAdmins(
+        released ? "Repeat booking moved — visits need a partner" : "Repeat booking moved",
+        `${b.customer.name} moved ${ref} and all later visits (${done.length} in total) ${where}; the repeat is now ${day}s at ${time}. ${kept ? `Partner kept on ${kept} visit(s). ` : ""}${released ? `${released} visit(s) need a partner.` : ""}${why2}`,
+      );
+      const first = done.find((x) => x.ref === ref) ?? done[0];
+      return { ok: true, booking: first, bookings: done, partner: released ? "removed" : kept ? "retained" : "none", moved: done.length };
+    }
+
+    const r = await moveVisit(row, date, time, why, actor);
+    if (!r.ok) return fail(r.error);
+    const what = `${b.customer.name} moved ${ref}${b.series ? " (one visit of a repeat booking)" : ""} ${where}`;
+    if (r.outcome === "retained") await notifyAdmins("Booking rescheduled — partner kept", `${what}. The same partner is free and stays assigned.${why2}`);
+    else if (r.outcome === "removed") await notifyAdmins("Rescheduled booking needs a partner", `${what}. The previous partner was released (${r.issues.join("; ")}) — please assign a partner.${why2}`);
+    else await notifyAdmins("Booking rescheduled", `${what}. It is still waiting for a partner.${why2}`);
+    return { ok: true, booking: r.booking, bookings: [r.booking], partner: r.outcome, moved: 1 };
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+  }
+}
+
+/** Create any missing upcoming visits of the signed-in customer's repeat bookings */
+export async function topUpMySeriesAction(): Promise<number> {
+  try {
+    const user = await currentUser();
+    if (!user || user.role !== "customer") return 0;
+    return await topUpAll(user.id);
+  } catch {
+    return 0;
+  }
+}
+
+/** Change history of one booking — for its customer or staff */
+export async function bookingHistoryAction(ref: string): Promise<BookingEvent[]> {
+  const user = await currentUser();
+  if (!user) return [];
+  if (!STAFF_ROLES.includes(user.role)) {
+    const row = await readBooking(ref);
+    if (!row || row.booking.customerId !== user.id) return [];
+  }
+  const events = await readHistory(ref);
+  // Customers don't see internal partner ids
+  return STAFF_ROLES.includes(user.role) ? events : events.map((e) => ({ ...e, prevProId: undefined, newProId: undefined, actorId: undefined }));
 }
 
 /** Help centre "Find my booking": reference + the email it was booked with. */

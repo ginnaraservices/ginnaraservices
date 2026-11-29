@@ -6,6 +6,7 @@ import { Photo, StatusBadge } from "@/components/common/ui";
 import { PriceLines, freqLabel } from "./PriceSummary";
 import { extraById } from "@/lib/extras";
 import { useStore } from "@/hooks/useStore";
+import { seriesLabel } from "@/lib/series";
 import { formatDate, formatDateTime } from "@/lib/utils";
 
 export function BookingDetails({ booking, compact }: { booking: Booking; compact?: boolean }) {
@@ -57,7 +58,7 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
           )}
           <p className={row}>
             <Repeat className={icon} />
-            {freqLabel[o.frequency]}
+            {booking.series ? `${seriesLabel(booking)} — each visit can be moved or cancelled on its own` : freqLabel[o.frequency]}
           </p>
           <p className={row}>
             <Home className={icon} />
@@ -141,7 +142,11 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
             ) : (
               <div className="rounded-2xl bg-sun/20 p-4 text-sm">
                 <p className="font-bold">Waiting for a cleaner</p>
-                <p className="mt-1 text-ink-soft">Our team is assigning a vetted cleaner to your booking. We&apos;ll confirm within 12 hours of booking, and you&apos;ll see their name, photo and rating here.</p>
+                <p className="mt-1 text-ink-soft">
+                  {booking.rescheduledAt
+                    ? "This booking was moved to a new time, so our team is assigning a vetted cleaner for it. You'll see their name, photo and rating here."
+                    : "Our team is assigning a vetted cleaner to your booking. We'll confirm within 12 hours of booking, and you'll see their name, photo and rating here."}
+                </p>
               </div>
             )
           )}
@@ -149,6 +154,7 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
         <p className="px-1 text-xs text-muted">
           Booked {formatDateTime(booking.createdAt)}
           {booking.rescheduledAt && booking.rescheduledFrom ? ` · Rescheduled ${formatDateTime(booking.rescheduledAt)} (was ${formatDate(booking.rescheduledFrom.date)} at ${booking.rescheduledFrom.time})` : ""}
+          {booking.lastRescheduleReason ? ` · Reason: “${booking.lastRescheduleReason}”` : ""}
           {booking.cancelledAt ? ` · Cancelled ${formatDateTime(booking.cancelledAt)}` : ""}
         </p>
         {booking.equipmentConfirmed && <p className="px-1 text-xs font-semibold text-ink-soft">🧹 Customer provides vacuum cleaner and mop</p>}
