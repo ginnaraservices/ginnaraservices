@@ -288,7 +288,7 @@ export function BookingFlow() {
                             <Photo src={s.image} alt="" fill sizes="112px" className="mix-blend-multiply" />
                           </span>
                           <span>
-                            <span className="block text-[19px] leading-tight font-extrabold sm:text-[21px]">{s.name}</span>
+                            <span className="block text-[17px] leading-tight font-extrabold sm:text-[18px]">{s.name}</span>
                             {promo ? (
                               <span className="mt-1 block text-[17px]">
                                 <span className="font-bold text-brand">{gbp2(s.hourlyRate * (1 - settings.weeklyDiscount / 100))}/h</span> <span className="text-muted line-through">{gbp2(s.hourlyRate)}/h</span>
@@ -462,7 +462,7 @@ export function BookingFlow() {
             {step === "account" && (
               <>
                 <StepTitle>New to Ginnara? Register to continue</StepTitle>
-                <Link href="/register?next=/booking" className="flex h-14 w-full items-center justify-center rounded-full bg-ink text-[18px] font-bold text-white transition hover:bg-black">
+                <Link href="/register?next=/booking" className="flex h-14 w-full items-center justify-center rounded-full bg-ink text-[17px] font-bold text-white transition hover:bg-black">
                   Sign up with an email
                 </Link>
                 <div className="my-6 flex items-center gap-4 text-[15px] text-ink-soft">
@@ -504,7 +504,7 @@ export function BookingFlow() {
                 </div>
                 {!customer && (
                   <div className="mt-8">
-                    <p className="text-[19px] font-extrabold">Your contact details</p>
+                    <p className="text-[17px] font-extrabold">Your contact details</p>
                     <p className="mt-1 mb-4 text-[15px] text-ink-soft">
                       Already a customer?{" "}
                       <Link href="/login?next=/booking" className="font-semibold text-brand underline">
@@ -530,7 +530,7 @@ export function BookingFlow() {
                   <span className="relative size-28 shrink-0 overflow-hidden rounded-2xl bg-[#cfcdf7]">
                     <Photo src={IMG.sprayTeal} alt="" fill sizes="112px" />
                   </span>
-                  <h1 className="font-display text-[1.75rem] leading-[1.12] font-extrabold sm:text-[2rem]">All good? Book your {service?.kind === "ironing" ? "ironing" : "cleaning"}</h1>
+                  <h1 className="font-display text-[1.45rem] leading-[1.12] font-extrabold sm:text-[1.7rem]">All good? Book your {service?.kind === "ironing" ? "ironing" : "cleaning"}</h1>
                 </div>
                 <div className="lg:hidden">
                   <BasketRows draft={draft} service={service} price={price} mode="review" onChange={update} onEdit={(s) => go(s as Step)} />
@@ -548,7 +548,7 @@ export function BookingFlow() {
                   <div className="absolute top-0 -right-6 h-full w-1/2">
                     <Photo src={IMG.gloveHeart} alt="" fill sizes="300px" className="mix-blend-multiply" />
                   </div>
-                  <p className="relative max-w-[60%] font-display text-[2rem] leading-[1.05] font-extrabold">
+                  <p className="relative max-w-[60%] font-display text-[1.6rem] leading-[1.1] font-extrabold">
                     Who will my <em className="font-serif font-normal">cleaner</em> be?
                   </p>
                   <button type="button" onClick={() => setModal("cleaner")} className="relative mt-5 rounded-full border-2 border-ink px-7 py-2.5 font-bold hover:bg-ink hover:text-white">
@@ -557,7 +557,7 @@ export function BookingFlow() {
                 </div>
 
                 <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8 lg:mx-0 lg:h-px lg:bg-line" />
-                <h2 className="font-display text-[1.75rem] font-extrabold">Your payment method</h2>
+                <h2 className="font-display text-[1.45rem] font-extrabold">Your payment method</h2>
                 <div className="mt-6 space-y-4">
                   <PaymentOption selected={draft.payment === "card"} onSelect={() => { update({ payment: "card" }); setError(""); }} icon={<CreditCard className="size-7 fill-ink text-white" />} label="Card" brands>
                     <p className="text-[16px]">Card selected.</p>
@@ -581,7 +581,7 @@ export function BookingFlow() {
                     <li key={r.t} className="flex items-center gap-6 py-6">
                       <span className="grid w-16 shrink-0 place-items-center">{r.icon}</span>
                       <span>
-                        <span className="block text-[18px] font-bold">{r.t}</span>
+                        <span className="block text-[17px] font-bold">{r.t}</span>
                         <span className="text-[16px] text-ink-soft">{r.d}</span>
                       </span>
                     </li>
@@ -604,7 +604,7 @@ export function BookingFlow() {
                   </label>
                 )}
                 {error && <p role="alert" className="mt-4 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">{error}</p>}
-                <button type="button" onClick={book} disabled={!draft.payment || submitting || (needsEquipment && !draft.equipmentConfirmed)} className="mt-6 flex h-16 w-full items-center justify-center gap-3 rounded-full bg-ink text-[20px] font-bold text-white transition hover:bg-black disabled:bg-[#8f8f8f]">
+                <button type="button" onClick={book} disabled={!draft.payment || submitting || (needsEquipment && !draft.equipmentConfirmed)} className="mt-6 flex h-16 w-full items-center justify-center gap-3 rounded-full bg-ink text-[17px] font-bold text-white transition hover:bg-black disabled:bg-[#8f8f8f]">
                   {submitting && <Loader2 className="size-5 animate-spin" />}
                   {submitting ? "Booking…" : `Book my ${service?.kind === "ironing" ? "ironing" : "cleaning"}`}
                 </button>
@@ -612,7 +612,7 @@ export function BookingFlow() {
               </div>
               <aside className="hidden lg:sticky lg:top-28 lg:block">
                 <div className="rounded-3xl bg-[#f4f4f6] px-7 pt-7 pb-3">
-                  <h2 className="text-center font-display text-[1.6rem] font-extrabold">My basket</h2>
+                  <h2 className="text-center font-display text-[1.4rem] font-extrabold">My basket</h2>
                   <BasketRows draft={draft} service={service} price={price} mode="review" onChange={update} onEdit={(s) => go(s as Step)} />
                 </div>
               </aside>
@@ -635,13 +635,13 @@ export function BookingFlow() {
         <button type="button" aria-label="Close basket" onClick={() => setBasketOpen(false)} className="mx-auto mb-4 grid size-10 place-items-center rounded-full hover:bg-cream">
           <ChevronLeft className="size-7 -rotate-90" />
         </button>
-        <h2 className="mb-2 font-display text-[1.75rem] font-extrabold">My basket</h2>
+        <h2 className="mb-2 font-display text-[1.45rem] font-extrabold">My basket</h2>
         <BasketRows draft={draft} service={service} price={price} mode="sheet" onEdit={(s) => go(s as Step)} />
       </Sheet>
 
       {/* "Available at other times?" sheet */}
       <Sheet open={askMore} onClose={() => setAskMore(false)}>
-        <h2 className="mx-auto max-w-md px-10 pt-2 text-center font-display text-[1.4rem] leading-tight font-extrabold sm:text-[1.6rem]">Available at other times on the same day?</h2>
+        <h2 className="mx-auto max-w-md px-10 pt-2 text-center font-display text-[1.25rem] leading-tight font-extrabold sm:text-[1.4rem]">Available at other times on the same day?</h2>
         <p className="mt-5 text-center text-[17px] leading-relaxed text-ink-soft">The more slots you add, the easier it will be for us to find the ideal pro for you.</p>
         <div className="mt-7 grid grid-cols-2 gap-4">
           <button
@@ -650,7 +650,7 @@ export function BookingFlow() {
               setAskMore(false);
               goNext();
             }}
-            className="h-16 rounded-full border-2 border-ink text-[18px] font-bold"
+            className="h-16 rounded-full border-2 border-ink text-[17px] font-bold"
           >
             No, keep going
           </button>
@@ -723,7 +723,7 @@ function AddressStep({ value, onChange, previous, error, onSubmit, onPickPreviou
               onBlur={() => setTimeout(() => setFocused(false), 150)}
               placeholder="221b, Baker Street, London, NW1 6XE"
               autoComplete="street-address"
-              className="w-full bg-transparent text-[19px] placeholder:text-muted/60 focus:outline-none"
+              className="w-full bg-transparent text-[17px] placeholder:text-muted/60 focus:outline-none"
             />
           </label>
           {focused && suggestions.length > 0 && (
@@ -742,7 +742,7 @@ function AddressStep({ value, onChange, previous, error, onSubmit, onPickPreviou
         {error && <p role="alert" className="mt-3 text-[15px] font-medium text-danger">{error}</p>}
         {previous.length > 0 && (
           <div className="mt-12">
-            <h2 className="text-[19px] font-extrabold">Previous addresses</h2>
+            <h2 className="text-[17px] font-extrabold">Previous addresses</h2>
             <ul className="mt-4">
               {previous.map((p) => (
                 <li key={p}>
@@ -756,7 +756,7 @@ function AddressStep({ value, onChange, previous, error, onSubmit, onPickPreviou
           </div>
         )}
         <div className="mt-12 flex justify-center">
-          <button type="submit" disabled={checking} className="flex h-16 items-center gap-3 rounded-full bg-ink px-10 text-[20px] font-bold text-white transition hover:bg-black disabled:opacity-70">
+          <button type="submit" disabled={checking} className="flex h-16 items-center gap-3 rounded-full bg-ink px-10 text-[17px] font-bold text-white transition hover:bg-black disabled:opacity-70">
             {checking && <Loader2 className="size-5 animate-spin" />}
             {checking ? "Checking your area…" : "See prices"}
           </button>
@@ -801,7 +801,7 @@ function WhoCard({ selected, onSelect, title, children }: { selected: boolean; o
   return (
     <div role="radio" aria-checked={selected} tabIndex={0} onClick={onSelect} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect()} className={cn("cursor-pointer rounded-2xl border-2 bg-[#f4f4f6] p-6 transition", selected ? "border-brand" : "border-transparent")}>
       <div className="flex items-center justify-between gap-4">
-        <p className="text-[19px] font-extrabold">{title}</p>
+        <p className="text-[17px] font-extrabold">{title}</p>
         <span className={cn("grid size-11 place-items-center rounded-full border-2", selected ? "border-brand bg-brand" : "border-ink")}>{selected && <span className="size-3.5 rounded-full bg-white" />}</span>
       </div>
       {children}
@@ -826,7 +826,7 @@ function PaymentOption({ selected, onSelect, icon, label, brands, children }: { 
     <div className={cn("rounded-2xl border-2 transition", selected ? "border-brand" : "border-line")}>
       <button type="button" aria-pressed={selected} onClick={onSelect} className="flex w-full items-center gap-6 px-6 py-6 text-left">
         <span className="grid w-10 place-items-center">{icon}</span>
-        <span className="flex-1 text-[19px] font-semibold">{label}</span>
+        <span className="flex-1 text-[17px] font-semibold">{label}</span>
         {brands && (
           <span className="hidden gap-1.5 sm:flex">
             {[

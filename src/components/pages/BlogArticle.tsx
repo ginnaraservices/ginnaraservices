@@ -34,7 +34,7 @@ export function BlogArticle({ post }: { post: BlogPost }) {
       <header className="bg-cream">
         <div className="container-site max-w-4xl py-10 lg:py-16">
           <Breadcrumbs items={[{ href: "/blog", label: "The mag" }, { label: post.category }]} />
-          <h1 className="mt-6 text-[2.4rem] leading-[1.02] font-extrabold text-balance sm:text-5xl">{post.title}</h1>
+          <h1 className="mt-6 text-[1.9rem] leading-[1.1] font-extrabold text-balance sm:text-5xl">{post.title}</h1>
           <p className="mt-4 text-lg text-ink-soft">{post.excerpt}</p>
           <p className="mt-5 flex flex-wrap items-center gap-2 text-sm text-muted">
             By <strong className="text-ink">{post.author}</strong> · {formatDate(post.date, { day: "numeric", month: "long", year: "numeric" })} ·
@@ -46,7 +46,7 @@ export function BlogArticle({ post }: { post: BlogPost }) {
         <div className="relative -mt-2 aspect-[16/9] overflow-hidden rounded-[32px] shadow-lift">
           <Photo src={post.image} alt={post.title} fill priority sizes="(max-width: 1024px) 100vw, 900px" />
         </div>
-        <div className="mx-auto max-w-2xl space-y-6 py-12 text-[18px] leading-relaxed text-ink-soft">
+        <div className="mx-auto max-w-2xl space-y-6 py-12 text-[17px] leading-relaxed text-ink-soft">
           {post.body.map((b, i) => (
             <section key={i} className="space-y-3">
               {b.heading && <h2 className="pt-2 text-2xl font-extrabold text-ink">{b.heading}</h2>}

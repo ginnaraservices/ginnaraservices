@@ -12,7 +12,7 @@ export function SectionHeading({ eyebrow, title, intro, align = "left", classNam
     <div className={cn("mb-8 flex flex-col gap-4 md:mb-12", align === "center" ? "items-center text-center" : "md:flex-row md:items-end md:justify-between", className)}>
       <div className={cn(align === "center" && "max-w-2xl")}>
         {eyebrow && <p className="mb-3 text-[13px] font-bold tracking-[0.14em] text-brand uppercase">{eyebrow}</p>}
-        <h2 className="text-[2rem] leading-[1.05] font-extrabold text-balance sm:text-[2.6rem] lg:text-5xl">{title}</h2>
+        <h2 className="text-[1.65rem] leading-[1.1] font-extrabold text-balance sm:text-4xl lg:text-5xl">{title}</h2>
         {intro && <p className="mt-4 max-w-2xl text-base text-ink-soft sm:text-lg">{intro}</p>}
       </div>
       {action}

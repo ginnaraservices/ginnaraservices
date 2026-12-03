@@ -10,7 +10,7 @@ export function PageHero({ eyebrow, title, intro, crumb, children, tone = "cream
       <div className="container-site relative py-12 lg:py-20">
         <Breadcrumbs items={[{ label: crumb }]} light={tone === "ink"} />
         {eyebrow && <p className={cn("mt-6 text-[13px] font-bold tracking-[0.14em] uppercase", tone === "ink" ? "text-sun" : "text-brand")}>{eyebrow}</p>}
-        <h1 className={cn("max-w-3xl text-[2.6rem] leading-[1] font-extrabold text-balance sm:text-6xl", eyebrow ? "mt-3" : "mt-6")}>{title}</h1>
+        <h1 className={cn("max-w-3xl text-[2.1rem] leading-[1.05] font-extrabold text-balance sm:text-6xl", eyebrow ? "mt-3" : "mt-6")}>{title}</h1>
         {intro && <p className={cn("mt-5 max-w-2xl text-lg", tone === "ink" ? "text-white/85" : "text-ink-soft")}>{intro}</p>}
         {children}
       </div>

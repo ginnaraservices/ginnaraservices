@@ -64,8 +64,8 @@ export function CategoryTiles() {
                   </div>
                   <div className="relative z-10 flex h-full flex-col justify-between p-6 sm:p-8">
                     <div>
-                      <h3 className={cn("max-w-[62%] text-[1.8rem] leading-[0.95] font-extrabold sm:text-[2.1rem]", i === 0 ? "text-white" : "text-ink")}>{s.name.replace(" Cleaning", "").replace("/", "/​")}</h3>
-                      <p className={cn("mt-2 text-[17px]", i === 0 ? "text-white/90" : "text-ink/80")}>{subtitle[s.slug] ?? s.short}</p>
+                      <h3 className={cn("max-w-[62%] text-[1.35rem] leading-[1.05] font-extrabold sm:text-[1.5rem]", i === 0 ? "text-white" : "text-ink")}>{s.name.replace(" Cleaning", "").replace("/", "/​")}</h3>
+                      <p className={cn("mt-2 max-w-[50%] text-[15px] leading-snug", i === 0 ? "text-white/90" : "text-ink/80")}>{subtitle[s.slug] ?? s.short}</p>
                     </div>
                     <span className={cn("inline-flex w-fit items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition", i === 0 ? "bg-white text-ink" : "bg-ink text-white")}>
                       {isOpen ? "Hide details" : priceLabel(s, { from: true })}
@@ -80,8 +80,8 @@ export function CategoryTiles() {
             <div className="relative flex aspect-[3/2] flex-col justify-between overflow-hidden rounded-3xl bg-ink p-6 text-white shadow-soft sm:p-8">
               <div className="absolute -top-10 -right-10 size-40 rounded-full bg-brand/30" />
               <div className="relative">
-                <h3 className="text-[1.8rem] leading-[0.95] font-extrabold sm:text-[2.1rem]">Need a quote?</h3>
-                <p className="mt-2 text-[17px] text-white/80">Talk to our London team</p>
+                <h3 className="text-[1.35rem] leading-[1.05] font-extrabold sm:text-[1.5rem]">Need a quote?</h3>
+                <p className="mt-2 text-[15px] text-white/80">Talk to our London team</p>
               </div>
               <div className="relative space-y-2 text-[15px]">
                 <a href={`tel:${settings.supportPhone.replace(/\s/g, "")}`} className="flex items-center gap-2 font-semibold hover:text-sun">

@@ -21,6 +21,16 @@
   --font-sans: var(--font-body-src), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display-src), var(--font-body-src), ui-sans-serif, sans-serif;
 
+  /* Headings: one step smaller than Tailwind's defaults. Change these to resize headings everywhere. */
+  --text-3xl: 1.625rem;
+  --text-3xl--line-height: 1.2;
+  --text-4xl: 1.875rem;
+  --text-4xl--line-height: 1.15;
+  --text-5xl: 2.25rem;
+  --text-5xl--line-height: 1.1;
+  --text-6xl: 3rem;
+  --text-6xl--line-height: 1.05;
+
   --shadow-soft: 0 1px 2px rgb(42 39 37 / 0.04), 0 8px 24px -8px rgb(42 39 37 / 0.12);
   --shadow-lift: 0 2px 4px rgb(42 39 37 / 0.05), 0 22px 44px -16px rgb(42 39 37 / 0.25);
 

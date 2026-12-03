@@ -47,7 +47,7 @@ export function DomesticCleaningHub() {
         <div className="container-site grid items-center gap-10 py-10 lg:grid-cols-[1.1fr_1fr] lg:py-16">
           <div>
             <Breadcrumbs items={[{ label: "Cleaning services" }]} />
-            <h1 className="mt-5 text-[2.7rem] leading-[1] font-extrabold sm:text-6xl">Home & office cleaning in London</h1>
+            <h1 className="mt-5 text-[2.1rem] leading-[1.05] font-extrabold sm:text-6xl">Home & office cleaning in London</h1>
             <ul className="mt-6 space-y-2.5 text-[17px]">
               {["Regular cleaning £17.50/hr · one-off £20/hr", "No contract & total flexibility", "DBS-checked pros, available from tomorrow (7/7)"].map((t) => (
                 <li key={t} className="flex items-center gap-3">

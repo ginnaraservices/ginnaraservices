@@ -57,7 +57,7 @@ export function ServiceHero({ service }: { service: Service }) {
       <div className="container-site grid items-center gap-10 py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:py-16">
         <div>
           <Breadcrumbs items={[trade ? { label: "Home services" } : { href: "/domestic-cleaning", label: "Cleaning" }, { label: service.name }]} />
-          <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-5 text-[2.6rem] leading-[1] font-extrabold text-balance sm:text-6xl">
+          <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-5 text-[2.1rem] leading-[1.05] font-extrabold text-balance sm:text-6xl">
             {trade ? `${service.name} in London` : `${service.name} near you`}
           </motion.h1>
           <ul className="mt-6 space-y-2.5 text-[17px]">

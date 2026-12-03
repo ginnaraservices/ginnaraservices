@@ -52,7 +52,7 @@ function EarningsCalculator() {
             <p className="text-[15px]">On average</p>
             <p className="font-display font-extrabold">
               <span className="text-xl">£</span>
-              <span className="text-[2.6rem] leading-none">{AVG_PRO_RATE}</span>
+              <span className="text-[2.1rem] leading-none">{AVG_PRO_RATE}</span>
               <span className="text-xl">/hr</span>
             </p>
           </div>
@@ -60,7 +60,7 @@ function EarningsCalculator() {
             <p className="text-[15px]">that&apos;s about</p>
             <p className="font-display font-extrabold">
               <span className="text-xl">£</span>
-              <span className="text-[2.6rem] leading-none">{monthly.toLocaleString("en-GB")}</span>
+              <span className="text-[2.1rem] leading-none">{monthly.toLocaleString("en-GB")}</span>
               <span className="text-xl">/month</span>
             </p>
           </div>
@@ -107,7 +107,7 @@ export function BecomeAPro() {
             <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold">
               <BadgeCheck className="size-4 text-sun" /> 3,100+ pros already earning with Ginnara
             </p>
-            <h1 className="text-[2.7rem] leading-[1] font-extrabold sm:text-6xl">Clean on your terms. Earn what you deserve.</h1>
+            <h1 className="text-[2.1rem] leading-[1.05] font-extrabold sm:text-6xl">Clean on your terms. Earn what you deserve.</h1>
             <p className="mt-5 max-w-lg text-lg text-white/85">Join the UK&apos;s friendliest cleaning platform as a self-employed pro. Flexible hours, fair pay and a team that has your back.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <LinkButton href="/pro/register" size="lg" iconRight={<ArrowRight className="size-5" />}>

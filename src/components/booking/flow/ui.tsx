@@ -12,7 +12,7 @@ import { cn, fromISODate, toISODate } from "@/lib/utils";
 export function StepTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mb-7">
-      <h1 className="font-display text-[1.75rem] leading-[1.12] font-extrabold tracking-tight sm:text-[2rem]">{children}</h1>
+      <h1 className="font-display text-[1.45rem] leading-[1.15] font-extrabold tracking-tight sm:text-[1.7rem]">{children}</h1>
       {sub && <p className="mt-4 text-[17px] leading-relaxed text-ink-soft">{sub}</p>}
     </div>
   );
@@ -76,11 +76,11 @@ export function BottomBar({ priceLabel, onNext, onBasket, basketOpen, nextLabel 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[28px] bg-white shadow-[0_-8px_30px_-12px_rgb(0_0_0/0.25)]">
       <div className="relative mx-auto flex h-24 max-w-2xl items-center justify-between px-5 sm:px-8">
-        <p className="text-[19px] font-bold">{priceLabel}</p>
+        <p className="text-[17px] font-bold">{priceLabel}</p>
         <button type="button" onClick={onBasket} aria-label={basketOpen ? "Hide my basket" : "Show my basket"} aria-expanded={basketOpen} className="absolute top-2 left-1/2 grid size-11 -translate-x-1/2 place-items-center rounded-full hover:bg-cream">
           <ChevronUp className={cn("size-7 transition", basketOpen && "rotate-180")} />
         </button>
-        <button type="button" onClick={onNext} disabled={disabled} className="h-14 rounded-full bg-ink px-9 text-[19px] font-bold text-white transition hover:bg-black disabled:bg-muted">
+        <button type="button" onClick={onNext} disabled={disabled} className="h-14 rounded-full bg-ink px-9 text-[17px] font-bold text-white transition hover:bg-black disabled:bg-muted">
           {nextLabel}
         </button>
       </div>
@@ -156,7 +156,7 @@ export function BookingCalendar({ value, onChange, highlights = [] }: { value: s
         <button type="button" aria-label="Previous month" disabled={cursor <= minMonth} onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))} className="grid size-11 place-items-center rounded-full border-2 border-ink disabled:opacity-25">
           <ChevronLeft className="size-5" />
         </button>
-        <p className="text-[19px] font-bold">{cursor.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</p>
+        <p className="text-[17px] font-bold">{cursor.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</p>
         <button type="button" aria-label="Next month" disabled={cursor >= maxMonth} onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))} className="grid size-11 place-items-center rounded-full border-2 border-ink disabled:opacity-25">
           <ChevronRight className="size-5" />
         </button>

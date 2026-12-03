@@ -37,7 +37,7 @@ function ComingSoonCity({ city }: { city: City }) {
           <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-sun px-4 py-1.5 text-sm font-bold text-ink">
             <Clock className="size-4" /> Coming soon
           </span>
-          <h1 className="mt-4 max-w-3xl text-[2.6rem] leading-[1] font-extrabold text-balance text-white sm:text-6xl">Ginnara is coming to {city.name}</h1>
+          <h1 className="mt-4 max-w-3xl text-[2.1rem] leading-[1.05] font-extrabold text-balance text-white sm:text-6xl">Ginnara is coming to {city.name}</h1>
           <p className="mt-4 max-w-xl text-lg text-white/90">
             We&apos;re not taking bookings in {city.name} yet. Right now we clean homes across {open.map((c) => c.name).join(" and ") || "London"} — {city.name} is next on our list.
           </p>
@@ -104,7 +104,7 @@ function OpenCityPage({ city }: { city: City }) {
         </div>
         <div className="container-site py-14 lg:py-24">
           <Breadcrumbs light items={[{ href: "/domestic-cleaning", label: "Cleaning" }, { label: city.name }]} />
-          <h1 className="mt-6 max-w-3xl text-[2.6rem] leading-[1] font-extrabold text-balance text-white sm:text-6xl">
+          <h1 className="mt-6 max-w-3xl text-[2.1rem] leading-[1.05] font-extrabold text-balance text-white sm:text-6xl">
             {highlighted ? `${highlighted.name} in ${city.name}` : `Domestic cleaners in ${city.name}`}
           </h1>
           <p className="mt-4 max-w-xl text-lg text-white/90">{city.intro}</p>

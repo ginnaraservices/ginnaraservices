@@ -16,7 +16,7 @@ export function Testimonials() {
       <div className="container-site">
         <div className="mb-12 grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
-            <h2 className="text-4xl leading-[1.02] font-extrabold sm:text-5xl lg:text-6xl">Over 100,000 sparkling homes</h2>
+            <h2 className="text-[1.65rem] leading-[1.1] font-extrabold sm:text-4xl lg:text-5xl">Over 100,000 sparkling homes</h2>
             <p className="mt-5 text-lg text-ink-soft">What about you?</p>
           </div>
           <div className="flex items-center gap-4">

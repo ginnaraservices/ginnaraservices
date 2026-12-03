@@ -31,12 +31,12 @@ export function Hero() {
         <Photo src={IMG.familyHome} alt="Family relaxing together in a bright, freshly cleaned home" fill priority sizes="100vw" className="object-[50%_25%]" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink/70 via-ink/30 to-transparent" />
       </div>
-      <div className="container-site flex min-h-[580px] flex-col items-center pt-10 pb-10 text-center sm:min-h-[680px] sm:pt-14 lg:min-h-[640px] lg:items-start lg:justify-center lg:py-24 lg:text-left">
+      <div className="container-site flex min-h-[580px] flex-col items-start pt-10 pb-10 text-left sm:min-h-[680px] sm:pt-14 lg:min-h-[640px] lg:justify-center lg:py-24">
         <motion.h1
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="max-w-[14ch] font-display text-[2.6rem] leading-[1] font-extrabold tracking-tight text-balance text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.35)] sm:text-6xl lg:max-w-[12ch] lg:text-[5rem]"
+          className="max-w-[14ch] font-display text-[2.3rem] leading-[1.05] font-extrabold tracking-tight text-balance text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.35)] sm:text-6xl lg:text-[3.5rem]"
         >
           {title}
         </motion.h1>

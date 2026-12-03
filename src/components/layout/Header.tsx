@@ -283,14 +283,15 @@ function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
   const customer = useCurrentCustomer();
   const hydrated = useHydrated();
   const settings = useStore("settings");
-  const [servicesOpen, setServicesOpen] = useState(true);
+  const [servicesOpen, setServicesOpen] = useState(false);
+  if (!open && servicesOpen) setServicesOpen(false); // starts closed every time the menu opens
 
   const item = "flex items-center justify-between rounded-2xl px-4 py-3.5 text-lg font-semibold hover:bg-cream";
 
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[80] lg:hidden">
+        <div className="fixed inset-0 z-[95] lg:hidden">
           <motion.div className="absolute inset-0 bg-ink/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.aside
             initial={{ x: "100%" }}
