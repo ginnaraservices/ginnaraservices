@@ -160,7 +160,7 @@ function CustomerDetail({ customer, onClose, onEdit }: { customer: Customer; onC
           <StatusBadge status={customer.status} />
           {customer.title && <Badge>{customer.title}</Badge>}
           <Badge tone={customer.marketing ? "success" : "neutral"}>{customer.marketing ? "Accepts marketing" : "No marketing"}</Badge>
-          <Badge tone={customer.smsReminders ? "info" : "neutral"}>{customer.smsReminders ? "SMS reminders on" : "SMS reminders off"}</Badge>
+          <Badge tone={customer.smsReminders ? "info" : "neutral"}>{customer.smsReminders ? "Reminder emails on" : "Reminder emails off"}</Badge>
         </div>
         <div>
           <p className="mb-2 font-extrabold">Saved addresses</p>

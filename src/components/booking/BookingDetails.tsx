@@ -6,6 +6,7 @@ import { Photo, StatusBadge } from "@/components/common/ui";
 import { PriceLines, freqLabel } from "./PriceSummary";
 import { extraById } from "@/lib/extras";
 import { useStore } from "@/hooks/useStore";
+import { endTime } from "@/lib/policy";
 import { seriesLabel } from "@/lib/series";
 import { formatDate, formatDateTime } from "@/lib/utils";
 
@@ -17,8 +18,7 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
   const o = booking.options;
   const row = "flex items-start gap-3 text-[15px]";
   const icon = "mt-0.5 size-4.5 shrink-0 text-brand";
-  const endHour = Number(booking.time.slice(0, 2)) + Math.floor(o.hours);
-  const end = `${String(endHour).padStart(2, "0")}:${o.hours % 1 ? "30" : booking.time.slice(3)}`;
+  const end = endTime(booking.time, o.hours);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">

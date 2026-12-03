@@ -10,7 +10,7 @@ import { partnerChecks } from "@/lib/assign";
 import { ALL_SLOTS, BOOKING_WINDOW_DAYS, slotBookable } from "@/lib/availability";
 import { calculatePrice } from "@/lib/pricing";
 import { canReschedule, hoursUntil, isUpcoming, POLICY, type Settlement } from "@/lib/policy";
-import { cancelOne, cancelPlan, chargeDue, noticeToPartner, OTHER_ACCOUNT, previewOne, previewPlan, type Preview } from "@/lib/cancellation-server";
+import { cancelOne, cancelPlan, chargeDue, completeFinished, noticeToPartner, OTHER_ACCOUNT, previewOne, previewPlan, type Preview } from "@/lib/cancellation-server";
 import { DEFAULT_SETTINGS } from "@/data/mock-settings";
 import { uid } from "@/lib/utils";
 import { emailBookingCreated, emailCancelled, emailPlanCancelled, emailRescheduled } from "@/lib/email/notify";
@@ -424,6 +424,7 @@ export async function topUpMySeriesAction(): Promise<number> {
     if (!user || user.role !== "customer") return 0;
     const n = await topUpAll(user.id);
     await chargeDue({ customerId: user.id });
+    await completeFinished({ customerId: user.id });
     return n;
   } catch {
     return 0;

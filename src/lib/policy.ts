@@ -19,6 +19,13 @@ export function londonTime(date: string, time: string) {
   return new Date(guess - (asLondon - guess));
 }
 
+/** Finish time of a clean, e.g. 10:30 + 2.5h → "13:00" */
+export function endTime(time: string, hours: number) {
+  const [h, m] = time.split(":").map(Number);
+  const mins = (h * 60 + m + Math.round(hours * 60)) % 1440;
+  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+}
+
 export const isUpcoming = (b: Booking) => (b.status === "pending" || b.status === "confirmed") && hoursUntil(b) > 0;
 
 /* ---------- Cancellation & reschedule policy ---------- */

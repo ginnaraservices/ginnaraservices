@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import type { Booking, BookingSeries, Pro, SiteSettings } from "@/types";
+import type { Customer, Booking, BookingSeries, Pro, SiteSettings } from "@/types";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { DEFAULT_SETTINGS } from "@/data/mock-settings";
 import { addDays, toISODate } from "@/lib/utils";
@@ -107,15 +107,19 @@ export const emailContact = (c: Parameters<typeof T.adminContact>[0]) => later((
 const ukToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
 
 /**
- * Email every customer whose cleaning is TOMORROW (UK date). Safe to run many times a day:
+ * Email every customer whose cleaning is TOMORROW (UK date), unless they switched reminders off. Safe to run many times a day:
  * each booking gets its reminder only once. Runs from the daily timer and when the admin opens the dashboard.
  */
 export async function sendTomorrowReminders() {
   const tomorrow = toISODate(addDays(new Date(`${ukToday()}T12:00:00Z`), 1));
   const { data } = await supabaseAdmin().from("bookings").select("data").in("status", ["pending", "confirmed"]).eq("data->>date", tomorrow);
+  const ids = [...new Set((data ?? []).map((r) => (r.data as Booking).customerId).filter((id) => id !== undefined))];
+  const { data: people } = ids.length ? await supabaseAdmin().from("customers").select("id, data").in("id", ids) : { data: [] };
+  const optedOut = new Set((people ?? []).filter((c) => (c.data as Customer).smsReminders === false).map((c) => c.id as string));
   let sent = 0;
   for (const row of data ?? []) {
     const b = row.data as Booking;
+    if (b.customerId && optedOut.has(b.customerId)) continue;
     const pro = await proOf(b.proId);
     if ((await toCustomer((br) => T.reminder(b, pro, br))) === "sent") sent++;
   }

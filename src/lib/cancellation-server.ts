@@ -70,6 +70,24 @@ export async function chargeDue(filter: { customerId?: string } = {}) {
   return n;
 }
 
+/* ---------------- Finished cleans ---------------- */
+
+/** Mark confirmed cleans as completed once they've ended, so the customer can leave a review. */
+export async function completeFinished(filter: { customerId?: string } = {}) {
+  let q = supabaseAdmin().from("bookings").select("data, updated_at").eq("status", "confirmed").lte("data->>date", toISODate(addDays(new Date(), 1)));
+  if (filter.customerId) q = q.eq("customer_id", filter.customerId);
+  const { data } = await q;
+  let n = 0;
+  for (const row of data ?? []) {
+    const b = row.data as Booking;
+    if (!b.proId || hoursUntil(b) + b.options.hours > 0) continue;
+    // Only if nobody changed the booking in the meantime
+    const { data: saved } = await supabaseAdmin().from("bookings").update({ data: { ...b, status: "completed" } }).eq("id", b.ref).eq("updated_at", row.updated_at).select("id");
+    if (saved?.length) n++;
+  }
+  return n;
+}
+
 /* ---------------- Cancel one booking ---------------- */
 
 export type CancelOpts = {

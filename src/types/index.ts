@@ -234,6 +234,7 @@ export interface Customer {
   addresses: Address[];
   createdAt: string;
   marketing: boolean;
+  /** Day-before reminder emails (kept under its old name so saved accounts keep working) */
   smsReminders: boolean;
   status: "active" | "suspended";
   /** Private admin notes */

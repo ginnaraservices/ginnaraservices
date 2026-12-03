@@ -136,7 +136,19 @@ function Overview({ onTab }: { onTab: (t: Tab) => void }) {
   const next = upcoming[0];
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <dl className="grid grid-cols-3 divide-x divide-line rounded-3xl bg-white py-4 text-center shadow-soft ring-1 ring-line/60 sm:hidden">
+        {[
+          ["Upcoming", upcoming.length],
+          ["Completed", completed.length],
+          ["Total spent", gbp2(spent)],
+        ].map(([label, value]) => (
+          <div key={label} className="flex flex-col-reverse px-1">
+            <dt className="text-xs text-ink-soft">{label}</dt>
+            <dd className="font-display text-xl font-extrabold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="hidden gap-4 sm:grid sm:grid-cols-3">
         <StatCard label="Upcoming cleans" value={upcoming.length} icon={CalendarDays} />
         <StatCard label="Completed cleans" value={completed.length} icon={CheckCircle2} tone="mint" />
         <StatCard label="Total spent" value={gbp2(spent)} icon={Wallet} tone="sun" hint="Completed bookings only" />
@@ -723,10 +735,10 @@ function SettingsTab() {
       <Panel title="Notifications">
         <div className="divide-y divide-line">
           <div className="py-2">
-            <Toggle checked={customer.smsReminders} onChange={(v) => { patch("customers", (c) => c.id === customer.id, { smsReminders: v }); success("Preference saved"); }} label="SMS reminders" description="A text the day before each clean" />
+            <Toggle checked={customer.smsReminders} onChange={(v) => { patch("customers", (c) => c.id === customer.id, { smsReminders: v }); success("Preference saved"); }} label="Reminder emails" description="An email the day before each clean" />
           </div>
           <div className="py-2">
-            <Toggle checked={customer.marketing} onChange={(v) => { patch("customers", (c) => c.id === customer.id, { marketing: v }); success("Preference saved"); }} label="Offers & cleaning tips" description="Monthly email, unsubscribe any time" />
+            <Toggle checked={customer.marketing} onChange={(v) => { patch("customers", (c) => c.id === customer.id, { marketing: v }); success("Preference saved"); }} label="Offers and news" description="Ginnara may email you about offers" />
           </div>
         </div>
       </Panel>

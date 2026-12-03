@@ -16,7 +16,7 @@ import { z } from "zod";
 import type { Customer, Pro } from "@/types";
 import { createLogin, deletePerson, sendInvite, tableOf, type PersonKind } from "@/lib/people-server";
 import { AVATARS } from "@/data/images";
-import { cancelOne, cancelPlan, chargeDue, listRefunds, notifyAdmins, previewOne, previewPlan, setRefundStatus, type Actor, type Preview } from "@/lib/cancellation-server";
+import { cancelOne, cancelPlan, chargeDue, completeFinished, listRefunds, notifyAdmins, previewOne, previewPlan, setRefundStatus, type Actor, type Preview } from "@/lib/cancellation-server";
 import { isUpcoming } from "@/lib/policy";
 import { readSeries, seriesVisits, topUpAll, updateActiveSeries } from "@/lib/series-server";
 
@@ -156,6 +156,7 @@ export async function topUpAllSeriesAction(): Promise<number> {
     if (!(await staff())) return 0;
     const n = await topUpAll();
     await chargeDue();
+    await completeFinished();
     later(sendTomorrowReminders);
     return n;
   } catch {

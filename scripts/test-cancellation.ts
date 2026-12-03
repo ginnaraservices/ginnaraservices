@@ -8,8 +8,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import type { Booking, BookingSeries } from "@/types";
-import { refundPctFor, settle } from "@/lib/policy";
-import { cancelOne, cancelPlan, previewPlan, setRefundStatus, type Actor } from "@/lib/cancellation-server";
+import { refundPctFor, endTime, settle } from "@/lib/policy";
+import { cancelOne, completeFinished, cancelPlan, previewPlan, setRefundStatus, type Actor } from "@/lib/cancellation-server";
 import { topUpSeries } from "@/lib/series-server";
 
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
@@ -221,6 +221,17 @@ async function part2() {
     check("running the plan cancellation again changes nothing", rerun.ok && rerun.cancelled.length === 0);
     const otherPlan = await cancelPlan(sid, { id: otherId, role: "customer", name: "Other" }, { customerId: otherId });
     check("another customer can't cancel this plan", !otherPlan.ok);
+
+    // Finished cleans become "completed" on their own
+    const ended = await make(-1);
+    const noCleaner = await make(-1, { proId: undefined });
+    const running = await make(-1, ukAhead(-1)); // started an hour ago, 2h long
+    const future = await make(50);
+    const othersClean = await make(-1, { customerId: otherId });
+    check("one finished clean is completed", (await completeFinished({ customerId: custId })) === 1 && (await get(ended)).status === "completed");
+    check("no cleaner / still running / future / other customer stay confirmed", (await Promise.all([noCleaner, running, future, othersClean].map(get))).every((b) => b.status === "confirmed"));
+    check("running it again changes nothing", (await completeFinished({ customerId: custId })) === 0);
+    check("end time 10:30 + 2.5h = 13:00, 22:00 + 3h = 01:00", endTime("10:30", 2.5) === "13:00" && endTime("22:00", 3) === "01:00");
   } finally {
     await db.from("bookings").delete().in("id", refs);
     if (seriesIds.length) await db.from("booking_series").delete().in("id", seriesIds);
