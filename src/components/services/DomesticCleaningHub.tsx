@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Search, SlidersHorizontal, Star } from "lucide-react";
+import { Check, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { EmptyState, Photo, PillTabs, SectionHeading } from "@/components/common/ui";
 import { PostcodeSearch } from "./PostcodeSearch";
@@ -48,9 +48,6 @@ export function DomesticCleaningHub() {
           <div>
             <Breadcrumbs items={[{ label: "Cleaning services" }]} />
             <h1 className="mt-5 text-[2.7rem] leading-[1] font-extrabold sm:text-6xl">Home & office cleaning in London</h1>
-            <p className="mt-4 flex items-center gap-2 text-ink-soft">
-              <Star className="size-5 fill-sun text-sun" /> <strong className="text-ink">4.9/5</strong> · 12,480 reviews
-            </p>
             <ul className="mt-6 space-y-2.5 text-[17px]">
               {["Regular cleaning £17.50/hr · one-off £20/hr", "No contract & total flexibility", "DBS-checked pros, available from tomorrow (7/7)"].map((t) => (
                 <li key={t} className="flex items-center gap-3">

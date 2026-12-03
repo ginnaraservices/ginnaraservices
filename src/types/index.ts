@@ -369,14 +369,6 @@ export interface Faq {
   category: string;
 }
 
-export interface ConsentState {
-  decided: boolean;
-  preferences: boolean;
-  statistics: boolean;
-  marketing: boolean;
-  decidedAt?: string;
-}
-
 /** authorised = card saved, not charged yet (charged 24h before the clean); voided = cancelled before any charge */
 export type PaymentStatus = "authorised" | "paid" | "failed" | "partially_refunded" | "refunded" | "voided";
 export type RefundStatus = "not_applicable" | "pending" | "processing" | "completed" | "failed";

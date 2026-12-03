@@ -6,7 +6,6 @@ import { subscribeNewsletterAction } from "@/lib/actions/public";
 import Link from "next/link";
 import { useState } from "react";
 import { Logo } from "./Logo";
-import { openCookieSettings } from "@/components/common/CookieConsent";
 import { useActiveServices, useCities, useStore } from "@/hooks/useStore";
 import { serviceHref } from "@/lib/routes";
 import { useToast } from "@/components/common/Toast";
@@ -127,6 +126,7 @@ export function Footer() {
                   ["/account", "My account"],
                   ["/terms", "Terms"],
                   ["/privacy", "Privacy"],
+                  ["/privacy#cookies", "Cookies"],
                 ].map(([h, l]) => (
                   <li key={h}>
                     <Link className={link} href={h}>
@@ -134,11 +134,6 @@ export function Footer() {
                     </Link>
                   </li>
                 ))}
-                <li>
-                  <button type="button" className={link} onClick={openCookieSettings}>
-                    Cookie settings
-                  </button>
-                </li>
               </ul>
             </div>
           </div>

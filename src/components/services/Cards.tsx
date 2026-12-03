@@ -1,5 +1,6 @@
 "use client";
 
+import { isExampleReview } from "@/lib/reviews";
 import { ArrowUpRight, BadgeCheck, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { Review, Service } from "@/types";
@@ -41,7 +42,7 @@ export function ReviewCard({ review, className }: { review: Review; className?: 
       <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4 text-[13px]">
         <span>
           <span className="flex items-center gap-1 font-semibold text-ink">
-            {review.name} <BadgeCheck className="size-4 text-success" />
+            {review.name} {isExampleReview(review) ? <span className="rounded-full bg-cream px-2 py-0.5 text-[11px] font-semibold text-ink-soft">Example</span> : <BadgeCheck className="size-4 text-success" />}
           </span>
           <span className="text-muted">{review.service}</span>
         </span>

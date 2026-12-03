@@ -1,5 +1,6 @@
 "use client";
 
+import { isExampleReview } from "@/lib/reviews";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Honeypot } from "@/components/common/Honeypot";
 import { sendContactAction } from "@/lib/actions/public";
@@ -32,7 +33,7 @@ export function AboutPage() {
     { icon: Users, title: "Fair work", text: "Pros keep 80% of every booking, set their own hours and get paid weekly." },
   ];
   const stats = [
-    ["250k+", "homes cleaned"],
+    ["100k+", "homes cleaned"],
     ["3,100+", "vetted pros"],
     ["4.9/5", "average rating"],
     ["8", "UK cities"],
@@ -97,7 +98,7 @@ export function AboutPage() {
           </div>
         </div>
       </section>
-      <CtaBand title="Join 250,000 happier homes" />
+      <CtaBand title="Join 100,000 happier homes" />
     </>
   );
 }
@@ -183,7 +184,7 @@ export function ReviewsPage() {
           <div>
             <p className="font-display text-6xl font-extrabold">{avg.toFixed(1)}</p>
             <Stars value={avg} size={22} />
-            <p className="mt-1 text-sm text-ink-soft">12,480 reviews overall · {reviews.length} shown</p>
+            <p className="mt-1 text-sm text-ink-soft">{reviews.length} {reviews.some(isExampleReview) ? "example reviews" : "reviews"}</p>
           </div>
           <div className="w-full max-w-xs space-y-1.5">
             {dist.map((d) => (

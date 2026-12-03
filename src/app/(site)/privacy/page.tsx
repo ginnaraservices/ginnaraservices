@@ -22,8 +22,9 @@ export default function PrivacyPage() {
               <li>Bookings, saved addresses and preferences.</li>
               <li>Contact form and newsletter submissions, visible only in the demo admin on this device.</li>
             </ul>
-            <h2 id="cookies" className="scroll-mt-28">Cookie management policy</h2>
-            <p>When you first visit, we ask for your consent. <strong>Necessary</strong> cookies keep you signed in and remember your booking in progress. <strong>Preferences</strong>, <strong>statistics</strong> and <strong>marketing</strong> cookies are only used if you accept them, and you can change your choice any time with “Cookie settings” in the footer.</p>
+            <h2 id="cookies" className="scroll-mt-28">Cookies</h2>
+            <p>We only use cookies and browser storage that the website needs to work. They keep you signed in and remember a booking you&apos;ve started. We don&apos;t use advertising or analytics cookies, so there&apos;s nothing to accept or refuse.</p>
+            <p>You can delete them at any time in your browser settings. You&apos;ll then be signed out, and any unfinished booking will be lost.</p>
             <p>Contact us at ginnaraservices@gmail.com or +44 7346 739006 with any questions about your data.</p>
             <h2>Postcode checks</h2>
             <p>To confirm we cover your area, we check the postcode you enter with postcodes.io, a free service based on official UK (ONS) postcode data. Only the postcode is sent — never your name, address or contact details.</p>

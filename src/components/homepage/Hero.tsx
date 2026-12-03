@@ -1,5 +1,6 @@
 "use client";
 
+import { isExampleReview } from "@/lib/reviews";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -64,7 +65,7 @@ export function ReviewStrip() {
           <span className="font-display text-3xl font-extrabold">Excellent</span>
           <TrustStars size={30} />
           <span className="text-sm text-ink-soft">
-            Based on <span className="font-semibold text-ink underline">12,480 reviews</span>
+            <span className="font-semibold text-ink underline">{reviews.some(isExampleReview) ? "Example reviews" : `Based on ${reviews.length} reviews`}</span>
           </span>
         </Link>
         <div className="flex min-w-0 flex-1 items-center gap-3">

@@ -6,9 +6,9 @@
  *  - collections are loaded from Supabase for the signed-in role (security comes from Row Level Security);
  *  - local edits update the screen immediately and are saved to Supabase (and rolled back if refused);
  *  - changes made on other devices arrive live through Supabase Realtime.
- * `session` and `consent` stay in this browser only.
+ * `session` stays in this browser only.
  */
-import type { Booking, ConsentState, ContactMessage, Coupon, Customer, Pro, Review, Service, Session, SiteContent, SiteSettings, ActivityEntry, AdminUser, AppNotification, BlogPost, Faq, Location, MessageTemplate, ServiceCategory, ServiceExtra, ServicePackage } from "@/types";
+import type { Booking, ContactMessage, Coupon, Customer, Pro, Review, Service, Session, SiteContent, SiteSettings, ActivityEntry, AdminUser, AppNotification, BlogPost, Faq, Location, MessageTemplate, ServiceCategory, ServiceExtra, ServicePackage } from "@/types";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { SEED_SERVICES, EXTRAS } from "@/data/mock-services";
 import { SEED_REVIEWS } from "@/data/mock-reviews";
@@ -28,7 +28,6 @@ export interface Store {
   content: SiteContent;
   settings: SiteSettings;
   session: Session;
-  consent: ConsentState;
   categories: ServiceCategory[];
   locations: Location[];
   packages: ServicePackage[];
@@ -48,7 +47,7 @@ export type Role = "customer" | "pro" | "owner" | "manager" | "staff";
 export const isStaffRole = (r?: string | null) => r === "owner" || r === "manager" || r === "staff";
 
 const LOCAL_PREFIX = "ginnara:v5:";
-const LOCAL_KEYS: StoreKey[] = ["session", "consent"];
+const LOCAL_KEYS: StoreKey[] = ["session"];
 const SINGLE_ROW: StoreKey[] = ["content", "settings"]; // stored in the site_config table
 /** Collections whose order is meaningful (saved in the `sort` column) */
 const ORDERED = new Set<StoreKey>(["services", "categories", "extras", "locations", "packages", "faqs", "templates"]);
@@ -75,7 +74,6 @@ const defaults: { [K in StoreKey]: () => Store[K] } = {
   notifications: () => [],
   templates: () => [],
   session: () => ({}),
-  consent: () => ({ decided: false, preferences: false, statistics: false, marketing: false }),
 };
 
 const pkOf = (key: StoreKey, item: Record<string, unknown>) => String(key === "bookings" ? item.ref : key === "posts" ? item.slug : item.id);

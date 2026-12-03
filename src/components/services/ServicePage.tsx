@@ -60,9 +60,6 @@ export function ServiceHero({ service }: { service: Service }) {
           <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-5 text-[2.6rem] leading-[1] font-extrabold text-balance sm:text-6xl">
             {trade ? `${service.name} in London` : `${service.name} near you`}
           </motion.h1>
-          <p className="mt-4 flex flex-wrap items-center gap-2 text-[15px] text-ink-soft">
-            <Star className="size-5 fill-sun text-sun" /> <strong className="text-ink">4.9/5</strong> · 12,480 reviews
-          </p>
           <ul className="mt-6 space-y-2.5 text-[17px]">
             <li className="flex items-center gap-3">
               <Check className="size-5 text-success" strokeWidth={3} /> <span>{priceLine}</span>

@@ -3,7 +3,6 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { ToastProvider } from "@/components/common/Toast";
 import { WhatsAppFloat } from "@/components/common/WhatsApp";
-import { CookieConsent } from "@/components/common/CookieConsent";
 import { AuthSync } from "@/components/common/AuthSync";
 
 // Fonts are bundled locally (no Google Fonts request at build/start)
@@ -38,7 +37,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ToastProvider>
           <AuthSync />
           {children}
-          <CookieConsent />
           <WhatsAppFloat />
         </ToastProvider>
       </body>

@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { checkCoverageAction } from "@/lib/actions/postcode";
 import { isCovered } from "@/lib/validation";
-import { ArrowRight, Ban, ChevronLeft, ClipboardCheck, CreditCard, Headset, HeartHandshake, Loader2, MapPin, PawPrint, RefreshCw, Shirt, SprayCan, Sparkles, Star } from "lucide-react";
+import { ArrowRight, Ban, ChevronLeft, ClipboardCheck, CreditCard, Headset, HeartHandshake, Loader2, MapPin, PawPrint, RefreshCw, Shirt, SprayCan, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -577,7 +577,6 @@ export function BookingFlow() {
                   {[
                     { icon: <span className="rounded-md border-2 border-ink px-1.5 font-display text-lg font-black">24h</span>, t: "Free cancellation & rescheduling", d: "Full refund or free reschedule up to 24h before. 50% refund from 24h to 4h before; no refund after that." },
                     { icon: <ClipboardCheck className="size-9 text-brand" />, t: "Cleaning experts", d: "Only home cleaning professionals." },
-                    { icon: <Star className="size-9 fill-sun text-sun" />, t: "4.9/5 - Excellent", d: "Average score out of 12,480 cleaning sessions." },
                   ].map((r) => (
                     <li key={r.t} className="flex items-center gap-6 py-6">
                       <span className="grid w-16 shrink-0 place-items-center">{r.icon}</span>
