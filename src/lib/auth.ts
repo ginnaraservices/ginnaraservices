@@ -52,6 +52,15 @@ export async function registerCustomer(data: {
   return loginCustomer(data.email, data.password);
 }
 
+/** Sends the browser to Google; /auth/callback finishes the sign-in. Returns a message only if it couldn't start. */
+export async function signInWithGoogle(next: string) {
+  const { error } = await supabaseBrowser().auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`, queryParams: { prompt: "select_account" } },
+  });
+  return error ? "Please try again, or use your email and password." : null;
+}
+
 /** Emails a branded password-reset link (sent by our server through Resend). */
 export async function sendPasswordReset(email: string) {
   const res = await requestPasswordResetAction(norm(email));

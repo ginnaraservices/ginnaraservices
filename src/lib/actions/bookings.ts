@@ -64,6 +64,7 @@ export async function createBookingAction(draft: BookingDraft): Promise<{ ok: tr
     const settings = { ...DEFAULT_SETTINGS, ...settingsRow };
     if (!customer) return fail("We couldn't find your customer profile. Please sign out and in again.");
     if (customer.status === "suspended") return fail("This account has been suspended. Please contact support.");
+    if (!customer.phone?.trim()) return fail("Please add your phone number in My account → Personal info before booking.");
 
     const service = services.find((s) => s.slug === draft.serviceSlug && s.active && s.bookingMode !== "quote");
     if (!service || !draft.options) return fail("This service can't be booked online.");

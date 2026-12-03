@@ -5,18 +5,18 @@ import { Honeypot } from "@/components/common/Honeypot";
 import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
-import { useStore } from "@/hooks/useStore";
-import { loginCustomer, registerCustomer } from "@/lib/auth";
+import { useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
+import { loginCustomer, registerCustomer, signInWithGoogle } from "@/lib/auth";
+import { saveMyPhoneAction } from "@/lib/actions/auth";
+import { safeNext } from "@/lib/safe-next";
+import { syncAuth } from "@/lib/storage";
 import { parseAddress } from "@/lib/address";
-import { emailField, loginSchema, passwordField, type LoginValues } from "@/lib/validation";
+import { emailField, loginSchema, passwordField, phoneField, type LoginValues } from "@/lib/validation";
 import { cn } from "@/lib/utils";
-
-const safeNext = (n: string | null) => (n && n.startsWith("/") && !n.startsWith("//") ? n : "/account");
 
 /* ---------------- Shared bits ---------------- */
 function AuthShell({ title, children }: { title: string; children: ReactNode }) {
@@ -83,23 +83,75 @@ function GoogleIcon() {
   );
 }
 
-export function GoogleButton({ label }: { label: string }) {
-  const [open, setOpen] = useState(false);
+/** Opens Google's sign-in. `next` is the page to come back to afterwards. */
+export function GoogleButton({ label, next }: { label: string; next?: string | null }) {
+  const [loading, setLoading] = useState(false);
+  const { error } = useToast();
+  const start = async () => {
+    setLoading(true);
+    const problem = await signInWithGoogle(safeNext(next));
+    if (!problem) return; // the browser is on its way to Google
+    setLoading(false);
+    error("Google sign-in isn't available", problem);
+  };
   return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} className="relative flex h-14 w-full items-center justify-center rounded-full border border-ink text-[18px] font-medium transition hover:bg-cream-2">
-        <span className="absolute left-5">
-          <GoogleIcon />
-        </span>
-        {label}
-      </button>
-      <Modal open={open} onClose={() => setOpen(false)} title={label} size="sm">
-        <p className="text-[15px] leading-relaxed text-ink-soft">
-          Google sign-in needs a secure server connection to Google, which this frontend-only demo doesn&apos;t have. On the live site this button would open Google&apos;s sign-in window.
-        </p>
-        <p className="mt-3 text-[15px] text-ink-soft">For now, please use your email and password.</p>
-      </Modal>
-    </>
+    <button type="button" onClick={start} disabled={loading} className="relative flex h-14 w-full items-center justify-center rounded-full border border-ink text-[18px] font-medium transition hover:bg-cream-2 disabled:opacity-70">
+      <span className="absolute left-5">
+        <GoogleIcon />
+      </span>
+      {loading ? "Opening Google…" : label}
+    </button>
+  );
+}
+
+const GOOGLE_ERRORS: Record<string, string> = {
+  google: "We couldn't sign you in with Google. Please try again.",
+  cancelled: "Google sign-in was cancelled.",
+  partner: "This email belongs to a cleaner account. Please use the cleaner login.",
+  admin: "This email belongs to an admin account. Please use the admin login.",
+  suspended: "This account has been suspended. Contact support.",
+};
+
+/* ---------------- After the first Google sign-in: phone number ---------------- */
+export function WelcomeForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const hydrated = useHydrated();
+  const customer = useCurrentCustomer();
+  const [phone, setPhone] = useState("");
+  const [problem, setProblem] = useState("");
+  const [saving, setSaving] = useState(false);
+  const next = safeNext(params.get("next"));
+
+  useEffect(() => {
+    if (hydrated && !customer) router.replace(`/login?next=${encodeURIComponent(next)}`);
+  }, [hydrated, customer, next, router]);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = phoneField.safeParse(phone);
+    if (!parsed.success) return setProblem(parsed.error.issues[0].message);
+    setProblem("");
+    setSaving(true);
+    const res = await saveMyPhoneAction(parsed.data);
+    if (!res.ok) {
+      setSaving(false);
+      return setProblem(res.error);
+    }
+    await syncAuth();
+    router.push(next);
+  };
+
+  return (
+    <AuthShell title="One last thing">
+      <p className="mb-6 text-center text-[17px] text-ink-soft">{customer?.firstName ? `Welcome, ${customer.firstName}! ` : ""}What&apos;s your phone number? Your cleaner needs it on the day.</p>
+      <form onSubmit={save} noValidate className="space-y-5">
+        <FilledInput type="tel" placeholder="07700 900123" aria-label="Phone number" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={problem} />
+        <GradientButton type="submit" loading={saving} disabled={!customer}>
+          Continue
+        </GradientButton>
+      </form>
+    </AuthShell>
   );
 }
 
@@ -108,7 +160,7 @@ export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const { success } = useToast();
-  const [authError, setAuthError] = useState("");
+  const [authError, setAuthError] = useState(GOOGLE_ERRORS[params.get("error") ?? ""] ?? "");
   const { register, handleSubmit, formState } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
   const next = params.get("next");
 
@@ -146,7 +198,7 @@ export function LoginForm() {
         </Link>
       </p>
       <OrDivider />
-      <GoogleButton label="Connect with Google" />
+      <GoogleButton label="Continue with Google" next={next} />
     </AuthShell>
   );
 }
@@ -243,7 +295,7 @@ export function RegisterForm() {
 
   return (
     <AuthShell title="New customer">
-      <GoogleButton label="Sign up with Google" />
+      <GoogleButton label="Continue with Google" next={params.get("next")} />
       <OrDivider />
       <form onSubmit={onSubmit} noValidate className="relative space-y-4">
         <Honeypot value={hp} onChange={setHp} />

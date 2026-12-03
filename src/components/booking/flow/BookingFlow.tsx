@@ -137,6 +137,7 @@ export function BookingFlow() {
     if (step === "date" && !draft.date) return setError(draft.options?.frequency === "once" ? "Choose the date of your cleaning." : "Choose the date of your first appointment.");
     if (step === "time" && !draft.time) return setError("Choose at least one start time.");
     if (step === "who") {
+      if (customer && !customer.phone?.trim()) return router.push("/welcome?next=/booking"); // Google sign-ups: ask for the phone number first
       const errs: Record<string, string> = {};
       const contact = customer ? { name: customer.name, email: customer.email, phone: customer.phone } : draft.customer;
       if (!customer) {
@@ -467,7 +468,7 @@ export function BookingFlow() {
                 <div className="my-6 flex items-center gap-4 text-[15px] text-ink-soft">
                   <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
                 </div>
-                <GoogleButton label="Sign up with Google" />
+                <GoogleButton label="Continue with Google" next="/booking" />
                 <p className="mt-5 text-center text-[17px]">
                   Already registered?{" "}
                   <Link href="/login?next=/booking" className="font-semibold underline underline-offset-4 hover:text-brand">

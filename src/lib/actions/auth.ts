@@ -9,6 +9,7 @@ import type { AdminRole, AdminUser, Customer, Pro } from "@/types";
 import { currentUser, supabaseAdmin, STAFF_ROLES } from "@/lib/supabase/server";
 import { AVATARS } from "@/data/images";
 import { uid } from "@/lib/utils";
+import { phoneField } from "@/lib/validation";
 
 type Ok = { ok: true };
 type Fail = { ok: false; error: string };
@@ -76,6 +77,19 @@ export async function registerCustomerAction(input: z.input<typeof customerInput
   }
   await notify("customer", "New customer account", `${customer.name} (${customer.email}) created an account.`);
   return { ok: true };
+}
+
+/** Google doesn't share phone numbers, so new Google customers add theirs once */
+export async function saveMyPhoneAction(input: string): Promise<Ok | Fail> {
+  const user = await currentUser();
+  if (!user || user.role !== "customer") return fail("Please sign in again.");
+  const phone = phoneField.safeParse(input);
+  if (!phone.success) return fail(phone.error.issues[0].message);
+  const db = supabaseAdmin();
+  const { data } = await db.from("customers").select("data").eq("id", user.id).maybeSingle();
+  if (!data) return fail("We couldn't find your profile. Please sign in again.");
+  const { error } = await db.from("customers").update({ data: { ...(data.data as Customer), phone: phone.data } }).eq("id", user.id);
+  return error ? fail("We couldn't save your number. Please try again.") : { ok: true };
 }
 
 /** A customer permanently deletes their own account (login + profile). Past bookings are kept for records. */

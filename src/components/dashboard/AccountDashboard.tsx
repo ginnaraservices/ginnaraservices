@@ -742,6 +742,9 @@ function SettingsTab() {
             success("Password updated");
           })}
         >
+          <p className="text-sm text-ink-soft sm:col-span-3">
+            Signed in with Google? You don&apos;t need a password. To set one, use <a href="/forgot-password" className="font-semibold underline underline-offset-2">Reset password</a>.
+          </p>
           <Input label="Current" type="password" autoComplete="current-password" error={pw.formState.errors.current?.message} {...pw.register("current")} />
           <Input label="New" type="password" autoComplete="new-password" error={pw.formState.errors.password?.message} {...pw.register("password")} />
           <Input label="Confirm" type="password" autoComplete="new-password" error={pw.formState.errors.confirm?.message} {...pw.register("confirm")} />
