@@ -42,7 +42,7 @@ export function CouponsAdmin() {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Active codes" value={coupons.filter((c) => c.active).length} icon={Tag} />
         <StatCard label="Total redemptions" value={coupons.reduce((s, c) => s + c.uses, 0)} icon={Ticket} tone="sky" hint="All-time uses" />
-        <StatCard label="Discount given (demo bookings)" value={gbp2(given)} icon={TrendingDown} tone="sun" hint={`${discounted.length} bookings used a code`} />
+        <StatCard label="Discount given" value={gbp2(given)} icon={TrendingDown} tone="sun" hint={`${discounted.length} bookings used a code`} />
       </div>
       <Panel>
         <DataTable

@@ -2,10 +2,10 @@
  * Sign-in / sign-up for customers, cleaners and admins — Supabase Auth.
  * Passwords are handled by Supabase (never stored in our tables).
  */
-import type { Address, Customer, Pro } from "@/types";
+import type { Customer, Pro } from "@/types";
 import { supabaseBrowser } from "./supabase/client";
 import { currentRole, isStaffRole, read, syncAuth } from "./storage";
-import { adminLoginCheckAction, registerCustomerAction, requestPasswordResetAction } from "./actions/auth";
+import { adminLoginCheckAction, finishSignupAction, requestPasswordResetAction, startSignupAction } from "./actions/auth";
 
 type Fail = { ok: false; error: string };
 const norm = (e: string) => e.trim().toLowerCase();
@@ -31,25 +31,33 @@ export async function loginCustomer(email: string, password: string): Promise<{ 
   if (err) return { ok: false, error: err };
   if (currentRole() !== "customer") return signOutWith(wrongPortal(currentRole()));
   const c = read("customers").find((x) => x.id === read("session").customerId);
-  if (!c) return signOutWith("We couldn't load your profile. Please try again.");
+  if (!c) return signOutWith("Your sign-up isn't finished. Please sign up again with this email.");
   if (c.status === "suspended") return signOutWith("This account has been suspended. Contact support.");
   return { ok: true, customer: c };
 }
 
-export async function registerCustomer(data: {
-  title?: Customer["title"];
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  password: string;
-  marketing?: boolean;
-  address?: Omit<Address, "id" | "label">;
-  website?: string;
-}): Promise<{ ok: true; customer: Customer } | Fail> {
-  const res = await registerCustomerAction(data);
-  if (!res.ok) return res;
-  return loginCustomer(data.email, data.password);
+export type SignupDetails = Parameters<typeof finishSignupAction>[0];
+
+/** Sign-up, step 1: emails a code */
+export async function startSignup(email: string, website?: string) {
+  const res = await startSignupAction(norm(email), website);
+  return res.ok ? null : res.error;
+}
+
+/** Sign-up, step 2: check the code, set the password and save the profile. Safe to retry. */
+export async function confirmSignup(email: string, code: string, password: string, details: SignupDetails): Promise<string | null> {
+  const sb = supabaseBrowser();
+  const { data } = await sb.auth.getUser();
+  if (data.user?.email?.toLowerCase() !== norm(email)) {
+    const { error } = await sb.auth.verifyOtp({ email: norm(email), token: code.replace(/\s/g, ""), type: "email" });
+    if (error) return "That code is wrong or has expired. Check it, or ask for a new one.";
+  }
+  const pw = await sb.auth.updateUser({ password });
+  if (pw.error && pw.error.code !== "same_password") return pw.error.message;
+  const res = await finishSignupAction(details);
+  if (!res.ok) return res.error;
+  await syncAuth();
+  return null;
 }
 
 /** Sends the browser to Google; /auth/callback finishes the sign-in. Returns a message only if it couldn't start. */

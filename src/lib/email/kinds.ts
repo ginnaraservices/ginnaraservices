@@ -14,7 +14,7 @@ export const EMAIL_KINDS = [
   { kind: "admin_attention", audience: "admin", label: "Needs attention", hint: "Failed refunds and plan problems" },
 ] as const;
 
-export type EmailKind = (typeof EMAIL_KINDS)[number]["kind"] | "password_reset" | "test";
+export type EmailKind = (typeof EMAIL_KINDS)[number]["kind"] | "password_reset" | "confirm_email" | "account_invite" | "test";
 
 export type EmailLogEntry = {
   id: string;

@@ -148,7 +148,7 @@ export function ReportsAdmin() {
           )}
         </Panel>
       </div>
-      <DemoNote>Figures are calculated from the demo bookings stored in this browser.</DemoNote>
+      <DemoNote>Figures are calculated from your bookings.</DemoNote>
     </div>
   );
 }

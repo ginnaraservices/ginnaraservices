@@ -15,17 +15,18 @@ import { DataTable, IconButton } from "@/components/dashboard/DataTable";
 import { Panel } from "@/components/dashboard/DashboardShell";
 import { useStore } from "@/hooks/useStore";
 import { downloadCsv, logActivity } from "@/lib/admin";
-import { insert, patch, removeWhere } from "@/lib/storage";
+import { adminAddCustomerAction, adminDeletePersonAction } from "@/lib/actions/admin";
+import { patch, removeWhere, upsertLocal } from "@/lib/storage";
 import { emailField, nameField, phoneField } from "@/lib/validation";
-import { formatDate, gbp2, initials, toISODate, uid } from "@/lib/utils";
+import { formatDate, gbp2, initials, toISODate } from "@/lib/utils";
 
-const customerSchema = z.object({ name: nameField, email: emailField, phone: phoneField, password: z.string().min(6, "At least 6 characters") });
+const customerSchema = z.object({ name: nameField, email: emailField, phone: phoneField });
 type CustomerForm = z.infer<typeof customerSchema>;
 
 export function CustomersAdmin() {
   const customers = useStore("customers");
   const bookings = useStore("bookings");
-  const { success } = useToast();
+  const { success, error } = useToast();
   const [editing, setEditing] = useState<Customer | "new" | null>(null);
   const [deleting, setDeleting] = useState<Customer | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
@@ -119,12 +120,13 @@ export function CustomersAdmin() {
         open={!!deleting}
         onClose={() => setDeleting(null)}
         title="Delete customer?"
-        description={`${deleting?.name} will be removed. Their bookings stay in the system.`}
+        description={`${deleting?.name} and their login will be deleted. Their past bookings stay in the system.`}
         confirmLabel="Delete customer"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deleting) return;
+          const res = await adminDeletePersonAction("customer", deleting.id, deleting.name);
+          if (!res.ok) return error("Couldn't delete this customer", res.error);
           removeWhere("customers", (c) => c.id === deleting.id);
-          logActivity("Customers", "Deleted customer", deleting.name);
           success("Customer deleted");
         }}
       />
@@ -225,23 +227,29 @@ function CustomerDetail({ customer, onClose, onEdit }: { customer: Customer; onC
 
 function CustomerModal({ initial, onClose }: { initial?: Customer; onClose: () => void }) {
   const customers = useStore("customers");
-  const { success } = useToast();
-  const { register, handleSubmit, formState, setError } = useForm<CustomerForm>({ resolver: zodResolver(customerSchema), defaultValues: initial ? { name: initial.name, email: initial.email, phone: initial.phone, password: initial.password } : { password: "Password1" } });
-  const save = handleSubmit((v) => {
+  const { success, error, info } = useToast();
+  const { register, handleSubmit, formState, setError } = useForm<CustomerForm>({ resolver: zodResolver(customerSchema), defaultValues: initial ? { name: initial.name, email: initial.email, phone: initial.phone } : undefined });
+  const save = handleSubmit(async (v) => {
     if (customers.some((c) => c.id !== initial?.id && c.email.toLowerCase() === v.email.toLowerCase())) return setError("email", { message: "Email already in use" });
-    if (initial) patch("customers", (c) => c.id === initial.id, v);
-    else insert("customers", { ...v, id: uid("cus"), addresses: [], createdAt: new Date().toISOString(), marketing: false, smsReminders: true, status: "active" });
-    logActivity("Customers", initial ? "Edited customer" : "Added customer", v.name);
-    success(initial ? "Customer updated" : "Customer added");
+    if (initial) {
+      patch("customers", (c) => c.id === initial.id, { name: v.name, phone: v.phone }); // the email is their login, so it stays
+      logActivity("Customers", "Edited customer", v.name);
+      success("Customer updated");
+    } else {
+      const res = await adminAddCustomerAction(v);
+      if (!res.ok) return error("Couldn't add this customer", res.error);
+      upsertLocal("customers", res.row);
+      if (res.emailed) success("Customer added", `We emailed ${v.email} a link to set their password.`);
+      else info("Customer added, but the email wasn't sent", "Ask them to use Reset password on the login page.");
+    }
     onClose();
   });
   return (
-    <Modal open onClose={onClose} title={initial ? "Edit customer" : "Add customer"} footer={<Button onClick={save}>{initial ? "Save changes" : "Add customer"}</Button>}>
+    <Modal open onClose={onClose} title={initial ? "Edit customer" : "Add customer"} footer={<Button onClick={save} loading={formState.isSubmitting}>{initial ? "Save changes" : "Add customer"}</Button>}>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={save} noValidate>
         <Input label="Full name" wrapClassName="sm:col-span-2" error={formState.errors.name?.message} {...register("name")} />
-        <Input label="Email" type="email" error={formState.errors.email?.message} {...register("email")} />
+        <Input label="Email" type="email" readOnly={!!initial} hint={initial ? "This is their login, so it can't be changed" : "We'll email them a link to set a password"} error={formState.errors.email?.message} {...register("email")} />
         <Input label="Phone" error={formState.errors.phone?.message} {...register("phone")} />
-        <Input label="Demo password" wrapClassName="sm:col-span-2" hint="The customer can sign in with this on the demo site" error={formState.errors.password?.message} {...register("password")} />
         <button type="submit" className="hidden" />
       </form>
     </Modal>

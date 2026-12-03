@@ -52,7 +52,7 @@ export function DomesticCleaningHub() {
               <Star className="size-5 fill-sun text-sun" /> <strong className="text-ink">4.9/5</strong> · 12,480 reviews
             </p>
             <ul className="mt-6 space-y-2.5 text-[17px]">
-              {["Regular cleaning £17/hr · one-off £20/hr", "No contract & total flexibility", "DBS-checked pros, available from tomorrow (7/7)"].map((t) => (
+              {["Regular cleaning £17.50/hr · one-off £20/hr", "No contract & total flexibility", "DBS-checked pros, available from tomorrow (7/7)"].map((t) => (
                 <li key={t} className="flex items-center gap-3">
                   <Check className="size-5 text-success" strokeWidth={3} /> {t}
                 </li>

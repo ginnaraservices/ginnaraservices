@@ -108,7 +108,6 @@ export function Footer() {
                   ["/blog", "The mag"],
                   ["/become-a-pro", "Become a pro"],
                   ["/pro/login", "Pro sign in"],
-                  ["/admin", "Admin (demo)"],
                 ].map(([h, l]) => (
                   <li key={h}>
                     <Link className={link} href={h}>
@@ -153,7 +152,7 @@ export function Footer() {
             <Phone className="size-4" /> {settings.supportPhone} (Mon–Sat, 8am–8pm)
           </a>
           <span className="flex items-center gap-2">
-            <Globe className="size-4" /> www.ginnaracleaning.com · London
+            <Globe className="size-4" /> ginnaraservices.co.uk · London
           </span>
         </div>
 

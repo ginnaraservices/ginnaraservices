@@ -332,7 +332,7 @@ function Earnings({ mine }: { mine: Booking[] }) {
   });
   return (
     <div className="space-y-6">
-      <DemoNote>Earnings combine your demo bookings with illustrative historic data. No real payments are made.</DemoNote>
+      <DemoNote>Past months include example figures, not just your real earnings.</DemoNote>
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Last 6 months" value={gbp(total)} icon={Wallet} tone="mint" />
         <StatCard label="Pending (confirmed jobs)" value={gbp2(pending)} icon={Hourglass} tone="sun" />
@@ -342,7 +342,7 @@ function Earnings({ mine }: { mine: Booking[] }) {
         <Panel title="Monthly earnings">
           <BarChart data={data} format={(n) => `£${n.toLocaleString()}`} />
         </Panel>
-        <Panel title="Recent payouts" action={<Button size="sm" variant="soft" onClick={() => success("Statement downloaded", "Demo: no file is generated.")}>Statement</Button>}>
+        <Panel title="Recent payouts" action={<Button size="sm" variant="soft" onClick={() => success("Not available yet", "Statements will be added later.")}>Statement</Button>}>
           <ul className="divide-y divide-line">
             {payouts.map((p) => (
               <li key={p.date} className="flex items-center justify-between py-3 text-sm">

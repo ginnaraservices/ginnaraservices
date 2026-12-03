@@ -10,7 +10,7 @@ import { useActiveServices, useStore } from "@/hooks/useStore";
 import { bookingHref, serviceHref } from "@/lib/routes";
 import { isQuoteOnly, priceLabel } from "@/lib/services";
 import { QuoteActions } from "@/components/common/WhatsApp";
-import { cn } from "@/lib/utils";
+import { cn, gbp } from "@/lib/utils";
 
 const TILE_COLORS = ["bg-brand", "bg-sun", "bg-sky", "bg-blush", "bg-mint", "bg-lilac", "bg-sun", "bg-sky"];
 
@@ -163,8 +163,8 @@ function ServiceDetail({ svc, onClose }: { svc: Service; onClose: () => void }) 
                 <>
                   <p className="text-sm text-muted">Regular · One-off</p>
                   <p className="font-display text-4xl font-extrabold">
-                    £{svc.hourlyRate}
-                    <span className="text-lg font-semibold text-muted">/hr</span> · £{svc.oneOffRate}
+                    {gbp(svc.hourlyRate)}
+                    <span className="text-lg font-semibold text-muted">/hr</span> · {gbp(svc.oneOffRate ?? 0)}
                     <span className="text-lg font-semibold text-muted">/hr</span>
                   </p>
                 </>

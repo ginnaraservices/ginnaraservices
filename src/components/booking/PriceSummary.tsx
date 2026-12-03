@@ -99,7 +99,7 @@ export function PriceSummary({ service, options, price, address, date, time }: {
       </div>
       <div className="p-5">{price ? <PriceLines price={price} /> : <p className="text-sm text-ink-soft">Complete your home details to see the price.</p>}</div>
       <p className="flex items-center gap-2 bg-cream-2 px-5 py-3 text-xs text-ink-soft">
-        <ShieldCheck className="size-4 text-success" /> Free cancellation up to 24h before · No payment taken (demo)
+        <ShieldCheck className="size-4 text-success" /> Free cancellation up to 24h before · Nothing to pay today
       </p>
     </div>
   );

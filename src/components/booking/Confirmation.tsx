@@ -19,7 +19,7 @@ export function Confirmation({ bookingRef }: { bookingRef: string }) {
   if (!booking) {
     return (
       <div className="container-site py-20">
-        <EmptyState icon={<Search className="size-6" />} title="Booking not found" description={`We couldn't find booking ${bookingRef} on this device. Bookings in this demo are stored in your browser.`} action={<LinkButton href="/help#find-booking">Find a booking</LinkButton>} />
+        <EmptyState icon={<Search className="size-6" />} title="Booking not found" description={`We couldn't find booking ${bookingRef} . Sign in with the account that made it, or look it up with your reference.`} action={<LinkButton href="/help#find-booking">Find a booking</LinkButton>} />
       </div>
     );
   }
@@ -29,7 +29,7 @@ export function Confirmation({ bookingRef }: { bookingRef: string }) {
     const [hh, mm] = booking.time.split(":");
     const start = `${y}${m}${d}T${hh}${mm}00`;
     const endH = String(Number(hh) + Math.ceil(booking.options.hours)).padStart(2, "0");
-    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ginnara Demo//EN", "BEGIN:VEVENT", `UID:${booking.ref}@ginnara.demo`, `DTSTART:${start}`, `DTEND:${y}${m}${d}T${endH}${mm}00`, `SUMMARY:Ginnara ${booking.serviceName}`, `LOCATION:${booking.address.street}, ${booking.address.city} ${booking.address.postcode}`, `DESCRIPTION:Booking ref ${booking.ref}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ginnara//EN", "BEGIN:VEVENT", `UID:${booking.ref}@ginnaraservices.co.uk`, `DTSTART:${start}`, `DTEND:${y}${m}${d}T${endH}${mm}00`, `SUMMARY:Ginnara ${booking.serviceName}`, `LOCATION:${booking.address.street}, ${booking.address.city} ${booking.address.postcode}`, `DESCRIPTION:Booking ref ${booking.ref}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
   };
 

@@ -110,7 +110,7 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
             {booking.paymentMethod && (
               <p className={`${row} sm:col-span-2`}>
                 <Sparkles className={icon} />
-                Payment: {booking.paymentMethod === "card" ? "Card" : "PayPal"} (demo — not charged)
+                Payment: {booking.paymentMethod === "card" ? "Card" : "PayPal"}
               </p>
             )}
           </div>

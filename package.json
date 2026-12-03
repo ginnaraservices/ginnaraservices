@@ -12,6 +12,7 @@
     "db:test-security": "tsx --env-file=.env.local scripts/test-security.ts",
     "qa": "tsx --env-file=.env.local scripts/qa.ts",
     "test:cancellation": "tsx --tsconfig scripts/tsconfig.test.json --env-file=.env.local scripts/test-cancellation.ts",
+    "test:accounts": "tsx --tsconfig scripts/tsconfig.test.json --env-file=.env.local scripts/test-accounts.ts",
     "email:samples": "tsx --tsconfig scripts/tsconfig.test.json --env-file=.env.local scripts/email-samples.ts"
   },
   "dependencies": {

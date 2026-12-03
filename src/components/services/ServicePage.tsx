@@ -16,7 +16,7 @@ import { recommendedHours } from "@/lib/pricing";
 import { bookingHref } from "@/lib/routes";
 import { isQuoteOnly, priceLabel } from "@/lib/services";
 import { QuoteActions } from "@/components/common/WhatsApp";
-import { cn, gbp2 } from "@/lib/utils";
+import { cn, gbp2, gbp } from "@/lib/utils";
 
 export function Breadcrumbs({ items, light }: { items: { href?: string; label: string }[]; light?: boolean }) {
   return (
@@ -48,7 +48,7 @@ export function ServiceHero({ service }: { service: Service }) {
   ) : service.packages?.length ? (
     <>Fixed prices <strong>{priceLabel(service)}</strong> by property size</>
   ) : service.oneOffRate ? (
-    <>Regular <strong>£{service.hourlyRate}/hr</strong> · one-off <strong>£{service.oneOffRate}/hr</strong></>
+    <>Regular <strong>{gbp(service.hourlyRate)}/hr</strong> · one-off <strong>{gbp(service.oneOffRate ?? 0)}/hr</strong></>
   ) : (
     <>Hourly rate from <strong>£{service.hourlyRate.toFixed(2)}/hr</strong></>
   );
@@ -155,7 +155,7 @@ function PricingTable({ service }: { service: Service }) {
       ))}
       {oneOff ? (
         <p className="border-t border-line bg-cream-2 px-5 py-4 text-sm text-ink-soft sm:px-7">
-          Regular cleaning (weekly or fortnightly) <strong className="text-ink">£{service.hourlyRate}/hr</strong> · One-off cleaning <strong className="text-ink">£{oneOff}/hr</strong>
+          Regular cleaning (weekly or fortnightly) <strong className="text-ink">{gbp(service.hourlyRate)}/hr</strong> · One-off cleaning <strong className="text-ink">{gbp(oneOff ?? 0)}/hr</strong>
         </p>
       ) : service.allowsFrequency && (
         <div className="flex flex-wrap gap-2 border-t border-line bg-cream-2 px-5 py-4 text-sm sm:px-7">
@@ -187,7 +187,7 @@ export function ServiceBody({ service }: { service: Service }) {
           : service.packages?.length
             ? `Fixed prices: ${service.packages.map((p) => `${p.label} £${p.price}`).join(", ")}. ${service.priceNote ?? ""}`
             : service.oneOffRate
-              ? `Regular cleaning is £${service.hourlyRate} per hour and one-off cleaning is £${service.oneOffRate} per hour, with a minimum of ${service.minHours} hours. Your exact price is shown in full before you book.`
+              ? `Regular cleaning is ${gbp(service.hourlyRate)} per hour and one-off cleaning is ${gbp(service.oneOffRate ?? 0)} per hour, with a minimum of ${service.minHours} hours. Your exact price is shown in full before you book.`
               : `Prices start from £${service.hourlyRate.toFixed(2)} per hour with a minimum of ${service.minHours} ${service.minHours === 1 ? "hour" : "hours"}. Your exact price depends on the size of your home and any extras, and is shown in full before you book.`,
       },
       ...storedFaqs.filter((f) => ["Booking", "Cleaners"].includes(f.category)).slice(0, 4),
@@ -338,7 +338,7 @@ export function ServiceBody({ service }: { service: Service }) {
                   {service.packages?.length ? (
                     <>Fixed price <strong className="text-ink">{priceLabel(service)}</strong> · Cleaning products <strong className="text-ink">+£2/h</strong></>
                   ) : (
-                    <>Minimum booking <strong className="text-ink">{service.minHours}h</strong> · {service.oneOffRate ? <>Regular <strong className="text-ink">£{service.hourlyRate}/hr</strong> · One-off <strong className="text-ink">£{service.oneOffRate}/hr</strong></> : <>Hourly rate <strong className="text-ink">£{service.hourlyRate.toFixed(2)}</strong></>} · Cleaning products <strong className="text-ink">+£2/h</strong></>
+                    <>Minimum booking <strong className="text-ink">{service.minHours}h</strong> · {service.oneOffRate ? <>Regular <strong className="text-ink">{gbp(service.hourlyRate)}/hr</strong> · One-off <strong className="text-ink">{gbp(service.oneOffRate ?? 0)}/hr</strong></> : <>Hourly rate <strong className="text-ink">£{service.hourlyRate.toFixed(2)}</strong></>} · Cleaning products <strong className="text-ink">+£2/h</strong></>
                   )}
                 </p>
                 <LinkButton href={bookingHref({ service: service.slug })} className="mt-4 w-full">

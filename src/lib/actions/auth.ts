@@ -2,7 +2,8 @@
 
 import { brand, emailProApplication, siteUrl } from "@/lib/email/notify";
 import { sendEmail } from "@/lib/email/send";
-import { passwordReset } from "@/lib/email/templates";
+import { confirmEmail, passwordReset } from "@/lib/email/templates";
+import { deletePerson, hasProfile, unknownPassword } from "@/lib/people-server";
 import { z } from "zod";
 import { clientIp, HOUR, isBot, withinLimit } from "@/lib/spam";
 import type { AdminRole, AdminUser, Customer, Pro } from "@/types";
@@ -39,30 +40,46 @@ const customerInput = z.object({
   title: z.enum(["Ms/Mrs", "Mr"]).optional(),
   firstName: z.string().trim().min(1).max(60),
   lastName: z.string().trim().min(1).max(60),
-  email,
   phone: z.string().trim().min(6).max(30),
-  password,
   marketing: z.boolean().optional(),
   address: z.object({ street: z.string().max(120), city: z.string().max(80), postcode: z.string().max(10), unit: z.string().max(80) }).optional(),
-  website: z.string().optional(), // honeypot
 });
 
-/** Create a customer login + profile. The browser then signs in with the same email/password. */
-export async function registerCustomerAction(input: z.input<typeof customerInput>): Promise<Ok | Fail> {
+/**
+ * Sign-up, step 1: email a code to prove the address is theirs. Nothing the visitor typed is saved yet, and the
+ * login can't be used until the code is entered, so nobody can register with someone else's email.
+ */
+export async function startSignupAction(input: string, website?: string): Promise<Ok | Fail> {
+  const parsed = email.safeParse(input);
+  if (!parsed.success) return fail("Enter a valid email address.");
+  if (isBot(website)) return fail("We couldn't create your account. Please try again.");
+  const mail = parsed.data;
+  if (!(await withinLimit(`signup:ip:${await clientIp()}`, 10, HOUR)) || !(await withinLimit(`signup:email:${mail}`, 5, HOUR))) return fail("Too many sign-ups. Please try again in an hour.");
+  const db = supabaseAdmin();
+  const created = await db.auth.admin.createUser({ email: mail, password: unknownPassword(), email_confirm: false, user_metadata: { account_type: "customer" } });
+  if (created.error && !/already|registered|exists/i.test(created.error.message)) return fail("We couldn't create your account. Please try again.");
+  const { data, error } = await db.auth.admin.generateLink({ type: "magiclink", email: mail });
+  if (error || !data.user || !data.properties?.email_otp) return fail("We couldn't create your account. Please try again.");
+  const { data: profile } = await db.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+  if ((profile && profile.role !== "customer") || (await hasProfile(data.user.id))) return fail("An account with this email already exists.");
+  const sent = await sendEmail(confirmEmail(mail, data.properties.email_otp, await brand()));
+  return sent === "sent" ? { ok: true } : fail("We couldn't send your code. Check the email address and try again.");
+}
+
+/** Sign-up, step 2: the code was right (they're signed in), so save their profile. */
+export async function finishSignupAction(input: z.input<typeof customerInput>): Promise<Ok | Fail> {
+  const user = await currentUser();
+  if (!user || user.role !== "customer") return fail("Please enter your code again.");
   const parsed = customerInput.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check your details.");
   const v = parsed.data;
-  if (isBot(v.website)) return fail("We couldn't create your account. Please try again.");
-  if (!(await withinLimit(`signup:ip:${await clientIp()}`, 5, HOUR))) return fail("Too many sign-ups from this connection. Please try again in an hour.");
-  const created = await createAuthUser(v.email, v.password, "customer");
-  if ("error" in created) return fail(created.error!);
   const customer: Omit<Customer, "password"> = {
-    id: created.id,
+    id: user.id,
     title: v.title,
     firstName: v.firstName,
     lastName: v.lastName,
     name: `${v.firstName} ${v.lastName}`,
-    email: v.email,
+    email: user.email.toLowerCase(),
     phone: v.phone,
     addresses: v.address ? [{ ...v.address, id: uid("adr"), label: "Home" }] : [],
     createdAt: new Date().toISOString(),
@@ -70,11 +87,9 @@ export async function registerCustomerAction(input: z.input<typeof customerInput
     smsReminders: true,
     status: "active",
   };
-  const { error } = await supabaseAdmin().from("customers").insert({ id: created.id, data: customer });
-  if (error) {
-    await supabaseAdmin().auth.admin.deleteUser(created.id);
-    return fail("We couldn't create your account. Please try again.");
-  }
+  const { error } = await supabaseAdmin().from("customers").insert({ id: user.id, data: customer });
+  if (error?.code === "23505") return { ok: true }; // double click: already saved
+  if (error) return fail("We couldn't save your details. Please try again.");
   await notify("customer", "New customer account", `${customer.name} (${customer.email}) created an account.`);
   return { ok: true };
 }
@@ -96,9 +111,8 @@ export async function saveMyPhoneAction(input: string): Promise<Ok | Fail> {
 export async function deleteMyAccountAction(): Promise<Ok | Fail> {
   const user = await currentUser();
   if (!user || user.role !== "customer") return fail("Please sign in again.");
-  await supabaseAdmin().from("customers").delete().eq("id", user.id);
-  const { error } = await supabaseAdmin().auth.admin.deleteUser(user.id);
-  return error ? fail(error.message) : { ok: true };
+  const problem = await deletePerson("customer", user.id);
+  return problem ? fail(problem) : { ok: true };
 }
 
 /* ---------------------------------------------------------------- cleaners */

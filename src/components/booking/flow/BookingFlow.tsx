@@ -561,12 +561,12 @@ export function BookingFlow() {
                 <div className="mt-6 space-y-4">
                   <PaymentOption selected={draft.payment === "card"} onSelect={() => { update({ payment: "card" }); setError(""); }} icon={<CreditCard className="size-7 fill-ink text-white" />} label="Card" brands>
                     <p className="text-[16px]">Card selected.</p>
-                    <p className="mt-3 border-t border-line pt-3 text-[15px] text-ink-soft">Demo mode: no card details are collected. In the live service you would enter your card securely with our payment provider after tapping “Book my cleaning”.</p>
+                    <p className="mt-3 border-t border-line pt-3 text-[15px] text-ink-soft">No card details are needed yet, and nothing is charged today.</p>
                   </PaymentOption>
                   <PaymentOption selected={draft.payment === "paypal"} onSelect={() => { update({ payment: "paypal" }); setError(""); }} icon={<span className="text-2xl font-black text-[#003087] italic">P</span>} label="PayPal">
                     <p className="text-[16px]">PayPal selected.</p>
                     <p className="mt-3 flex gap-4 border-t border-line pt-3 text-[16px] leading-relaxed">
-                      <ArrowRight className="mt-1 size-6 shrink-0" /> After submission, you would be redirected to securely complete next steps. (Demo: no redirect happens.)
+                      <ArrowRight className="mt-1 size-6 shrink-0" /> No PayPal sign-in is needed yet, and nothing is charged today.
                     </p>
                     <p className="mt-3 text-[15px] text-ink-soft">By confirming your payment with PayPal, you allow Ginnara to charge your PayPal account for future payments in accordance with their terms.</p>
                   </PaymentOption>
@@ -609,7 +609,7 @@ export function BookingFlow() {
                   {submitting && <Loader2 className="size-5 animate-spin" />}
                   {submitting ? "Booking…" : `Book my ${service?.kind === "ironing" ? "ironing" : "cleaning"}`}
                 </button>
-                <p className="mt-3 text-center text-xs text-muted">Demo booking — no payment is taken.</p>
+                <p className="mt-3 text-center text-xs text-muted">Nothing is charged today.</p>
               </div>
               <aside className="hidden lg:sticky lg:top-28 lg:block">
                 <div className="rounded-3xl bg-[#f4f4f6] px-7 pt-7 pb-3">
@@ -736,7 +736,7 @@ function AddressStep({ value, onChange, previous, error, onSubmit, onPickPreviou
                   </button>
                 </li>
               ))}
-              <li className="px-3 py-1.5 text-[11px] text-muted">Demo address suggestions</li>
+              <li className="px-3 py-1.5 text-[11px] text-muted">Example addresses</li>
             </ul>
           )}
         </div>
@@ -765,7 +765,7 @@ function AddressStep({ value, onChange, previous, error, onSubmit, onPickPreviou
         <p className="mt-6 text-center text-xs text-muted">We currently cover: {areas.join(", ")}.</p>
         <p className="mt-3 text-center text-sm text-ink-soft">
           Prefer to book by phone? Call <a href="tel:+447346739006" className="font-semibold text-ink underline">+44 7346 739006</a> or email{" "}
-          <a href="mailto:info@ginnaracleaning.com" className="font-semibold text-ink underline">info@ginnaracleaning.com</a>
+          <a href="mailto:ginnaraservices@gmail.com" className="font-semibold text-ink underline">ginnaraservices@gmail.com</a>
         </p>
       </form>
     </>

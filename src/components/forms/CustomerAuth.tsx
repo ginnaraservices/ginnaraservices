@@ -10,7 +10,7 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { useToast } from "@/components/common/Toast";
 import { useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
-import { loginCustomer, registerCustomer, signInWithGoogle } from "@/lib/auth";
+import { confirmSignup, loginCustomer, signInWithGoogle, startSignup, type SignupDetails } from "@/lib/auth";
 import { saveMyPhoneAction } from "@/lib/actions/auth";
 import { safeNext } from "@/lib/safe-next";
 import { syncAuth } from "@/lib/storage";
@@ -257,7 +257,58 @@ const signupSchema = z
   });
 type SignupValues = z.infer<typeof signupSchema>;
 
+type PendingSignup = { email: string; password: string; details: SignupDetails };
+
+/** "Check your email": the code proves the address is theirs, and they stay in the same tab (so a booking isn't lost) */
+function ConfirmEmail({ pending, onBack, onDone }: { pending: PendingSignup; onBack: () => void; onDone: () => void }) {
+  const { success } = useToast();
+  const [code, setCode] = useState("");
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState<"" | "confirm" | "resend">("");
+
+  const confirm = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6,10}$/.test(code.replace(/\s/g, ""))) return setProblem("Enter the code from the email");
+    setProblem("");
+    setBusy("confirm");
+    const err = await confirmSignup(pending.email, code, pending.password, pending.details);
+    setBusy("");
+    if (err) setProblem(err);
+    else onDone();
+  };
+  const resend = async () => {
+    setBusy("resend");
+    const err = await startSignup(pending.email);
+    setBusy("");
+    setProblem(err ?? "");
+    if (!err) success("New code sent", "Use the newest email. Older codes no longer work.");
+  };
+
+  return (
+    <AuthShell title="Check your email">
+      <p className="mb-6 text-center text-[17px] text-ink-soft">
+        We sent a code to <strong className="text-ink">{pending.email}</strong>. Can&apos;t see it? Check your spam folder.
+      </p>
+      <form onSubmit={confirm} noValidate className="space-y-5">
+        <FilledInput inputMode="numeric" autoComplete="one-time-code" maxLength={12} placeholder="Code" aria-label="Confirmation code" value={code} onChange={(e) => setCode(e.target.value)} error={problem} />
+        <GradientButton type="submit" loading={busy === "confirm"} disabled={!!busy}>
+          Confirm email
+        </GradientButton>
+      </form>
+      <div className="mt-6 flex justify-center gap-6 text-[15px] font-medium">
+        <button type="button" onClick={resend} disabled={!!busy} className="underline underline-offset-2 hover:text-brand disabled:opacity-60">
+          {busy === "resend" ? "Sending…" : "Send a new code"}
+        </button>
+        <button type="button" onClick={onBack} disabled={!!busy} className="underline underline-offset-2 hover:text-brand disabled:opacity-60">
+          Change my details
+        </button>
+      </div>
+    </AuthShell>
+  );
+}
+
 export function RegisterForm() {
+  const [pending, setPending] = useState<PendingSignup | null>(null);
   const [hp, setHp] = useState("");
   const router = useRouter();
   const params = useSearchParams();
@@ -277,21 +328,34 @@ export function RegisterForm() {
     const national = v.phone.replace(/[\s()-]/g, "").replace(/^0/, "");
     const phone = `${v.dial} ${national.slice(0, 4)} ${national.slice(4)}`.trim();
     const addr = parseAddress(v.address, { requireCoverage: false });
-    const res = await registerCustomer({
-      website: hp,
-      title: v.title,
-      firstName: v.firstName,
-      lastName: v.lastName,
+    const problem = await startSignup(v.email, hp);
+    if (problem) return setAuthError(problem);
+    setPending({
       email: v.email,
-      phone,
       password: v.password,
-      marketing: v.marketing,
-      address: addr.ok ? { street: addr.address.street, city: addr.address.city, postcode: addr.address.postcode, unit: addr.address.unit } : undefined,
+      details: {
+        title: v.title,
+        firstName: v.firstName,
+        lastName: v.lastName,
+        phone,
+        marketing: v.marketing,
+        address: addr.ok ? { street: addr.address.street, city: addr.address.city, postcode: addr.address.postcode, unit: addr.address.unit } : undefined,
+      },
     });
-    if (!res.ok) return setAuthError(res.error);
-    success("Welcome to Ginnara!", "Your account is ready.");
-    router.push(safeNext(params.get("next")));
   });
+
+  if (pending) {
+    return (
+      <ConfirmEmail
+        pending={pending}
+        onBack={() => setPending(null)}
+        onDone={() => {
+          success("Welcome to Ginnara!", "Your account is ready.");
+          router.push(safeNext(params.get("next")));
+        }}
+      />
+    );
+  }
 
   return (
     <AuthShell title="New customer">

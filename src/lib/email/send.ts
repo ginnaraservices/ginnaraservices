@@ -20,6 +20,8 @@ export const emailConfigured = () => !!process.env.RESEND_API_KEY && !!process.e
 export const adminInbox = () => process.env.EMAIL_ADMIN || process.env.EMAIL_REPLY_TO || "";
 
 const SETTINGS_ID = "email_settings";
+/** Needed to sign in, so the admin can't switch these off */
+const ALWAYS_ON: EmailKind[] = ["password_reset", "confirm_email", "account_invite", "test"];
 
 /** Email types the admin switched off (password reset and tests can't be switched off) */
 export async function disabledKinds(): Promise<string[]> {
@@ -40,7 +42,7 @@ export async function setDisabledKinds(disabled: string[]) {
 export async function sendEmail(e: Email): Promise<SendResult> {
   try {
     if (!emailConfigured() || !e.to || !e.to.includes("@")) return "skipped";
-    if (e.kind !== "password_reset" && e.kind !== "test" && (await disabledKinds()).includes(e.kind)) return "disabled";
+    if (!ALWAYS_ON.includes(e.kind) && (await disabledKinds()).includes(e.kind)) return "disabled";
     const db = supabaseAdmin();
     // Reserved test domains can never receive mail — log them but don't send (protects the domain's reputation)
     if (/@(example\.(com|org|net)|[^@]+\.(test|invalid|example|localhost))$/i.test(e.to)) {

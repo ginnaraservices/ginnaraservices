@@ -89,7 +89,7 @@ function OpenCityPage({ city }: { city: City }) {
   const highlighted = services.find((s) => s.slug === highlight);
 
   const faqs = [
-    { q: `How much does a cleaner cost in ${city.name}?`, a: `Cleaning in ${city.name} costs £17 per hour for regular cleaning and £20 per hour for a one-off clean. Deep cleaning is £22 per hour, Airbnb cleaning starts at £39 fixed, and move-in/move-out cleaning is quoted on WhatsApp by property size. You'll see your exact price before booking.` },
+    { q: `How much does a cleaner cost in ${city.name}?`, a: `Cleaning in ${city.name} costs £17.50 per hour for regular cleaning and £20 per hour for a one-off clean. Deep cleaning is £22 per hour, Airbnb cleaning starts at £39 fixed, and move-in/move-out cleaning is quoted on WhatsApp by property size. You'll see your exact price before booking.` },
     { q: `Which areas of ${city.name} do you cover?`, a: `Our pros cover ${city.areas.join(", ")} and surrounding areas (postcodes ${city.postcodes.slice(0, 6).join(", ")}${city.postcodes.length > 6 ? "…" : ""}).` },
     { q: `How quickly can I get a cleaner in ${city.name}?`, a: `Most ${city.name} customers find a pro available from tomorrow. Same-day cleaning is often available if you book before 2pm.` },
     { q: "Are your cleaners vetted and insured?", a: "Yes. Every pro passes ID, right-to-work, DBS and reference checks, and every booking is insured up to £5 million." },
@@ -184,7 +184,7 @@ function OpenCityPage({ city }: { city: City }) {
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-xs text-muted">Demo profiles. Pros are matched automatically after booking.</p>
+            <p className="mt-3 text-xs text-muted">Example profiles. Our team assigns your cleaner after you book.</p>
           </div>
           <div>
             <SectionHeading title={`${city.name} FAQs`} className="!mb-6" />

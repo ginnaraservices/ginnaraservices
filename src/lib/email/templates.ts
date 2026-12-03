@@ -320,6 +320,46 @@ export function passwordReset(email: string, name: string | undefined, link: str
   };
 }
 
+/** The code stays out of the subject line, because subjects are kept in the admin email log */
+export function confirmEmail(email: string, code: string, brand: Brand): Email {
+  return {
+    key: `confirm_email:${email}:${Date.now()}`,
+    kind: "confirm_email",
+    to: email,
+    subject: "Your Ginnara confirmation code",
+    html: layout(
+      brand,
+      "Confirm your email",
+      h1("Confirm your email") +
+        p("Enter this code on the website to finish creating your account. It works once and expires in 1 hour.") +
+        `<p style="margin:20px 0;font-size:34px;font-weight:800;letter-spacing:8px;color:${BRAND};">${esc(code)}</p>` +
+        note("Didn't try to sign up? You can ignore this email, and no account will be created."),
+      "Enter this code to finish creating your account.",
+    ),
+    text: textOf(["Confirm your email", `Your code: ${code}`, "It works once and expires in 1 hour.", "", "Didn't try to sign up? Ignore this email."]),
+  };
+}
+
+/** Sent when the admin adds a customer or partner */
+export function accountInvite(email: string, name: string, link: string, kind: "customer" | "pro", brand: Brand): Email {
+  return {
+    key: `account_invite:${email}:${Date.now()}`,
+    kind: "account_invite",
+    to: email,
+    subject: "Set up your Ginnara account",
+    html: layout(
+      brand,
+      "Set up your account",
+      h1(`Welcome to Ginnara, ${esc(first(name))}`) +
+        p(`We've created ${kind === "pro" ? "a cleaner" : "an"} account for you. Choose a password to start using it.`) +
+        button(link, "Choose my password") +
+        p(`<span style="font-size:13px;color:${SOFT};">The link works once and expires in 1 hour. If it has expired, get a new one at <a href="${esc(brand.site)}/forgot-password" style="color:${BRAND};">${esc(brand.site.replace(/^https?:\/\//, ""))}/forgot-password</a>.</span>`),
+      "Choose a password to start using your account.",
+    ),
+    text: textOf(["Set up your Ginnara account", `Choose a password: ${link}`, "", `The link expires in 1 hour. Get a new one at ${brand.site}/forgot-password`]),
+  };
+}
+
 /* ---------------- admin emails ---------------- */
 
 function adminEmail(key: string, kind: Email["kind"], subject: string, lines: [string, string][], brand: Brand, intro: string, link: string): Email {

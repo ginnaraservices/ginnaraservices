@@ -24,7 +24,7 @@ export default function PrivacyPage() {
             </ul>
             <h2 id="cookies" className="scroll-mt-28">Cookie management policy</h2>
             <p>When you first visit, we ask for your consent. <strong>Necessary</strong> cookies keep you signed in and remember your booking in progress. <strong>Preferences</strong>, <strong>statistics</strong> and <strong>marketing</strong> cookies are only used if you accept them, and you can change your choice any time with “Cookie settings” in the footer.</p>
-            <p>Contact us at info@ginnaracleaning.com or +44 7346 739006 with any questions about your data.</p>
+            <p>Contact us at ginnaraservices@gmail.com or +44 7346 739006 with any questions about your data.</p>
             <h2>Postcode checks</h2>
             <p>To confirm we cover your area, we check the postcode you enter with postcodes.io, a free service based on official UK (ONS) postcode data. Only the postcode is sent — never your name, address or contact details.</p>
             <h2>Images</h2>

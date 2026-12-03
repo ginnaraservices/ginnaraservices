@@ -140,7 +140,7 @@ export function CookieConsent() {
                   <p>You can change your choice at any time using “Cookie settings” at the bottom of every page.</p>
                   {consent.decidedAt && <p className="text-sm">Your current choice was saved on {formatDateTime(consent.decidedAt)}.</p>}
                   <p className="text-sm">
-                    Demo note: this prototype stores your choice in your browser only and loads no third-party trackers.
+                    Your choice is saved in your browser. We don&apos;t load any third-party trackers.
                   </p>
                 </div>
               )}

@@ -16,10 +16,11 @@ import { Panel } from "@/components/dashboard/DashboardShell";
 import { EXPERIENCE } from "@/components/pro/ProForms";
 import { useStore } from "@/hooks/useStore";
 import { logActivity } from "@/lib/admin";
-import { PRO_SHARE, randomAvatar } from "@/lib/pros";
-import { insert, patch, removeWhere } from "@/lib/storage";
+import { PRO_SHARE } from "@/lib/pros";
+import { adminAddProAction, adminDeletePersonAction } from "@/lib/actions/admin";
+import { patch, removeWhere, upsertLocal } from "@/lib/storage";
 import { emailField, nameField, phoneField, postcodeField } from "@/lib/validation";
-import { cn, formatDate, formatDateTime, gbp2, toISODate, uid } from "@/lib/utils";
+import { cn, formatDate, formatDateTime, gbp2, toISODate } from "@/lib/utils";
 
 const proSchema = z.object({ name: nameField, email: emailField, phone: phoneField, postcode: postcodeField, experience: z.string().min(1, "Select experience"), qualifications: z.string().min(3, "Required"), bio: z.string().min(10, "At least 10 characters") });
 type ProForm = z.infer<typeof proSchema>;
@@ -28,7 +29,7 @@ export function ProsAdmin() {
   const pros = useStore("pros");
   const services = useStore("services");
   const bookings = useStore("bookings");
-  const { success, info } = useToast();
+  const { success, error, info } = useToast();
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -112,12 +113,13 @@ export function ProsAdmin() {
         open={!!deleting}
         onClose={() => setDeleting(null)}
         title="Delete professional?"
-        description={`${deleting?.name} will be removed from the platform.`}
+        description={`${deleting?.name} and their login will be deleted.`}
         confirmLabel="Delete"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deleting) return;
+          const res = await adminDeletePersonAction("pro", deleting.id, deleting.name);
+          if (!res.ok) return error("Couldn't delete this professional", res.error);
           removeWhere("pros", (p) => p.id === deleting.id);
-          logActivity("Professionals", "Deleted professional", deleting.name);
           success("Professional deleted");
         }}
       />
@@ -170,7 +172,7 @@ function ProDetail({ pro, owed, onClose, onStatus }: { pro: Pro; owed: number; o
           {[
             ["Jobs done", pro.jobs],
             ["Upcoming", upcoming.length],
-            ["Earned (demo)", gbp2(earned)],
+            ["Earned", gbp2(earned)],
             ["Payout owed", gbp2(owed)],
           ].map(([l, v]) => (
             <div key={String(l)} className="rounded-2xl bg-cream-2 p-3">
@@ -189,7 +191,7 @@ function ProDetail({ pro, owed, onClose, onStatus }: { pro: Pro; owed: number; o
             onClick={() => {
               patch("pros", (p) => p.id === pro.id, { lastPayoutAt: new Date().toISOString() });
               logActivity("Payments", `Recorded payout of ${gbp2(owed)}`, pro.name);
-              success("Payout recorded", `${gbp2(owed)} to ${pro.name} (simulated)`);
+              success("Payout recorded", `${gbp2(owed)} to ${pro.name}. Remember to pay it by bank transfer.`);
             }}
           >
             Record payout {owed > 0 && gbp2(owed)}
@@ -271,17 +273,19 @@ function ProDetail({ pro, owed, onClose, onStatus }: { pro: Pro; owed: number; o
 
 function ProModal({ onClose }: { onClose: () => void }) {
   const services = useStore("services");
-  const { success } = useToast();
+  const { success, error, info } = useToast();
   const [svc, setSvc] = useState<string[]>([services[0]?.id ?? ""]);
   const { register, handleSubmit, formState } = useForm<ProForm>({ resolver: zodResolver(proSchema), defaultValues: { experience: "1-2 years" } });
-  const save = handleSubmit((v) => {
-    insert("pros", { ...v, id: uid("pro"), password: "Password1", services: svc, availability: ["Mon", "Tue", "Wed", "Thu", "Fri"], blockedDates: [], avatar: randomAvatar(), rating: 0, jobs: 0, status: "approved", createdAt: new Date().toISOString() });
-    logActivity("Professionals", "Added professional", v.name);
-    success("Professional added", "Created as approved. Demo password: Password1");
+  const save = handleSubmit(async (v) => {
+    const res = await adminAddProAction({ ...v, services: svc });
+    if (!res.ok) return error("Couldn't add this professional", res.error);
+    upsertLocal("pros", res.row);
+    if (res.emailed) success("Professional added", `Approved. We emailed ${v.email} a link to set their password.`);
+    else info("Professional added, but the email wasn't sent", "Ask them to use Reset password on the login page.");
     onClose();
   });
   return (
-    <Modal open onClose={onClose} title="Add professional" size="lg" footer={<Button onClick={save}>Add professional</Button>}>
+    <Modal open onClose={onClose} title="Add professional" size="lg" footer={<Button onClick={save} loading={formState.isSubmitting}>Add professional</Button>}>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={save} noValidate>
         <Input label="Full name" error={formState.errors.name?.message} {...register("name")} />
         <Input label="Email" type="email" error={formState.errors.email?.message} {...register("email")} />

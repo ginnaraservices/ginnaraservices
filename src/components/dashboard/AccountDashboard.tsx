@@ -715,7 +715,7 @@ const pwSchema = z.object({ current: z.string().min(1, "Enter your current passw
 function SettingsTab() {
   const customer = useCurrentCustomer()!;
   const router = useRouter();
-  const { success } = useToast();
+  const { success, error } = useToast();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const pw = useForm<z.infer<typeof pwSchema>>({ resolver: zodResolver(pwSchema) });
   return (
@@ -769,7 +769,7 @@ function SettingsTab() {
         confirmLabel="Delete my account"
         onConfirm={async () => {
           const res = await deleteMyAccountAction();
-          if (!res.ok) return;
+          if (!res.ok) return error("Couldn't delete your account", res.error);
           leaving.current = true;
           await logoutCustomer();
           success("Account deleted");

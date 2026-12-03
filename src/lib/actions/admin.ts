@@ -10,6 +10,10 @@ import { adminInbox, disabledKinds, emailConfigured, setDisabledKinds } from "@/
 import { EMAIL_KINDS, type EmailLogEntry } from "@/lib/email/kinds";
 import type { BookingSeries, RefundRecord } from "@/types";
 import { FREQ_NAME } from "@/lib/series";
+import { z } from "zod";
+import type { Customer, Pro } from "@/types";
+import { createLogin, deletePerson, sendInvite, tableOf, type PersonKind } from "@/lib/people-server";
+import { AVATARS } from "@/data/images";
 import { cancelOne, cancelPlan, chargeDue, listRefunds, notifyAdmins, previewOne, previewPlan, setRefundStatus, type Actor, type Preview } from "@/lib/cancellation-server";
 import { isUpcoming } from "@/lib/policy";
 import { readSeries, seriesVisits, topUpAll, updateActiveSeries } from "@/lib/series-server";
@@ -24,9 +28,9 @@ async function staff() {
   return admin?.active ? admin : null;
 }
 
-async function record(admin: AdminUser, action: string, target: string) {
+async function record(admin: AdminUser, action: string, target: string, category = "Bookings") {
   const id = uid("act");
-  await supabaseAdmin().from("activity").insert({ id, data: { id, at: new Date().toISOString(), actorId: admin.id, actorName: admin.name, category: "Bookings", action, target } });
+  await supabaseAdmin().from("activity").insert({ id, data: { id, at: new Date().toISOString(), actorId: admin.id, actorName: admin.name, category, action, target } });
 }
 
 /**
@@ -288,4 +292,77 @@ export async function adminSendRemindersAction() {
   if (!(await ownerOrManager())) return { ok: false as const, error: "Only the owner or a manager can send reminders." };
   const r = await sendTomorrowReminders();
   return { ok: true as const, ...r };
+}
+
+/* ---------------- Adding and deleting people ---------------- */
+
+const person = { name: z.string().trim().min(2).max(80), email: z.string().trim().toLowerCase().email().max(120), phone: z.string().trim().min(6).max(30) };
+const newCustomer = z.object(person);
+const newPro = z.object({
+  ...person,
+  postcode: z.string().trim().min(5).max(10),
+  services: z.array(z.string()).min(1, "Choose at least one service").max(20),
+  experience: z.string().max(60),
+  qualifications: z.string().max(1000),
+  bio: z.string().max(1000),
+});
+
+/** Create the login and profile together, then email a link to set their own password */
+async function addPerson<T extends { id: string }>(kind: PersonKind, name: string, email: string, build: (id: string) => T) {
+  const admin = await staff();
+  if (!admin) return { ok: false as const, error: "Only admins can add people." };
+  const login = await createLogin(email, kind);
+  if ("error" in login) return { ok: false as const, error: login.error };
+  const row = build(login.id);
+  const db = supabaseAdmin();
+  const { error } = await db.from(tableOf(kind)).insert({ id: login.id, data: row });
+  if (error) {
+    if (login.isNew) await db.auth.admin.deleteUser(login.id);
+    return { ok: false as const, error: "We couldn't save the profile. Please try again." };
+  }
+  const emailed = await sendInvite(email, name, login.link, kind);
+  await record(admin, kind === "customer" ? "Added customer" : "Added professional", name, kind === "customer" ? "Customers" : "Professionals");
+  return { ok: true as const, row, emailed };
+}
+
+export async function adminAddCustomerAction(input: z.input<typeof newCustomer>) {
+  const parsed = newCustomer.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0].message };
+  const v = parsed.data;
+  const [firstName, ...rest] = v.name.split(/\s+/);
+  return addPerson("customer", v.name, v.email, (id): Customer => ({ ...v, id, firstName, lastName: rest.join(" "), password: "", addresses: [], createdAt: new Date().toISOString(), marketing: false, smsReminders: true, status: "active" }));
+}
+
+export async function adminAddProAction(input: z.input<typeof newPro>) {
+  const parsed = newPro.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0].message };
+  const v = parsed.data;
+  return addPerson("pro", v.name, v.email, (id): Pro => ({
+    ...v,
+    id,
+    password: "",
+    postcode: v.postcode.toUpperCase(),
+    availability: ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    blockedDates: [],
+    avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
+    rating: 0,
+    jobs: 0,
+    status: "approved",
+    createdAt: new Date().toISOString(),
+  }));
+}
+
+/** Delete someone's profile AND login. Refused while they still have upcoming cleanings. */
+export async function adminDeletePersonAction(kind: PersonKind, id: string, name: string) {
+  const admin = await staff();
+  if (!admin) return { ok: false as const, error: "Only admins can delete people." };
+  if (kind !== "customer" && kind !== "pro") return { ok: false as const, error: "Unknown account type." };
+  try {
+    const problem = await deletePerson(kind, id);
+    if (problem) return { ok: false as const, error: problem };
+  } catch {
+    return { ok: false as const, error: "Something went wrong. Please try again." };
+  }
+  await record(admin, kind === "customer" ? "Deleted customer" : "Deleted professional", String(name).slice(0, 80), kind === "customer" ? "Customers" : "Professionals");
+  return { ok: true as const };
 }

@@ -130,7 +130,7 @@ export function PostcodeSearch({ defaultService = "", hideService = false, class
                 exit={{ opacity: 0 }}
                 className="absolute top-[calc(100%+12px)] right-0 left-0 z-30 overflow-hidden rounded-2xl border border-line bg-white p-1.5 text-left shadow-lift sm:-left-2"
               >
-                <li className="px-3 pt-1.5 pb-1 text-[11px] font-bold tracking-wider text-muted uppercase">{query ? "Suggestions" : "Popular demo postcodes"}</li>
+                <li className="px-3 pt-1.5 pb-1 text-[11px] font-bold tracking-wider text-muted uppercase">{query ? "Suggestions" : "Popular postcodes"}</li>
                 {suggestions.map((s, i) => (
                   <li key={s.label + s.value} role="option" aria-selected={i === active}>
                     <button

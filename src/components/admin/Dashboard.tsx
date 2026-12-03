@@ -62,7 +62,7 @@ export function Dashboard({ onTab, role }: { onTab: (t: AdminSection) => void; r
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total bookings" value={bookings.length} icon={CalendarDays} hint={`${waiting.length} waiting for a partner`} />
-        <StatCard label="Revenue (all time)" value={gbp(Math.round(revenue))} icon={PoundSterling} tone="mint" hint={`${gbp(Math.round(monthRevenue))} this month · demo data`} />
+        <StatCard label="Revenue (all time)" value={gbp(Math.round(revenue))} icon={PoundSterling} tone="mint" hint={`${gbp(Math.round(monthRevenue))} this month`} />
         <StatCard label="Customers" value={customers.length} icon={Users} tone="sky" hint={`${customers.filter((c) => c.status === "active").length} active accounts`} />
         <StatCard label="Professionals" value={pros.length} icon={UserCog} tone="sun" hint={`${pros.filter((p) => p.status === "pending").length} waiting for approval`} />
       </div>
@@ -112,7 +112,7 @@ export function Dashboard({ onTab, role }: { onTab: (t: AdminSection) => void; r
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <Panel title="Revenue — last 6 months" action={canAccess(role, "reports") && <Button size="sm" variant="soft" onClick={() => onTab("reports")}>Full report</Button>}>
           <BarChart data={revenueData} format={(n) => `£${n.toLocaleString()}`} height={230} color="#2e5ea8" />
-          <p className="mt-2 text-xs text-muted">Based on bookings stored in this demo (excludes cancelled).</p>
+          <p className="mt-2 text-xs text-muted">Based on all bookings except cancelled ones.</p>
         </Panel>
         <Panel title={`Enquiries to answer (${newEnquiries.length})`} action={<Button size="sm" variant="soft" onClick={() => onTab("enquiries")}>Inbox</Button>}>
           {newEnquiries.length === 0 ? (

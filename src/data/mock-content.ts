@@ -2,7 +2,7 @@ import type { BlogPost, Faq, SiteContent } from "@/types";
 import { IMG } from "./images";
 
 export const SEED_CONTENT: SiteContent = {
-  announcement: "Book your cleaning online at www.ginnaracleaning.com — use code WELCOME10 for 10% off.",
+  announcement: "Book your cleaning online at ginnaraservices.co.uk — use code WELCOME10 for 10% off.",
   announcementOn: true,
   heroTitle: "Leave the dirty work to us",
   heroSubtitle: "Enjoy a spotless home or office today. Trusted, insured cleaners across London — book your cleaning online in two minutes.",
@@ -13,16 +13,16 @@ export const FAQS: Faq[] = [
   { category: "Booking", q: "How far in advance can I book?", a: "Most services can be booked from tomorrow and up to 60 days ahead. Same-day cleaning is available when you book before 2pm, subject to local availability." },
   { category: "Booking", q: "Can I reschedule or cancel?", a: "Yes, from your account. Cancel more than 24 hours before your appointment for a full refund; between 24 and 4 hours before you get a 50% refund; less than 4 hours before there is no refund. You can reschedule free of charge up to 24 hours before the start time." },
   { category: "Booking", q: "Do I need to be home during the clean?", a: "Not at all. Many customers leave keys with a neighbour, use a key safe or a concierge. Just let us know how your pro will get in when you book." },
-  { category: "Pricing", q: "How much does a cleaner cost?", a: "Regular cleaning is £17 per hour and one-off cleaning is £20 per hour. Deep cleaning is £22 per hour. Airbnb cleaning has fixed prices from £39 (1 bedroom, 1 bathroom) to £99 (4 bedrooms, 2 bathrooms). Move-in/move-out cleaning depends on the property size — message us on WhatsApp for a quote. You'll always see the full price before you book." },
+  { category: "Pricing", q: "How much does a cleaner cost?", a: "Regular cleaning is £17.50 per hour and one-off cleaning is £20 per hour. Deep cleaning is £22 per hour. Airbnb cleaning has fixed prices from £39 (1 bedroom, 1 bathroom) to £99 (4 bedrooms, 2 bathrooms). Move-in/move-out cleaning depends on the property size — message us on WhatsApp for a quote. You'll always see the full price before you book." },
   { category: "Pricing", q: "Do recurring bookings get a discount?", a: "Yes — weekly bookings save 10% and fortnightly bookings save 5% on the hourly cost." },
   { category: "Pricing", q: "How do discount codes work?", a: "Enter your code on the summary step of the booking form. Codes can have a minimum spend and only one code can be used per booking." },
-  { category: "Pricing", q: "When am I charged?", a: "In this demo no payment is taken. In the live service, your card would be authorised at booking and charged 24 hours after the clean is completed." },
+  { category: "Pricing", q: "When am I charged?", a: "Nothing is charged when you book. Your card is charged 24 hours before each clean." },
   { category: "Cleaners", q: "Are your cleaners vetted?", a: "Every Ginnara pro passes an identity check, right-to-work check, DBS background check, a skills interview and reference checks before taking their first booking." },
   { category: "Cleaners", q: "Do cleaners bring their own products?", a: "Pros normally use your products and equipment. You can add our supplies kit for £6 and your pro will bring eco-friendly products with them." },
   { category: "Cleaners", q: "Will I get the same cleaner each time?", a: "For regular cleaning, yes — we match you with a dedicated pro. If they're on holiday, we'll offer a replacement or let you skip that visit." },
   { category: "Cleaners", q: "Are pros insured?", a: "Every booking includes public liability cover up to £5 million and accidental damage cover, so you're protected if anything goes wrong." },
   { category: "Account", q: "How do I see my upcoming bookings?", a: "Log in and open your account dashboard. You'll see upcoming and past bookings, can view details, cancel bookings and manage saved addresses." },
-  { category: "Account", q: "I forgot my password", a: "Use the 'Forgot password' link on the login page. In this demo we simulate sending a reset email and let you set a new password straight away." },
+  { category: "Account", q: "I forgot my password", a: "Use the 'Forgot password' link on the login page. We'll email you a link to choose a new one." },
   { category: "Becoming a pro", q: "How do I become a Ginnara pro?", a: "Apply online in about five minutes. We'll review your application, arrange a short video interview and run your checks. Approved pros typically start within a week." },
   { category: "Becoming a pro", q: "How much can I earn?", a: "Ginnara pros earn £13 per hour on average — about £2,236 a month for 40 hours a week. Payouts are weekly and there are no joining fees." },
 ];

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CalendarDays, CheckCheck, CreditCard, Inbox, Mail, MessageSquare, Pencil, Send, Star, Trash2, UserCog, Users } from "lucide-react";
+import { Bell, CalendarDays, CheckCheck, CreditCard, Inbox, Mail, MessageSquare, Pencil, Star, Trash2, UserCog, Users } from "lucide-react";
 import { useState } from "react";
 import type { AppNotification, MessageTemplate } from "@/types";
 import { Button } from "@/components/common/Button";
@@ -11,7 +11,7 @@ import { Badge, DemoNote, EmptyState, PillTabs } from "@/components/common/ui";
 import { IconButton } from "@/components/dashboard/DataTable";
 import { Panel } from "@/components/dashboard/DashboardShell";
 import { useStore } from "@/hooks/useStore";
-import { currentAdmin, logActivity, type AdminSection } from "@/lib/admin";
+import { logActivity, type AdminSection } from "@/lib/admin";
 import { patch, removeWhere, update, write } from "@/lib/storage";
 import { cn, formatDateTime } from "@/lib/utils";
 import { Switch } from "./ServicesAdmin";
@@ -133,7 +133,7 @@ function Templates() {
   const [editing, setEditing] = useState<MessageTemplate | null>(null);
   return (
     <Panel title="Email & SMS templates">
-      <DemoNote className="mb-5">Messages are simulated in this demo — nothing is actually emailed or texted.</DemoNote>
+      <DemoNote className="mb-5">These templates aren&apos;t sent to anyone. The emails customers receive are managed in Emails.</DemoNote>
       <div className="grid gap-4 md:grid-cols-2">
         {templates.map((t) => (
           <div key={t.id} className="flex flex-col rounded-2xl border border-line p-5">
@@ -159,18 +159,6 @@ function Templates() {
             <div className="mt-4 flex gap-2">
               <Button size="sm" variant="soft" icon={<Pencil className="size-4" />} onClick={() => setEditing(t)}>
                 Edit
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={<Send className="size-4" />}
-                onClick={() => {
-                  const me = currentAdmin();
-                  logActivity("Notifications", "Sent test message", t.name);
-                  success("Test sent (simulated)", `${t.channel === "email" ? "Email" : "SMS"} to ${me?.email ?? "you"}`);
-                }}
-              >
-                Send test
               </Button>
               <Badge className="ml-auto self-center capitalize">{t.channel}</Badge>
             </div>

@@ -81,7 +81,7 @@ const SECTION_DESCRIPTIONS: Record<AdminSection, string> = {
   locations: "Cities and postcode areas you cover",
   pricing: "Rates, extras, discounts and packages",
   coupons: "Discount codes",
-  payments: "Simulated payments, refunds and payouts",
+  payments: "Payments, refunds and payouts",
   reviews: "Moderate reviews and ratings",
   reports: "Revenue and performance",
   content: "Homepage text, FAQs and contact details",
@@ -281,7 +281,6 @@ export function AdminApp() {
           <span className="min-w-0">
             <span className="block font-display text-[17px] leading-tight font-extrabold text-white">Ginnara Admin</span>
             <span className="block text-xs text-white/60">Marketplace Management</span>
-            <span className="mt-1 inline-block rounded-full bg-sun px-2 py-0.5 text-[10px] font-bold tracking-wide text-ink uppercase">Demo</span>
           </span>
         </Link>
       }

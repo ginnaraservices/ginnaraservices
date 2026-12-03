@@ -12,7 +12,7 @@ import { formatDateTime } from "@/lib/utils";
 import { Switch } from "./ServicesAdmin";
 
 type Overview = Extract<Awaited<ReturnType<typeof adminEmailOverviewAction>>, { ok: true }>;
-const LABEL = Object.fromEntries([...EMAIL_KINDS.map((k) => [k.kind, k.label]), ["password_reset", "Password reset"], ["test", "Test email"]]) as Record<string, string>;
+const LABEL = Object.fromEntries([...EMAIL_KINDS.map((k) => [k.kind, k.label]), ["password_reset", "Password reset"], ["confirm_email", "Confirm email code"], ["account_invite", "Set up your account"], ["test", "Test email"]]) as Record<string, string>;
 
 /** Admin → Emails: which emails are sent, a test button, tomorrow's reminders and the recent email log */
 export function EmailsAdmin() {
@@ -120,7 +120,7 @@ export function EmailsAdmin() {
                 {aud === "customer" && (
                   <li className="flex items-center justify-between gap-3 px-4 py-3">
                     <span>
-                      <span className="block text-sm font-semibold">Password reset</span>
+                      <span className="block text-sm font-semibold">Password reset, email code and account set-up</span>
                       <span className="block text-xs text-muted">Always on — needed to sign in</span>
                     </span>
                     <Badge tone="success">Always on</Badge>

@@ -21,7 +21,7 @@ export function PaymentsAdmin() {
   const [tab, setTab] = useState<"transactions" | "payouts">("transactions");
   return (
     <div className="space-y-5">
-      <DemoNote>Payments are simulated until Stripe is connected — cards are “charged” automatically 24h before each clean (demo). Refunds are settled in Cancellations &amp; refunds.</DemoNote>
+      <DemoNote>Stripe isn&apos;t connected yet, so no card is really charged. Bookings are marked as paid 24h before each clean. Refunds are settled in Cancellations &amp; refunds.</DemoNote>
       <PillTabs value={tab} onChange={setTab} tabs={[{ value: "transactions", label: "Transactions" }, { value: "payouts", label: "Cleaner payouts" }]} />
       {tab === "transactions" ? <Transactions /> : <Payouts />}
     </div>
@@ -129,7 +129,7 @@ function Payouts() {
           onClick={() => {
             rows.filter((r) => r.owed > 0).forEach((r) => patch("pros", (x) => x.id === r.pro.id, { lastPayoutAt: new Date().toISOString() }));
             logActivity("Payments", `Ran payouts for all cleaners (${gbp2(totalOwed)})`);
-            success("Payout run recorded", `${gbp2(totalOwed)} (simulated)`);
+            success("Payout run recorded", `${gbp2(totalOwed)}. Remember to pay it by bank transfer.`);
           }}
         >
           Pay all
@@ -154,7 +154,7 @@ function Payouts() {
             ),
           },
           { key: "jobs", header: "Completed jobs", sortValue: (r) => r.jobs, render: (r) => r.jobs },
-          { key: "earned", header: "Earned (demo)", sortValue: (r) => r.earned, render: (r) => gbp2(r.earned) },
+          { key: "earned", header: "Earned", sortValue: (r) => r.earned, render: (r) => gbp2(r.earned) },
           { key: "last", header: "Last payout", render: (r) => (r.pro.lastPayoutAt ? formatDateTime(r.pro.lastPayoutAt) : "Never") },
           { key: "owed", header: "Owed now", sortValue: (r) => r.owed, render: (r) => <span className="font-semibold">{gbp2(r.owed)}</span> },
           {

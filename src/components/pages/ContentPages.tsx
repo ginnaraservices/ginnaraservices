@@ -49,7 +49,7 @@ export function AboutPage() {
             <h2 className="text-4xl font-extrabold text-ink">Less scrubbing, more living</h2>
             <p>Founded in London, Ginnara now connects busy London households with trusted, independent cleaning professionals — with more cities coming soon.</p>
             <p>We handle the bits nobody enjoys — vetting, insurance, scheduling and payments — so customers get reliable, high-quality cleaning and pros get flexible, fairly paid work.</p>
-            <p className="text-sm text-muted">This website is a frontend prototype; company details are illustrative.</p>
+            <p className="text-sm text-muted">The figures on this page are examples.</p>
           </Reveal>
         </div>
       </section>
@@ -81,7 +81,7 @@ export function AboutPage() {
       </section>
       <section className="bg-cream py-16 lg:py-24">
         <div className="container-site">
-          <SectionHeading title="The team behind Ginnara" intro="A small, cleaning-obsessed team in London (demo profiles)." />
+          <SectionHeading title="The team behind Ginnara" intro="A small, cleaning-obsessed team in London (example profiles)." />
           <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
             {[["Maya Collins", "Co-founder & CEO"], ["Theo Grant", "Co-founder & CTO"], ["Ama Boateng", "Head of Pro Success"], ["Leo Fischer", "Customer Experience"]].map(([n, r], i) => (
               <div key={n} className="overflow-hidden rounded-3xl bg-white shadow-soft">
@@ -114,7 +114,7 @@ export function HowItWorksPage() {
             { icon: CalendarSearch, t: "Before your clean", d: "Get a confirmation instantly. Your pro is matched and you'll get a reminder the day before." },
             { icon: Clock, t: "On the day", d: "Your pro arrives on time with a checklist tailored to your booking and your notes." },
             { icon: Star, t: "Afterwards", d: "Rate your clean, tip if you wish and rebook your favourite pro in one tap." },
-            { icon: CreditCard, t: "Payment", d: "Card authorised at booking, charged after the clean. (No payment is taken in this demo.)" },
+            { icon: CreditCard, t: "Payment", d: "Nothing to pay when you book. Your card is charged 24 hours before each clean." },
           ].map((s) => (
             <div key={s.t} className="rounded-3xl bg-white p-6 shadow-soft">
               <s.icon className="size-7 text-brand" />
@@ -178,7 +178,7 @@ export function ReviewsPage() {
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, c: reviews.filter((r) => r.rating === n).length }));
   return (
     <>
-      <PageHero crumb="Reviews" title="Loved by homes across London" intro="Real feedback from verified Ginnara customers (demo reviews).">
+      <PageHero crumb="Reviews" title="Loved by homes across London" intro="These are example reviews. Real customer reviews will appear here.">
         <div className="mt-8 flex flex-wrap items-center gap-8">
           <div>
             <p className="font-display text-6xl font-extrabold">{avg.toFixed(1)}</p>
@@ -312,7 +312,7 @@ export function ContactPage() {
   const { register, handleSubmit, formState, reset } = useForm<ContactValues>({ resolver: zodResolver(contactSchema), mode: "onTouched", defaultValues: { topic: "" } });
   return (
     <>
-      <PageHero crumb="Contact" title="We're here to help" intro="Questions about a booking, a quote or partnering with us? Send us a message and we'll reply within the hour (demo)." />
+      <PageHero crumb="Contact" title="We're here to help" intro="Questions about a booking, a quote or partnering with us? Send us a message and we'll reply as soon as we can." />
       <section className="py-12 lg:py-20">
         <div className="container-site grid gap-10 lg:grid-cols-[1fr_1.4fr]">
           <div className="space-y-4">
@@ -320,7 +320,7 @@ export function ContactPage() {
               { icon: Phone, t: "Call us", d: settings.supportPhone, s: "Mon–Sat, 8am–8pm", href: `tel:${settings.supportPhone.replace(/\s/g, "")}` },
               { icon: Mail, t: "Email", d: settings.supportEmail, s: "Replies within the hour", href: `mailto:${settings.supportEmail}` },
               { icon: MessageCircle, t: "Help centre", d: "Answers & booking lookup", s: "Available 24/7", href: "/help" },
-              { icon: MapPin, t: "Website", d: "www.ginnaracleaning.com", s: "Book your cleaning online", href: "/booking" },
+              { icon: MapPin, t: "Website", d: "ginnaraservices.co.uk", s: "Book your cleaning online", href: "/booking" },
             ].map((c) => (
               <a key={c.t} href={c.href} className="flex items-center gap-4 rounded-3xl bg-cream-2 p-5 transition hover:bg-cream">
                 <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-brand shadow-soft">

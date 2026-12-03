@@ -156,11 +156,11 @@ export function Photo({ className, alt, ...props }: ImageProps & { className?: s
   return <Image alt={alt} className={cn("object-cover", className)} onError={() => setFailed(true)} quality={75} {...props} />;
 }
 
-/* ---------- Demo notice ---------- */
+/* ---------- Notice ---------- */
 export function DemoNote({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <p className={cn("inline-flex items-start gap-2 rounded-2xl bg-sky/30 px-3 py-2 text-[13px] text-[#22617a]", className)}>
-      <span className="mt-0.5 rounded-full bg-[#22617a] px-1.5 text-[10px] font-bold text-white uppercase">Demo</span>
+      <span className="mt-0.5 rounded-full bg-[#22617a] px-1.5 text-[10px] font-bold text-white uppercase">Note</span>
       <span>{children}</span>
     </p>
   );

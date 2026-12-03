@@ -170,7 +170,7 @@ export function ProRegisterForm() {
           )}
           {Object.keys(formState.errors).length > 0 && formState.isSubmitted && <p className="text-sm font-medium text-danger">Please fix the highlighted fields above.</p>}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <DemoNote>Applications are stored in this browser. No checks are actually run.</DemoNote>
+            <DemoNote>Our team reviews every application before you can take jobs.</DemoNote>
             <Button type="submit" size="lg" loading={formState.isSubmitting}>
               Submit application
             </Button>
