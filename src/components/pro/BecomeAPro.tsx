@@ -3,6 +3,7 @@
 import { ArrowRight, BadgeCheck, CalendarClock, Check, ClipboardCheck, PiggyBank, ShieldCheck, Smartphone, UserPlus, Video } from "lucide-react";
 import { useState } from "react";
 import { LinkButton } from "@/components/common/Button";
+import { MobileCarousel } from "@/components/common/MobileCarousel";
 import { Accordion, Photo, Reveal, SectionHeading, Stars } from "@/components/common/ui";
 import { IMG, AVATARS } from "@/data/images";
 import { FAQS } from "@/data/mock-content";
@@ -122,19 +123,19 @@ export function BecomeAPro() {
       <section className="py-20 lg:py-28">
         <div className="container-site">
           <SectionHeading eyebrow="Why Ginnara" title="Built around the people who do the work" align="center" />
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {perks.map((p, i) => (
-              <Reveal key={p.title} delay={i * 0.06}>
-                <div className="h-full rounded-3xl bg-cream-2 p-7 ring-1 ring-line/60">
+          <Reveal>
+            <MobileCarousel label="Why Ginnara" gridClassName="md:grid-cols-2 lg:grid-cols-4">
+              {perks.map((p) => (
+                <div key={p.title} className="h-full rounded-3xl bg-cream-2 p-7 ring-1 ring-line/60">
                   <span className="grid size-12 place-items-center rounded-2xl bg-white text-brand shadow-soft">
                     <p.icon className="size-6" />
                   </span>
                   <h3 className="mt-5 text-xl font-extrabold">{p.title}</h3>
                   <p className="mt-2 text-[15px] text-ink-soft">{p.text}</p>
                 </div>
-              </Reveal>
-            ))}
-          </div>
+              ))}
+            </MobileCarousel>
+          </Reveal>
         </div>
       </section>
 

@@ -5,6 +5,7 @@ import { Check, ChevronDown, Clock, Mail, Phone, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Service } from "@/types";
 import { LinkButton } from "@/components/common/Button";
+import { MobileCarousel } from "@/components/common/MobileCarousel";
 import { Photo, Reveal, SectionHeading } from "@/components/common/ui";
 import { useActiveServices, useStore } from "@/hooks/useStore";
 import { bookingHref, serviceHref } from "@/lib/routes";
@@ -42,22 +43,18 @@ export function CategoryTiles() {
     <section className="py-16 lg:py-24">
       <div className="container-site">
         <SectionHeading eyebrow="Our cleaning services" title="Choose your service" intro="Tap a service to see what's included, prices and how to book — or get a quote on WhatsApp." className="!mb-8" />
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {tiles.map((s, i) => {
-            const isOpen = open === s.slug;
-            return (
-              <Reveal key={s.id} delay={(i % 3) * 0.08}>
+        <Reveal>
+          <MobileCarousel label="Cleaning services" gridClassName="md:grid-cols-2 lg:grid-cols-3" className="-mt-3 pt-3 pb-4 md:mt-0 md:pt-0" paused={open !== null}>
+            {tiles.map((s, i) => {
+              const isOpen = open === s.slug;
+              return (
                 <button
+                  key={s.id}
                   type="button"
                   onClick={() => choose(s.slug)}
                   aria-expanded={isOpen}
                   aria-controls="service-details"
-                  className={cn(
-                    "group relative block aspect-[3/2] w-full overflow-hidden rounded-3xl text-left shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-lift",
-                    TILE_COLORS[i],
-                    isOpen && "-translate-y-1 shadow-lift ring-4 ring-ink ring-offset-4 ring-offset-cream",
-                    open && !isOpen && "opacity-70 hover:opacity-100",
-                  )}
+                  className={cn("group relative block aspect-[3/2] w-full overflow-hidden rounded-3xl text-left shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-lift", TILE_COLORS[i], isOpen && "-translate-y-1 shadow-lift ring-4 ring-ink ring-offset-4 ring-offset-cream", open && !isOpen && "opacity-70 hover:opacity-100")}
                 >
                   <div className="absolute inset-y-0 right-0 w-[58%] overflow-hidden">
                     <Photo src={s.image} alt="" fill sizes="(max-width: 640px) 60vw, 280px" className="transition duration-700 group-hover:scale-105 [mask-image:linear-gradient(to_right,transparent,black_35%)]" />
@@ -73,10 +70,8 @@ export function CategoryTiles() {
                     </span>
                   </div>
                 </button>
-              </Reveal>
-            );
-          })}
-          <Reveal delay={0.16}>
+              );
+            })}
             <div className="relative flex aspect-[3/2] flex-col justify-between overflow-hidden rounded-3xl bg-ink p-6 text-white shadow-soft sm:p-8">
               <div className="absolute -top-10 -right-10 size-40 rounded-full bg-brand/30" />
               <div className="relative">
@@ -92,8 +87,8 @@ export function CategoryTiles() {
                 </a>
               </div>
             </div>
-          </Reveal>
-        </div>
+          </MobileCarousel>
+        </Reveal>
         <div ref={panelRef} id="service-details" className="scroll-mt-24">
           <AnimatePresence mode="wait">
             {selected && (
@@ -195,4 +190,3 @@ function ServiceDetail({ svc, onClose }: { svc: Service; onClose: () => void }) 
     </div>
   );
 }
-

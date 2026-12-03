@@ -6,6 +6,7 @@ import { useCities } from "@/hooks/useStore";
 import { ArrowRight, CalendarCheck, CalendarClock, CircleDollarSign, Clock4, HeartHandshake, Leaf, MapPin, Search, ShieldCheck, Sparkles, ThumbsUp, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { LinkButton } from "@/components/common/Button";
+import { MobileCarousel } from "@/components/common/MobileCarousel";
 import { Accordion, Photo, Reveal, SectionHeading } from "@/components/common/ui";
 import { IMG } from "@/data/images";
 import { useActiveServices, useStore } from "@/hooks/useStore";
@@ -22,19 +23,21 @@ export function HowItWorks({ id = "how-it-works", title = "Sparkling in three si
     <section id={id} className="scroll-mt-28 py-20 lg:py-28">
       <div className="container-site">
         <SectionHeading eyebrow="How it works" title={title} align="center" intro="Booking a cleaner should take less time than making a cup of tea." />
-        <div className="relative grid gap-6 md:grid-cols-3">
+        <Reveal className="relative">
           <div className="absolute top-12 right-[16%] left-[16%] hidden h-0.5 border-t-2 border-dashed border-line md:block" />
-          {steps.map((s, i) => (
-            <Reveal key={s.title} delay={i * 0.1} className="relative text-center">
-              <div className={`relative mx-auto grid size-24 place-items-center rounded-[32px] ${s.color} rotate-[-4deg] shadow-soft`}>
-                <s.icon className="size-10 rotate-[4deg] text-ink" strokeWidth={1.8} />
-                <span className="absolute -top-2 -right-2 grid size-8 place-items-center rounded-full bg-ink text-sm font-bold text-white">{i + 1}</span>
+          <MobileCarousel label={title} gridClassName="md:grid-cols-3">
+            {steps.map((s, i) => (
+              <div key={s.title} className="h-full rounded-3xl bg-cream-2 px-5 py-8 text-center md:bg-transparent md:p-0">
+                <div className={`relative mx-auto grid size-24 place-items-center rounded-[32px] ${s.color} rotate-[-4deg] shadow-soft`}>
+                  <s.icon className="size-10 rotate-[4deg] text-ink" strokeWidth={1.8} />
+                  <span className="absolute -top-2 -right-2 grid size-8 place-items-center rounded-full bg-ink text-sm font-bold text-white">{i + 1}</span>
+                </div>
+                <h3 className="mt-6 text-xl font-extrabold">{s.title}</h3>
+                <p className="mx-auto mt-2 max-w-xs text-[15px] text-ink-soft">{s.text}</p>
               </div>
-              <h3 className="mt-6 text-xl font-extrabold">{s.title}</h3>
-              <p className="mx-auto mt-2 max-w-xs text-[15px] text-ink-soft">{s.text}</p>
-            </Reveal>
-          ))}
-        </div>
+            ))}
+          </MobileCarousel>
+        </Reveal>
         <div className="mt-12 flex justify-center">
           <LinkButton href="/booking" size="lg" iconRight={<ArrowRight className="size-5" />}>
             Book my cleaning
@@ -56,19 +59,19 @@ export function WhyUs() {
     <section className="bg-cream py-20 lg:py-28">
       <div className="container-site">
         <SectionHeading eyebrow="Why Ginnara" title="You're going to love us" intro="Thousands of households trust Ginnara to look after their home. Here's why they stay." />
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {items.map((it, i) => (
-            <Reveal key={it.title} delay={i * 0.08}>
-              <div className="h-full rounded-3xl bg-white p-7 shadow-soft">
+        <Reveal>
+          <MobileCarousel label="Why Ginnara" gridClassName="md:grid-cols-2 lg:grid-cols-4">
+            {items.map((it) => (
+              <div key={it.title} className="h-full rounded-3xl bg-white p-7 shadow-soft">
                 <span className="grid size-12 place-items-center rounded-2xl bg-brand/10 text-brand">
                   <it.icon className="size-6" />
                 </span>
                 <h3 className="mt-5 text-xl font-extrabold">{it.title}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{it.text}</p>
               </div>
-            </Reveal>
-          ))}
-        </div>
+            ))}
+          </MobileCarousel>
+        </Reveal>
       </div>
     </section>
   );
@@ -94,8 +97,10 @@ export function TrustSection() {
           </motion.div>
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.45 }} className="absolute top-6 -right-2 hidden rounded-3xl bg-ink p-5 text-white shadow-lift sm:block">
             <ShieldCheck className="size-7 text-sun" />
-            <p className="mt-2 text-sm font-semibold">DBS checked
-              <br />& fully insured</p>
+            <p className="mt-2 text-sm font-semibold">
+              DBS checked
+              <br />& fully insured
+            </p>
           </motion.div>
         </Reveal>
         <div>
@@ -151,11 +156,11 @@ export function LocationsSection({ title = "Where we clean" }: { title?: string 
     <section className="py-20 lg:py-28">
       <div className="container-site">
         <SectionHeading eyebrow="Locations" title={title} intro={`We're starting in ${open.map((c) => c.name).join(" and ") || "London"} — more cities are coming soon.`} />
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          {cities.map((c, i) => (
-            <Reveal key={c.slug} delay={(i % 4) * 0.05}>
-              <Link href={`/cleaning/${c.slug}`} className={cn("group relative block aspect-[4/5] overflow-hidden rounded-3xl sm:aspect-[4/3]", !c.open && "grayscale-[60%]")}>
-                <Photo src={c.image} alt={`Home in ${c.name}`} fill sizes="(max-width: 768px) 50vw, 300px" className="transition duration-700 group-hover:scale-105" />
+        <Reveal>
+          <MobileCarousel label={title} gridClassName="md:grid-cols-4">
+            {cities.map((c) => (
+              <Link key={c.slug} href={`/cleaning/${c.slug}`} className={cn("group relative block aspect-[4/3] overflow-hidden rounded-3xl", !c.open && "grayscale-[60%]")}>
+                <Photo src={c.image} alt={`Home in ${c.name}`} fill sizes="(max-width: 768px) 85vw, 300px" className="transition duration-700 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/10 to-transparent" />
                 <span className={cn("absolute top-3 left-3 rounded-full px-3 py-1 text-xs font-bold shadow", c.open ? "bg-success text-white" : "bg-white text-ink")}>{c.open ? "Now open" : "Coming soon"}</span>
                 <div className="absolute inset-x-0 bottom-0 p-4 text-white">
@@ -165,16 +170,19 @@ export function LocationsSection({ title = "Where we clean" }: { title?: string 
                   <p className="font-display text-xl font-extrabold">{c.name}</p>
                 </div>
               </Link>
-            </Reveal>
-          ))}
-        </div>
+            ))}
+          </MobileCarousel>
+        </Reveal>
         <div className="mt-10 grid gap-x-8 gap-y-2 rounded-3xl bg-cream-2 p-6 text-[15px] sm:grid-cols-2 lg:grid-cols-4">
           {open.flatMap((c) =>
-            services.filter((x) => x.kind !== "trade").slice(0, 6).map((s) => (
-              <Link key={c.slug + s.id} href={`/cleaning/${c.slug}?service=${s.slug}`} className="truncate text-ink-soft hover:text-brand">
-                {s.name} in {c.name}
-              </Link>
-            )),
+            services
+              .filter((x) => x.kind !== "trade")
+              .slice(0, 6)
+              .map((s) => (
+                <Link key={c.slug + s.id} href={`/cleaning/${c.slug}?service=${s.slug}`} className="truncate text-ink-soft hover:text-brand">
+                  {s.name} in {c.name}
+                </Link>
+              )),
           )}
         </div>
       </div>
