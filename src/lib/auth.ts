@@ -24,7 +24,7 @@ async function signOutWith(error: string): Promise<Fail> {
 }
 
 const wrongPortal = (role: string | null) =>
-  role === "pro" ? "This is a cleaner account — please use the cleaner login." : isStaffRole(role) ? "This is an admin account — please use the admin login." : "Please use the customer login for this account.";
+  role === "pro" ? "This is a cleaner account. Please use another email to book." : isStaffRole(role) ? "This is an admin account — please use the admin login." : "Please use the customer login for this account.";
 
 export async function loginCustomer(email: string, password: string): Promise<{ ok: true; customer: Customer } | Fail> {
   const err = await signIn(email, password);

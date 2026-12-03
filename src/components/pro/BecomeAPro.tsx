@@ -84,16 +84,16 @@ export function BecomeAPro() {
   const stored = useStore("faqs");
   const proFaqs = [...stored.filter((f) => f.category === "Becoming a pro" || f.category === "Cleaners"), ...FAQS.filter((f) => f.category === "Becoming a pro" && !stored.some((s) => s.q === f.q))];
   const perks = [
-    { icon: CalendarClock, title: "Choose your hours", text: "Set your availability by the day. Accept the jobs you want, near where you live." },
+    { icon: CalendarClock, title: "Choose your hours", text: "Tell us which days you can work and we'll offer you jobs nearby." },
     { icon: PiggyBank, title: "£13/hr on average, paid weekly", text: "Transparent earnings, no joining fees and payouts every Friday." },
     { icon: ShieldCheck, title: "Insured on every job", text: "Public liability and damage cover included at no cost to you." },
-    { icon: Smartphone, title: "Everything in one app", text: "Requests, schedule, directions, messaging and earnings in your pocket." },
+    { icon: Smartphone, title: "Jobs on WhatsApp", text: "We message you the date, time and address of each job." },
   ];
   const steps = [
     { icon: UserPlus, title: "Apply online", text: "5 minutes: your details, experience and availability." },
-    { icon: Video, title: "Quick video chat", text: "A friendly 15-minute call with our pro team." },
+    { icon: Video, title: "Quick video chat", text: "If you're shortlisted, we'll contact you to arrange a 15-minute call." },
     { icon: ClipboardCheck, title: "Checks & onboarding", text: "ID, right-to-work and DBS check — we guide you through." },
-    { icon: BadgeCheck, title: "Start earning", text: "Accept your first booking, usually within a week." },
+    { icon: BadgeCheck, title: "Start earning", text: "We'll send you your first booking." },
   ];
   return (
     <>
@@ -112,9 +112,6 @@ export function BecomeAPro() {
             <div className="mt-8 flex flex-wrap gap-3">
               <LinkButton href="/pro/register" size="lg" iconRight={<ArrowRight className="size-5" />}>
                 Apply now
-              </LinkButton>
-              <LinkButton href="/pro/login" size="lg" variant="outline" className="border-white text-white hover:bg-white hover:text-ink">
-                Pro sign in
               </LinkButton>
             </div>
           </div>

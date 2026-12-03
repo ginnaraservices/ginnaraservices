@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Button } from "@/components/common/Button";
+import { Button, LinkButton } from "@/components/common/Button";
 import { Checkbox, FieldWrap, Input, Select, Textarea } from "@/components/common/Field";
 import { useToast } from "@/components/common/Toast";
 import { DemoNote } from "@/components/common/ui";
@@ -88,9 +88,8 @@ export function AvatarUpload({ value, onChange }: { value: string; onChange: (v:
 
 export function ProRegisterForm() {
   const [hp, setHp] = useState("");
-  const router = useRouter();
   const services = useActiveServices();
-  const { success } = useToast();
+  const [done, setDone] = useState(false);
   const [avatar, setAvatar] = useState("");
   const [err, setErr] = useState("");
   const { register, handleSubmit, formState, control } = useForm<ProRegisterValues>({
@@ -101,11 +100,28 @@ export function ProRegisterForm() {
 
   const onSubmit = handleSubmit(async (v) => {
     setErr("");
-    const res = await registerPro({ name: v.name, email: v.email, phone: v.phone, postcode: normalisePostcode(v.postcode), services: v.services, experience: v.experience, qualifications: v.qualifications, availability: v.availability, bio: v.bio, password: v.password, avatar, website: hp });
+    const res = await registerPro({ name: v.name, email: v.email, phone: v.phone, postcode: normalisePostcode(v.postcode), services: v.services, experience: v.experience, qualifications: v.qualifications, availability: v.availability, bio: v.bio, avatar, website: hp });
     if (!res.ok) return setErr(res.error);
-    success("Application submitted!", "We'll review it and let you know. You can sign in to your dashboard any time.");
-    router.push("/pro/dashboard");
+    setDone(true);
+    window.scrollTo({ top: 0 });
   });
+
+  if (done) {
+    return (
+      <div className="bg-cream-2 py-16 lg:py-24">
+        <div className="container-site max-w-xl text-center">
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-success/10 text-success">
+            <Check className="size-8" strokeWidth={3} />
+          </span>
+          <h1 className="mt-6 text-4xl font-extrabold sm:text-5xl">Application received</h1>
+          <p className="mt-4 text-lg text-ink-soft">Thank you for applying. We&apos;ll contact you if you&apos;re shortlisted.</p>
+          <LinkButton href="/" className="mt-8">
+            Back to home
+          </LinkButton>
+        </div>
+      </div>
+    );
+  }
 
   const section = "rounded-3xl bg-white p-6 shadow-soft ring-1 ring-line/60 sm:p-8";
 
@@ -114,7 +130,7 @@ export function ProRegisterForm() {
       <div className="container-site max-w-3xl">
         <p className="text-sm font-bold tracking-wider text-brand uppercase">Pro application</p>
         <h1 className="mt-2 text-4xl font-extrabold sm:text-5xl">Join Ginnara as a cleaning pro</h1>
-        <p className="mt-3 text-ink-soft">Takes about 5 minutes. Already applied? <Link href="/pro/login" className="font-semibold text-brand underline">Sign in</Link></p>
+        <p className="mt-3 text-ink-soft">Takes about 5 minutes. We&apos;ll contact you if you&apos;re shortlisted.</p>
         <form onSubmit={onSubmit} noValidate className="relative mt-8 space-y-6">
           <Honeypot value={hp} onChange={setHp} />
           <section className={section}>
@@ -127,7 +143,6 @@ export function ProRegisterForm() {
               <Input label="Email" type="email" autoComplete="email" error={formState.errors.email?.message} {...register("email")} />
               <Input label="Phone" type="tel" autoComplete="tel" placeholder="07700 900123" error={formState.errors.phone?.message} {...register("phone")} />
               <Input label="Home postcode" className="uppercase" placeholder="SW9 8HQ" hint="We'll show you jobs nearby" error={formState.errors.postcode?.message} {...register("postcode")} />
-              <Input label="Create a password" type="password" autoComplete="new-password" hint="8+ characters, letters & numbers" error={formState.errors.password?.message} {...register("password")} />
             </div>
           </section>
 
@@ -170,7 +185,7 @@ export function ProRegisterForm() {
           )}
           {Object.keys(formState.errors).length > 0 && formState.isSubmitted && <p className="text-sm font-medium text-danger">Please fix the highlighted fields above.</p>}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <DemoNote>Our team reviews every application before you can take jobs.</DemoNote>
+            <DemoNote>Our team reviews every application.</DemoNote>
             <Button type="submit" size="lg" loading={formState.isSubmitting}>
               Submit application
             </Button>
@@ -216,7 +231,6 @@ export function ProLoginForm() {
           Apply now
         </Link>
       </p>
-      <DemoNote className="mt-6">Frontend-only sign-in for demonstration purposes.</DemoNote>
     </AuthLayout>
   );
 }

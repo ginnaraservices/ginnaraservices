@@ -128,7 +128,6 @@ export const proRegisterSchema = z
     qualifications: z.string().trim().min(5, "Tell us about your qualifications or checks"),
     availability: z.array(z.string()).min(1, "Pick at least one day"),
     bio: z.string().trim().min(20, "Write at least 20 characters").max(300),
-    password: passwordField,
     rightToWork: z.boolean().refine((v) => v, "You must confirm your right to work in the UK"),
   });
 export type ProRegisterValues = z.infer<typeof proRegisterSchema>;

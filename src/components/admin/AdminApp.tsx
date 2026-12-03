@@ -25,6 +25,8 @@ import {
   UserCog,
   Users,
   UsersRound,
+  Volume2,
+  VolumeX,
   CalendarX,
   Repeat,
 } from "lucide-react";
@@ -66,6 +68,7 @@ import { ActivityAdmin } from "./ActivityAdmin";
 import { CancellationsAdmin } from "./CancellationsAdmin";
 import { PlansAdmin } from "./PlansAdmin";
 import { EmailsAdmin } from "./EmailsAdmin";
+import { useNotificationSound } from "./useNotificationSound";
 
 export type AdminTab = AdminSection;
 
@@ -141,6 +144,7 @@ function AdminLogin() {
 /* ---------------- Notifications bell ---------------- */
 function Bell_({ onOpen }: { onOpen: (s: AdminSection) => void }) {
   const notifications = useStore("notifications");
+  const sound = useNotificationSound();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const unread = notifications.filter((n) => !n.read).length;
@@ -160,6 +164,9 @@ function Bell_({ onOpen }: { onOpen: (s: AdminSection) => void }) {
           <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} className="absolute top-13 right-0 z-50 w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-line bg-white shadow-lift">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <p className="font-extrabold">Notifications</p>
+              <button type="button" aria-pressed={sound.on} onClick={sound.toggle} className="ml-auto mr-4 flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink">
+                {sound.on ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />} Sound {sound.on ? "on" : "off"}
+              </button>
               <button className="text-xs font-semibold text-brand hover:underline" onClick={() => update("notifications", (xs) => xs.map((n) => ({ ...n, read: true })))}>
                 Mark all read
               </button>

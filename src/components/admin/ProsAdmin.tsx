@@ -17,6 +17,7 @@ import { EXPERIENCE } from "@/components/pro/ProForms";
 import { useStore } from "@/hooks/useStore";
 import { logActivity } from "@/lib/admin";
 import { PRO_SHARE } from "@/lib/pros";
+import { PARTNER_PANEL } from "@/lib/features";
 import { adminAddProAction, adminDeletePersonAction } from "@/lib/actions/admin";
 import { patch, removeWhere, upsertLocal } from "@/lib/storage";
 import { emailField, nameField, phoneField, postcodeField } from "@/lib/validation";
@@ -43,7 +44,7 @@ export function ProsAdmin() {
   const setStatus = (p: Pro, status: Pro["status"]) => {
     patch("pros", (x) => x.id === p.id, { status });
     logActivity("Professionals", status === "approved" ? "Approved professional" : "Rejected professional", p.name);
-    if (status === "approved") success(`${p.name} approved`, "They can now receive bookings.");
+    if (status === "approved") success(`${p.name} approved`, "They can now be assigned to bookings. Call or message them to let them know.");
     else info(`${p.name} rejected`);
   };
 
@@ -113,7 +114,7 @@ export function ProsAdmin() {
         open={!!deleting}
         onClose={() => setDeleting(null)}
         title="Delete professional?"
-        description={`${deleting?.name} and their login will be deleted.`}
+        description={`${deleting?.name} will be removed.`}
         confirmLabel="Delete"
         onConfirm={async () => {
           if (!deleting) return;
@@ -280,7 +281,8 @@ function ProModal({ onClose }: { onClose: () => void }) {
     const res = await adminAddProAction({ ...v, services: svc });
     if (!res.ok) return error("Couldn't add this professional", res.error);
     upsertLocal("pros", res.row);
-    if (res.emailed) success("Professional added", `Approved. We emailed ${v.email} a link to set their password.`);
+    if (!PARTNER_PANEL) success("Professional added", "They can now be assigned to bookings.");
+    else if (res.emailed) success("Professional added", `Approved. We emailed ${v.email} a link to set their password.`);
     else info("Professional added, but the email wasn't sent", "Ask them to use Reset password on the login page.");
     onClose();
   });

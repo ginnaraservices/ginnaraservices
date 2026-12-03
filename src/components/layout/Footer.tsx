@@ -106,7 +106,6 @@ export function Footer() {
                   ["/reviews", "Reviews"],
                   ["/blog", "The mag"],
                   ["/become-a-pro", "Become a pro"],
-                  ["/pro/login", "Pro sign in"],
                 ].map(([h, l]) => (
                   <li key={h}>
                     <Link className={link} href={h}>

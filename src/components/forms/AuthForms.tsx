@@ -100,7 +100,7 @@ export function ForgotPasswordForm() {
             if (err) return resetForm.setError("password", { message: err });
             success("Password updated", "You're signed in with your new password.");
             const role = currentRole();
-            router.push(isStaffRole(role) ? "/admin" : role === "pro" ? "/pro" : "/account");
+            router.push(isStaffRole(role) ? "/admin" : role === "pro" ? "/pro/dashboard" : "/account");
           })}
           className="space-y-5"
         >

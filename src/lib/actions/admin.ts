@@ -10,6 +10,8 @@ import { adminInbox, disabledKinds, emailConfigured, setDisabledKinds } from "@/
 import { EMAIL_KINDS, type EmailLogEntry } from "@/lib/email/kinds";
 import type { BookingSeries, RefundRecord } from "@/types";
 import { FREQ_NAME } from "@/lib/series";
+import { randomUUID } from "node:crypto";
+import { PARTNER_PANEL } from "@/lib/features";
 import { z } from "zod";
 import type { Customer, Pro } from "@/types";
 import { createLogin, deletePerson, sendInvite, tableOf, type PersonKind } from "@/lib/people-server";
@@ -311,16 +313,18 @@ const newPro = z.object({
 async function addPerson<T extends { id: string }>(kind: PersonKind, name: string, email: string, build: (id: string) => T) {
   const admin = await staff();
   if (!admin) return { ok: false as const, error: "Only admins can add people." };
-  const login = await createLogin(email, kind);
+  const db = supabaseAdmin();
+  const noLogin = kind === "pro" && !PARTNER_PANEL;
+  if (noLogin && (await db.from("pros").select("id").eq("data->>email", email).limit(1)).data?.length) return { ok: false as const, error: "A professional with this email already exists." };
+  const login = noLogin ? { id: randomUUID(), isNew: false, link: "" } : await createLogin(email, kind);
   if ("error" in login) return { ok: false as const, error: login.error };
   const row = build(login.id);
-  const db = supabaseAdmin();
   const { error } = await db.from(tableOf(kind)).insert({ id: login.id, data: row });
   if (error) {
     if (login.isNew) await db.auth.admin.deleteUser(login.id);
     return { ok: false as const, error: "We couldn't save the profile. Please try again." };
   }
-  const emailed = await sendInvite(email, name, login.link, kind);
+  const emailed = noLogin || (await sendInvite(email, name, login.link, kind));
   await record(admin, kind === "customer" ? "Added customer" : "Added professional", name, kind === "customer" ? "Customers" : "Professionals");
   return { ok: true as const, row, emailed };
 }

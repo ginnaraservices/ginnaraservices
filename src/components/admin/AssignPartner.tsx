@@ -1,9 +1,9 @@
 "use client";
 
-import { AlertTriangle, Ban, CalendarClock, CheckCircle2, ChevronDown, Clock, MapPin, UserCheck, UserMinus } from "lucide-react";
+import { AlertTriangle, Ban, CalendarClock, CheckCircle2, ChevronDown, Clock, MapPin, MessageCircle, UserCheck, UserMinus } from "lucide-react";
 import { useState } from "react";
 import type { Booking, Pro } from "@/types";
-import { Button } from "@/components/common/Button";
+import { Button, LinkButton } from "@/components/common/Button";
 import { useToast } from "@/components/common/Toast";
 import { Badge, Photo } from "@/components/common/ui";
 import { BookingHistory } from "@/components/booking/BookingHistory";
@@ -12,6 +12,7 @@ import { assignPartnerAction, unassignPartnerAction } from "@/lib/actions/admin"
 import { BUFFER_MINUTES, customerTimes, DAY_END, DAY_START, endTime, fromMinutes, isUrgent, overlappingJobs, partnerChecks, partnerJobs, toMinutes, WEEKDAY } from "@/lib/assign";
 import { POLICY } from "@/lib/policy";
 import { seriesLabel } from "@/lib/series";
+import { whatsappHref } from "@/lib/services";
 import { upsertLocal } from "@/lib/storage";
 import { addDays, cn, formatDate, formatDateTime, fromISODate, toISODate } from "@/lib/utils";
 
@@ -216,6 +217,11 @@ export function AssignPartner({ booking }: { booking: Booking }) {
           <Button onClick={save} loading={busy} disabled={!proId || !selected || selected.check.hard.length > 0 || (proId === booking.proId && time === booking.time)} icon={<UserCheck className="size-4" />}>
             {booking.proId ? (proId !== booking.proId ? "Replace partner" : "Save changes") : "Assign & confirm"}
           </Button>
+          {assigned && (
+            <LinkButton variant="outline" href={whatsappHref(assigned.phone, jobMessage(assigned.name, booking))} target="_blank" rel="noreferrer" icon={<MessageCircle className="size-4" />}>
+              Send job on WhatsApp
+            </LinkButton>
+          )}
           {booking.proId && (
             <Button variant="ghost" onClick={remove} disabled={busy} icon={<UserMinus className="size-4" />}>
               Remove partner
@@ -229,6 +235,16 @@ export function AssignPartner({ booking }: { booking: Booking }) {
     </div>
   );
 }
+
+/** Cleaners have no login for now, so the admin sends them the job */
+const jobMessage = (name: string, b: Booking) =>
+  [
+    `Hi ${name.split(" ")[0]}, you have a Ginnara cleaning job:`,
+    `${b.serviceName} (${b.ref})`,
+    `${formatDate(b.date, { weekday: "long", day: "numeric", month: "long" })}, ${b.time}–${endTime(b)}`,
+    [b.address.unit, b.address.street, b.address.city, b.address.postcode].filter(Boolean).join(", "),
+    "Please reply to confirm.",
+  ].join("\n");
 
 /** A partner's day timeline (with this job placed on it) and their week at a glance */
 function PartnerSchedule({ pro, booking, time, bookings }: { pro: Pro; booking: Booking; time: string; bookings: Booking[] }) {

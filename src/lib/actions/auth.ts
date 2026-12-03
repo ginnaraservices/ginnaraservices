@@ -4,6 +4,7 @@ import { brand, emailProApplication, siteUrl } from "@/lib/email/notify";
 import { sendEmail } from "@/lib/email/send";
 import { confirmEmail, passwordReset } from "@/lib/email/templates";
 import { deletePerson, hasProfile, unknownPassword } from "@/lib/people-server";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { clientIp, HOUR, isBot, withinLimit } from "@/lib/spam";
 import type { AdminRole, AdminUser, Customer, Pro } from "@/types";
@@ -22,16 +23,6 @@ const email = z.string().trim().toLowerCase().email("Enter a valid email");
 async function notify(type: "customer" | "pro", title: string, body: string) {
   const id = uid("ntf");
   await supabaseAdmin().from("notifications").insert({ id, data: { id, type, title, body, createdAt: new Date().toISOString(), read: false, section: type === "pro" ? "pros" : "customers" } });
-}
-
-async function createAuthUser(mail: string, pw: string, accountType: "customer" | "pro") {
-  const { data, error } = await supabaseAdmin().auth.admin.createUser({ email: mail, password: pw, email_confirm: true, user_metadata: { account_type: accountType } });
-  if (error || !data.user) {
-    const msg = error?.message ?? "";
-    if (/already|registered|exists/i.test(msg)) return { error: "An account with this email already exists. Try logging in." };
-    return { error: msg || "We couldn't create your account. Please try again." };
-  }
-  return { id: data.user.id };
 }
 
 /* ---------------------------------------------------------------- customers */
@@ -127,23 +118,23 @@ const proInput = z.object({
   qualifications: z.string().max(1000),
   availability: z.array(z.string()).max(7),
   bio: z.string().max(1000),
-  password,
   avatar: z.string().max(1_500_000).optional(),
   website: z.string().optional(), // honeypot
 });
 
-/** Cleaner application: creates their login and a "pending" profile for the admin to approve. */
+/** Cleaner application: a "pending" profile for the admin to review. No login (see PARTNER_PANEL). */
 export async function registerProAction(input: z.input<typeof proInput>): Promise<Ok | Fail> {
   const parsed = proInput.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check your details.");
   const v = parsed.data;
   if (isBot(v.website)) return fail("We couldn't save your application. Please try again.");
   if (!(await withinLimit(`apply:ip:${await clientIp()}`, 3, HOUR))) return fail("Too many applications from this connection. Please try again in an hour.");
-  const created = await createAuthUser(v.email, v.password, "pro");
-  if ("error" in created) return fail(created.error!);
+  const { data: existing } = await supabaseAdmin().from("pros").select("id").eq("data->>email", v.email).limit(1);
+  if (existing?.length) return fail("We already have an application from this email. We'll contact you if you're shortlisted.");
+  const id = randomUUID(); // a login with this same id can be added later
   const avatar = v.avatar && (v.avatar.startsWith("data:image/") || v.avatar.startsWith("https://")) ? v.avatar : AVATARS[Math.floor(Math.random() * AVATARS.length)];
   const pro: Omit<Pro, "password"> = {
-    id: created.id,
+    id,
     name: v.name,
     email: v.email,
     phone: v.phone,
@@ -160,11 +151,8 @@ export async function registerProAction(input: z.input<typeof proInput>): Promis
     status: "pending",
     createdAt: new Date().toISOString(),
   };
-  const { error } = await supabaseAdmin().from("pros").insert({ id: created.id, data: pro });
-  if (error) {
-    await supabaseAdmin().auth.admin.deleteUser(created.id);
-    return fail("We couldn't save your application. Please try again.");
-  }
+  const { error } = await supabaseAdmin().from("pros").insert({ id, data: pro });
+  if (error) return fail("We couldn't save your application. Please try again.");
   await notify("pro", "New cleaner application", `${pro.name} applied to join (postcode ${pro.postcode}).`);
   emailProApplication(pro);
   return { ok: true };

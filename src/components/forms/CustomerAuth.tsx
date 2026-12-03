@@ -107,7 +107,7 @@ export function GoogleButton({ label, next }: { label: string; next?: string | n
 const GOOGLE_ERRORS: Record<string, string> = {
   google: "We couldn't sign you in with Google. Please try again.",
   cancelled: "Google sign-in was cancelled.",
-  partner: "This email belongs to a cleaner account. Please use the cleaner login.",
+  partner: "This email belongs to a cleaner account. Please use another email to book.",
   admin: "This email belongs to an admin account. Please use the admin login.",
   suspended: "This account has been suspended. Contact support.",
 };
@@ -453,7 +453,7 @@ export function RegisterForm() {
       <p className="text-center text-[17px]">
         At-home professional?{" "}
         <Link href="/pro/register" className="font-medium underline underline-offset-2 hover:text-brand">
-          Sign up here.
+          Apply here.
         </Link>
       </p>
       <p className="mt-8 text-center text-sm text-muted">
