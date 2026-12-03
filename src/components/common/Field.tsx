@@ -36,9 +36,9 @@ export function FieldWrap({ label, error, hint, htmlFor, children, className, op
   );
 }
 
-type InputProps = ComponentProps<"input"> & { label?: string; error?: string; hint?: string; optional?: boolean; wrapClassName?: string; leading?: ReactNode };
+type InputProps = ComponentProps<"input"> & { label?: string; error?: string; hint?: string; optional?: boolean; wrapClassName?: string; leading?: ReactNode; trailing?: ReactNode };
 
-export function Input({ label, error, hint, optional, wrapClassName, className, id, leading, ...rest }: InputProps) {
+export function Input({ label, error, hint, optional, wrapClassName, className, id, leading, trailing, ...rest }: InputProps) {
   const fid = id ?? rest.name;
   return (
     <FieldWrap label={label} error={error} hint={hint} htmlFor={fid} className={wrapClassName} optional={optional}>
@@ -47,9 +47,10 @@ export function Input({ label, error, hint, optional, wrapClassName, className, 
         <input
           id={fid}
           aria-invalid={!!error}
-          className={cn(control, "h-12", leading ? "pl-11" : "", error && "border-danger focus:border-danger focus:ring-danger/10", className)}
+          className={cn(control, "h-12", leading ? "pl-11" : "", trailing ? "pr-12" : "", error && "border-danger focus:border-danger focus:ring-danger/10", className)}
           {...rest}
         />
+        {trailing && <span className="absolute top-1/2 right-1.5 -translate-y-1/2">{trailing}</span>}
       </div>
     </FieldWrap>
   );

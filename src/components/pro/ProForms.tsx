@@ -202,7 +202,7 @@ export function ProLoginForm() {
   const [err, setErr] = useState("");
   const { register, handleSubmit, formState } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
   return (
-    <AuthLayout title="Pro sign in" subtitle="Manage requests, your schedule and earnings." image={IMG.proWindow} quote="“Weekly payouts and jobs near home. It just works.”">
+    <AuthLayout title="Pro sign in" subtitle="Manage requests, your schedule and earnings." image={IMG.proWindow}>
       <form
         noValidate
         className="space-y-5"

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Mail, MailCheck } from "lucide-react";
+import { Check, ArrowLeft, Mail, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -16,18 +16,30 @@ import { exchangeRecoveryCode, sendPasswordReset, updatePassword, verifyRecovery
 import { currentRole, isStaffRole } from "@/lib/storage";
 import { emailField, passwordField } from "@/lib/validation";
 
-export function AuthLayout({ title, subtitle, children, image = IMG.coupleKitchen, quote }: { title: string; subtitle?: ReactNode; children: ReactNode; image?: string; quote?: string }) {
+const PERKS = ["Free cancellation more than 24 hours before", "Nothing to pay when you book", "Move or cancel a clean online"];
+
+/** Shared layout of every account page: form on the left, photo on the right (desktop) */
+export function AuthLayout({ title, subtitle, children, image = IMG.coupleKitchen }: { title: string; subtitle?: ReactNode; children: ReactNode; image?: string }) {
   return (
-    <div className="container-site grid min-h-[calc(100dvh-160px)] items-center gap-10 py-10 lg:grid-cols-2 lg:py-16">
-      <div className="mx-auto w-full max-w-md">
+    <div className="container-site grid gap-10 py-10 lg:grid-cols-2 lg:gap-16 lg:py-14">
+      <div className="mx-auto w-full max-w-md self-center">
         <h1 className="text-4xl font-extrabold">{title}</h1>
         {subtitle && <p className="mt-2 text-ink-soft">{subtitle}</p>}
         <div className="mt-8">{children}</div>
       </div>
-      <div className="relative hidden aspect-[4/5] overflow-hidden rounded-[40px] lg:block">
+      <div className="sticky top-28 hidden h-[min(640px,calc(100dvh-9rem))] min-h-[440px] self-start overflow-hidden rounded-[40px] lg:block">
         <Photo src={image} alt="" fill sizes="600px" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink/70 to-transparent" />
-        <p className="absolute right-8 bottom-8 left-8 font-display text-3xl leading-tight font-extrabold text-white">{quote ?? "“Coming home to a clean flat every Thursday is the best money I spend.”"}</p>
+        <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/25 to-transparent" />
+        <div className="absolute right-10 bottom-10 left-10 text-white">
+          <p className="font-display text-4xl leading-tight font-extrabold">Come home to clean.</p>
+          <ul className="mt-5 space-y-2.5 text-[15px] font-medium">
+            {PERKS.map((t) => (
+              <li key={t} className="flex items-center gap-2.5">
+                <Check className="size-5 shrink-0 text-sun" strokeWidth={3} /> {t}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </div>
   );
@@ -59,7 +71,7 @@ export function ForgotPasswordForm() {
   }, []);
 
   return (
-    <AuthLayout title={stage === "reset" ? "Choose a new password" : "Reset your password"} subtitle={stage === "email" ? "Enter your email and we'll send you a reset link." : undefined} image={IMG.livingFire} quote="“Support sorted my booking in minutes. Lovely people.”">
+    <AuthLayout title={stage === "reset" ? "Choose a new password" : "Reset your password"} subtitle={stage === "email" ? "Enter your email and we'll send you a reset link." : undefined} image={IMG.livingFire}>
       {linkError && <p className="mb-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">{linkError}</p>}
       {stage === "email" && (
         <form
