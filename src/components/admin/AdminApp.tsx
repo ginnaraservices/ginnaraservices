@@ -2,41 +2,14 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  Activity,
-  BarChart3,
-  Bell,
-  CalendarDays,
-  CreditCard,
-  ExternalLink,
-  FileText,
-  Inbox,
-  LayoutDashboard,
-  Lock,
-  Mail,
-  MapPin,
-  Newspaper,
-  PoundSterling,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  Tag,
-  UserCog,
-  Users,
-  UsersRound,
-  Volume2,
-  VolumeX,
-  CalendarX,
-  Repeat,
-} from "lucide-react";
+import { Bell, CalendarDays, CreditCard, ExternalLink, FileText, Inbox, LayoutDashboard, Lock, Mail, PoundSterling, Repeat, Settings, ShieldCheck, UserCog, Users, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/common/Button";
 import { Input } from "@/components/common/Field";
 import { useToast } from "@/components/common/Toast";
-import { Spinner } from "@/components/common/ui";
+import { PillTabs, Spinner } from "@/components/common/ui";
 import { DashboardShell, type NavItem } from "@/components/dashboard/DashboardShell";
 import { LogoMark } from "@/components/layout/Logo";
 import { useHydrated, useSession, useStore } from "@/hooks/useStore";
@@ -48,7 +21,7 @@ import { cn, formatDateTime, initials } from "@/lib/utils";
 import { needsPartner } from "@/lib/assign";
 import { topUpAllSeriesAction } from "@/lib/actions/admin";
 import { Dashboard } from "./Dashboard";
-import { BookingsAdmin } from "./BookingsAdmin";
+import { BookingsAdmin, type BookingFocus } from "./BookingsAdmin";
 import { CustomersAdmin } from "./CustomersAdmin";
 import { ProsAdmin } from "./ProsAdmin";
 import { ServicesAdmin } from "./ServicesAdmin";
@@ -90,11 +63,65 @@ const SECTION_DESCRIPTIONS: Record<AdminSection, string> = {
   content: "Homepage text, FAQs and contact details",
   blog: "Articles on The mag",
   enquiries: "Contact messages, quotes and sign-ups",
-  notifications: "Alerts and message templates",
+  notifications: "New bookings, enquiries and sign-ups",
   admins: "Who can access this panel",
   settings: "Business and system settings",
   activity: "Audit trail of admin actions",
 };
+
+const MENU: { label: string; icon: NavItem<AdminSection>["icon"]; pages: { key: AdminSection; label: string }[] }[] = [
+  { label: "Dashboard", icon: LayoutDashboard, pages: [{ key: "dashboard", label: "Dashboard" }] },
+  {
+    label: "Bookings",
+    icon: CalendarDays,
+    pages: [
+      { key: "bookings", label: "All bookings" },
+      { key: "plans", label: "Regular plans" },
+      { key: "cancellations", label: "Cancellations & refunds" },
+    ],
+  },
+  { label: "Customers", icon: Users, pages: [{ key: "customers", label: "Customers" }] },
+  { label: "Cleaners", icon: UserCog, pages: [{ key: "pros", label: "Cleaners" }] },
+  { label: "Enquiries", icon: Inbox, pages: [{ key: "enquiries", label: "Enquiries" }] },
+  {
+    label: "Payments",
+    icon: CreditCard,
+    pages: [
+      { key: "payments", label: "Payments" },
+      { key: "reports", label: "Reports" },
+    ],
+  },
+  {
+    label: "Prices",
+    icon: PoundSterling,
+    pages: [
+      { key: "pricing", label: "Prices & extras" },
+      { key: "coupons", label: "Discount codes" },
+    ],
+  },
+  {
+    label: "Website",
+    icon: FileText,
+    pages: [
+      { key: "content", label: "Pages" },
+      { key: "services", label: "Services" },
+      { key: "locations", label: "Locations" },
+      { key: "blog", label: "Blog" },
+      { key: "reviews", label: "Reviews" },
+    ],
+  },
+  {
+    label: "Settings",
+    icon: Settings,
+    pages: [
+      { key: "settings", label: "Settings" },
+      { key: "emails", label: "Emails" },
+      { key: "notifications", label: "Notifications" },
+      { key: "admins", label: "Admin users" },
+      { key: "activity", label: "Activity log" },
+    ],
+  },
+];
 
 /* ---------------- Login ---------------- */
 function AdminLogin() {
@@ -108,7 +135,7 @@ function AdminLogin() {
           <LogoMark className="h-16 w-auto" />
           <div>
             <p className="font-display text-xl leading-tight font-extrabold">Ginnara Admin</p>
-            <p className="text-sm text-muted">Marketplace Management</p>
+            <p className="text-sm text-muted">Manage your business</p>
           </div>
         </div>
         <h1 className="mt-7 flex items-center gap-2 text-2xl font-extrabold">
@@ -132,7 +159,7 @@ function AdminLogin() {
             Sign in
           </Button>
         </form>
-        <p className="mt-6 text-center text-xs text-muted">Admin access only. Accounts are created by the owner in Admin users &amp; roles.</p>
+        <p className="mt-6 text-center text-xs text-muted">Admin access only. Accounts are created by the owner in Settings → Admin users.</p>
         <Link href="/" className="mt-4 block text-center text-sm font-semibold text-ink-soft hover:text-ink">
           ← Back to website
         </Link>
@@ -220,6 +247,7 @@ export function AdminApp() {
   const contacts = useStore("contacts");
   const notifications = useStore("notifications");
   const [tab, setTabState] = useState<AdminSection>("dashboard");
+  const [focus, setFocus] = useState<BookingFocus>();
   const { info } = useToast();
   const me = admins.find((a) => a.id === session.adminId && a.active);
 
@@ -238,8 +266,9 @@ export function AdminApp() {
   useEffect(() => {
     if (meId) void topUpAllSeriesAction();
   }, [meId]);
-  const setTab = (t: AdminSection) => {
+  const setTab = (t: AdminSection, open?: BookingFocus) => {
     setTabState(t);
+    setFocus(open);
     history.replaceState(null, "", `#${t}`);
     window.scrollTo({ top: 0 });
   };
@@ -247,36 +276,30 @@ export function AdminApp() {
   if (!hydrated) return <Spinner label="Loading admin" />;
   if (!me) return <AdminLogin />;
 
-  const all: (NavItem<AdminSection> & { group: string })[] = [
-    { group: "Main menu", key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { group: "Main menu", key: "bookings", label: "Bookings", icon: CalendarDays, badge: bookings.filter(needsPartner).length },
-    { group: "Main menu", key: "cancellations", label: "Cancellations & refunds", icon: CalendarX, badge: bookings.filter((b) => b.refund?.status === "pending" || b.refund?.status === "failed").length },
-    { group: "Main menu", key: "plans", label: "Regular plans", icon: Repeat },
-    { group: "Main menu", key: "customers", label: "Customers", icon: Users },
-    { group: "Main menu", key: "pros", label: "Professionals", icon: UserCog, badge: pros.filter((p) => p.status === "pending").length },
-    { group: "Main menu", key: "services", label: "Services & Categories", icon: Sparkles },
-    { group: "Main menu", key: "locations", label: "Locations", icon: MapPin },
-    { group: "Business management", key: "pricing", label: "Pricing & Packages", icon: PoundSterling },
-    { group: "Business management", key: "coupons", label: "Coupons & Discounts", icon: Tag },
-    { group: "Business management", key: "payments", label: "Payments & Transactions", icon: CreditCard },
-    { group: "Business management", key: "reviews", label: "Reviews & Ratings", icon: Star, badge: reviews.filter((r) => !r.published).length },
-    { group: "Business management", key: "reports", label: "Reports & Analytics", icon: BarChart3 },
-    { group: "Website management", key: "content", label: "Pages & Content", icon: FileText },
-    { group: "Website management", key: "blog", label: "Blog Management", icon: Newspaper },
-    { group: "Website management", key: "enquiries", label: "Enquiries & Support", icon: Inbox, badge: contacts.filter((c) => c.status === "new").length },
-    { group: "Website management", key: "notifications", label: "Notifications", icon: Bell, badge: notifications.filter((n) => !n.read).length },
-    { group: "Website management", key: "emails", label: "Emails", icon: Mail },
-    { group: "System", key: "admins", label: "Admin Users & Roles", icon: UsersRound },
-    { group: "System", key: "settings", label: "Settings", icon: Settings },
-    { group: "System", key: "activity", label: "Activity Logs", icon: Activity },
-  ];
-  const nav = all.filter((n) => canAccess(me.role, n.key));
+  const badges: Partial<Record<AdminSection, number>> = {
+    bookings: bookings.filter(needsPartner).length,
+    cancellations: bookings.filter((b) => b.refund?.status === "pending" || b.refund?.status === "failed").length,
+    pros: pros.filter((p) => p.status === "pending").length,
+    reviews: reviews.filter((r) => !r.published).length,
+    enquiries: contacts.filter((c) => c.status === "new").length,
+    notifications: notifications.filter((n) => !n.read).length,
+  };
   const active = canAccess(me.role, tab) ? tab : "dashboard";
+  // Each menu item opens its first page; the other pages of the group are tabs at the top
+  const groups = MENU.map((g) => ({ ...g, pages: g.pages.filter((p) => canAccess(me.role, p.key)) })).filter((g) => g.pages.length);
+  const group = groups.find((g) => g.pages.some((p) => p.key === active)) ?? groups[0];
+  const nav: NavItem<AdminSection>[] = groups.map((g) => ({
+    key: g.pages[0].key,
+    label: g.pages.length === 1 ? g.pages[0].label : g.label,
+    icon: g.icon,
+    // Unread notifications already show on the bell
+    badge: g.pages.reduce((n, p) => n + (p.key === "notifications" ? 0 : (badges[p.key] ?? 0)), 0),
+  }));
 
   return (
     <DashboardShell
       nav={nav}
-      active={active}
+      active={group.pages[0].key}
       onChange={setTab}
       title=""
       subtitle={SECTION_DESCRIPTIONS[active]}
@@ -287,7 +310,7 @@ export function AdminApp() {
           </span>
           <span className="min-w-0">
             <span className="block font-display text-[17px] leading-tight font-extrabold text-white">Ginnara Admin</span>
-            <span className="block text-xs text-white/60">Marketplace Management</span>
+            <span className="block text-xs text-white/60">Manage your business</span>
           </span>
         </Link>
       }
@@ -311,8 +334,9 @@ export function AdminApp() {
         </>
       }
     >
-      {active === "dashboard" && <Dashboard onTab={setTab} role={me.role} />}
-      {active === "bookings" && <BookingsAdmin />}
+      {group.pages.length > 1 && <PillTabs className="mb-5" value={active} onChange={setTab} tabs={group.pages.map((p) => ({ value: p.key, label: p.label, count: badges[p.key] || undefined }))} />}
+      {active === "dashboard" && <Dashboard go={setTab} role={me.role} />}
+      {active === "bookings" && <BookingsAdmin focus={focus} />}
       {active === "cancellations" && <CancellationsAdmin />}
       {active === "plans" && <PlansAdmin />}
       {active === "emails" && <EmailsAdmin />}

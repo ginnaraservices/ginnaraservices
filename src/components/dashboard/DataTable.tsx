@@ -67,9 +67,10 @@ export function DataTable<T>({ rows, columns, rowKey, searchText, searchPlacehol
         <EmptyState title={q ? "No results" : emptyTitle} description={q ? `Nothing matches “${q}”.` : undefined} />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-2xl border border-line">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-cream-2 text-xs tracking-wide text-muted uppercase">
+          {/* Below md every row is a card: header text comes from data-label */}
+          <div className="md:overflow-x-auto md:rounded-2xl md:border md:border-line">
+            <table className="w-full text-left text-sm max-md:block md:min-w-[720px]">
+              <thead className="bg-cream-2 text-xs tracking-wide text-muted uppercase max-md:hidden">
                 <tr>
                   {columns.map((c) => (
                     <th key={c.key} className={cn("px-4 py-3 font-semibold", c.className)}>
@@ -88,11 +89,20 @@ export function DataTable<T>({ rows, columns, rowKey, searchText, searchPlacehol
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line bg-white">
+              <tbody className="bg-white max-md:block max-md:space-y-3 md:divide-y md:divide-line">
                 {slice.map((r) => (
-                  <tr key={rowKey(r)} className="transition hover:bg-cream-2/60">
-                    {columns.map((c) => (
-                      <td key={c.key} className={cn("px-4 py-3 align-middle", c.className)}>
+                  <tr key={rowKey(r)} className="transition max-md:block max-md:rounded-2xl max-md:border max-md:border-line max-md:py-2 md:hover:bg-cream-2/60">
+                    {columns.map((c, i) => (
+                      <td
+                        key={c.key}
+                        data-label={c.header}
+                        className={cn(
+                          "px-4 align-middle max-md:flex max-md:items-center max-md:justify-between max-md:gap-4 max-md:py-1.5 max-md:empty:hidden md:py-3",
+                          i > 0 && c.header && "max-md:text-right max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted max-md:before:content-[attr(data-label)]",
+                          !c.header && "max-md:justify-end",
+                          c.className,
+                        )}
+                      >
                         {c.render(r)}
                       </td>
                     ))}

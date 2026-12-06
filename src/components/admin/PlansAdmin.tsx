@@ -80,7 +80,7 @@ export function PlansAdmin() {
                         <Badge tone={p.active ? "success" : "neutral"}>{p.active ? "Active" : "Cancelled"}</Badge>
                       </p>
                       <p className="text-sm text-ink-soft">
-                        {p.template.customer.name} · {p.template.address.postcode} · {formatDate(p.anchorDate, { weekday: "long" })}s at {p.time} · {regular ? `regular partner ${regular.name}` : "no regular partner"}
+                        {p.template.customer.name} · {p.template.address.postcode} · {formatDate(p.anchorDate, { weekday: "long" })}s at {p.time} · {regular ? `regular cleaner ${regular.name}` : "no regular cleaner"}
                       </p>
                       <p className="mt-1 text-xs text-muted">
                         {p.id} · started {formatDate(p.createdAt.slice(0, 10))} · {upcoming.length} upcoming · {visits.filter((b) => b.status === "completed").length} completed · {single} cancelled individually · {byPlan} cancelled with the plan
@@ -114,7 +114,7 @@ export function PlansAdmin() {
                             <th className="px-3 py-2">Payment</th>
                             <th className="px-3 py-2">Refund</th>
                             <th className="px-3 py-2">Cancelled</th>
-                            <th className="px-3 py-2">Partner</th>
+                            <th className="px-3 py-2">Cleaner</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-line">

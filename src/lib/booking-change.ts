@@ -54,7 +54,7 @@ export async function applyChange(ref: string, expectedUpdated: string | null, b
   });
   if (!error) return { ok: true };
   const m = error.message ?? "";
-  if (m.includes("partner_busy")) return { ok: false, code: "partner_busy", message: "This partner already has a job at that time." };
+  if (m.includes("partner_busy")) return { ok: false, code: "partner_busy", message: "This cleaner already has a job at that time." };
   if (m.includes("booking_changed")) return { ok: false, code: "booking_changed", message: "This booking was just changed by someone else. Please refresh and try again." };
   if (m.includes("booking_not_found")) return { ok: false, code: "booking_not_found", message: "Booking not found." };
   if (m.includes("apply_booking_change")) return { ok: false, code: "error", message: "The database update for rescheduling hasn't been installed yet (run migration 0004)." };

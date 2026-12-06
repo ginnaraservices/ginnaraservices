@@ -95,6 +95,8 @@ export type CancelOpts = {
   reason?: string;
   /** Admin only: refund everything regardless of timing (e.g. cancelled by us) */
   fullRefund?: boolean;
+  /** Admin only: also allow cleans that have started or finished (e.g. the cleaner didn't turn up) */
+  afterStart?: boolean;
   /** Reject unless the booking belongs to this customer */
   customerId?: string;
   /** Reject unless the booking belongs to this repeat plan */
@@ -106,6 +108,7 @@ function check(b: Booking | undefined, opts: CancelOpts): Fail | null {
   if (opts.customerId && b.customerId !== opts.customerId) return fail("forbidden", OTHER_ACCOUNT);
   if (opts.seriesId && b.series?.id !== opts.seriesId) return fail("forbidden", "This cleaning isn't part of that plan.");
   if (b.status === "cancelled") return fail("already_cancelled", "This booking is already cancelled.");
+  if (opts.afterStart) return null;
   if (b.status === "completed") return fail("not_cancellable", "Completed cleanings can't be cancelled.");
   if (hoursUntil(b) <= 0) return fail("started", "This cleaning has already started, so it can't be cancelled online. Please contact support.");
   return null;
@@ -163,6 +166,13 @@ export async function cancelOne(ref: string, actor: Actor, opts: CancelOpts = {}
     const bad = check(row?.booking, opts);
     if (bad) return bad;
     const b = row!.booking;
+    let updatedAt = row!.updatedAt;
+    if (b.status === "completed") {
+      // The database only cancels open bookings, so reopen this one first
+      const { data: open } = await supabaseAdmin().from("bookings").update({ data: { ...b, status: "confirmed" } }).eq("id", ref).eq("updated_at", updatedAt).select("updated_at");
+      if (!open?.length) continue;
+      updatedAt = open[0].updated_at as string;
+    }
     const s = settle(b, { fullRefund: opts.fullRefund });
     const now = new Date().toISOString();
     const type: CancellationType = opts.type ?? (b.series ? "single_visit" : "one_off");
@@ -212,7 +222,7 @@ export async function cancelOne(ref: string, actor: Actor, opts: CancelOpts = {}
     };
     const { error } = await supabaseAdmin().rpc("cancel_booking", {
       p_ref: ref,
-      p_expected_updated: row!.updatedAt,
+      p_expected_updated: updatedAt,
       p_data: booking,
       p_event: { prev_pro_id: b.proId ?? null, partner_outcome: b.proId ? "removed" : "none", reason: reason ?? null, actor_id: actor.id, actor_role: actor.staffRole ?? actor.role, actor_name: actor.name, details },
       p_refund:

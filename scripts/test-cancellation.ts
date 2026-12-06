@@ -7,12 +7,18 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
-import type { Booking, BookingSeries } from "@/types";
+import type { Booking, BookingSeries, Service } from "@/types";
 import { refundPctFor, endTime, settle } from "@/lib/policy";
 import { cancelOne, completeFinished, cancelPlan, previewPlan, setRefundStatus, type Actor } from "@/lib/cancellation-server";
+import { createBookingFor, rescheduleFor } from "@/lib/booking-server";
+import { readBooking } from "@/lib/booking-change";
+import { emptyDraft } from "@/lib/bookings";
+import { defaultOptions } from "@/lib/pricing";
 import { topUpSeries } from "@/lib/series-server";
 
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
+// Tests never send real emails
+delete process.env.RESEND_API_KEY;
 let failures = 0;
 function check(label: string, pass: boolean, detail = "") {
   if (!pass) failures++;
@@ -232,16 +238,57 @@ async function part2() {
     check("no cleaner / still running / future / other customer stay confirmed", (await Promise.all([noCleaner, running, future, othersClean].map(get))).every((b) => b.status === "confirmed"));
     check("running it again changes nothing", (await completeFinished({ customerId: custId })) === 0);
     check("end time 10:30 + 2.5h = 13:00, 22:00 + 3h = 01:00", endTime("10:30", 2.5) === "13:00" && endTime("22:00", 3) === "01:00");
+
+    // Admin: cancel and refund a clean after it started (cleaner didn't turn up)
+    const boss: Actor = { id: "qa-admin", role: "admin", name: "QA Admin", staffRole: "owner" };
+    const missed = await make(-1, { ...paid, status: "completed" });
+    check("customer still can't cancel a finished clean", !(await cancelOne(missed, me, { customerId: custId })).ok && (await get(missed)).status === "completed");
+    const late = await cancelOne(missed, boss, { fullRefund: true, afterStart: true, reason: "Cleaner didn't turn up" });
+    const lateRf = await refundsFor(missed);
+    check("admin refunds a finished clean in full", late.ok && (await get(missed)).status === "cancelled" && lateRf.length === 1 && lateRf[0].amount_pence === 4000);
+    check("…but only once", !(await cancelOne(missed, boss, { fullRefund: true, afterStart: true })).ok && (await refundsFor(missed)).length === 1);
+    const nobodyHome = await make(-1, paid);
+    await cancelOne(nobodyHome, boss, { afterStart: true, reason: "Nobody home" });
+    check("admin cancels a started clean without a refund", (await get(nobodyHome)).refund?.feePence === 4000 && (await refundsFor(nobodyHome)).length === 0);
+
+    // Admin: phone booking for a customer
+    const profile = { id: custId, name: "QA Customer", firstName: "QA", lastName: "Customer", email: "qa@example.com", phone: "07700 900000", password: "", addresses: [], createdAt: new Date().toISOString(), marketing: false, smsReminders: true, status: "active" };
+    await db.from("customers").upsert({ id: custId, data: profile });
+    const svc = ((await db.from("services").select("data")).data ?? []).map((r) => r.data as Service).find((x) => x.active && x.kind === "cleaning" && x.bookingMode !== "quote" && !x.packages?.length && x.allowsFrequency)!;
+    const soon = ukAhead(6);
+    const draft = { ...emptyDraft(), serviceSlug: svc.slug, address, options: { ...defaultOptions(svc), frequency: "once" as const }, ...soon, equipmentConfirmed: true };
+    const online = await createBookingFor(custId, draft);
+    check("online booking 6h ahead is refused", !online.ok);
+    const phone = await createBookingFor(custId, draft, true);
+    if (phone.ok) refs.push(phone.booking.ref);
+    check("phone booking 6h ahead is saved with the real price", phone.ok && phone.booking.customerId === custId && phone.booking.pricing.total > 0 && (await get(phone.booking.ref)).status === "pending", phone.ok ? "" : phone.error);
+    check("phone booking in the past is refused", !(await createBookingFor(custId, { ...draft, date: "2026-01-05" }, true)).ok);
+    check("phone booking outside the covered areas is refused", !(await createBookingFor(custId, { ...draft, address: { ...address, postcode: "AB10 1AB" } }, true)).ok);
+
+    // Admin: move a booking inside the customer's 24h limit
+    if (phone.ok) {
+      const ref = phone.booking.ref;
+      const read = async () => (await readBooking(ref))!;
+      const moved = await rescheduleFor(await read(), ukAhead(80).date, "11:00", "Customer phoned", "one", { id: "qa-admin", role: "owner", name: "QA Admin" });
+      const after = await get(ref);
+      check("admin moves a booking 6h before it starts", moved.ok && after.time === "11:00" && after.date === ukAhead(80).date && after.pricing.total === phone.booking.pricing.total, moved.ok ? "" : moved.error);
+      const log = (await db.from("booking_events").select("kind, actor_role").eq("booking_ref", ref)).data ?? [];
+      check("the history says an admin moved it", log.some((e) => e.kind === "rescheduled" && e.actor_role === "owner"));
+      check("moving to the same time is refused", !(await rescheduleFor(await read(), after.date, "11:00", "", "one", boss)).ok);
+      await cancelOne(ref, boss, {});
+      check("a cancelled booking can't be moved", !(await rescheduleFor(await read(), after.date, "12:00", "", "one", boss)).ok);
+    }
   } finally {
     await db.from("bookings").delete().in("id", refs);
     if (seriesIds.length) await db.from("booking_series").delete().in("id", seriesIds);
     await db.from("partner_notices").delete().eq("pro_id", proId);
+    await db.from("customers").delete().eq("id", custId);
     for (const id of [custId, otherId, proId]) {
       await db.from("profiles").delete().eq("id", id);
       await db.auth.admin.deleteUser(id);
     }
     const { data: notes } = await db.from("notifications").select("id, data");
-    const qa = (notes ?? []).filter((x) => /QA Customer|ser-QA/.test(JSON.stringify(x.data))).map((x) => x.id);
+    const qa = (notes ?? []).filter((x) => /QA Customer|QA Admin|ser-QA/.test(JSON.stringify(x.data))).map((x) => x.id);
     if (qa.length) await db.from("notifications").delete().in("id", qa);
   }
 }

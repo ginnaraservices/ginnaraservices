@@ -18,7 +18,7 @@ import { addDays, cn, formatDate, formatDateTime, fromISODate, toISODate } from 
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** Admin panel inside a booking: pick one of the customer's times, then a partner (with their schedule). */
+/** Admin panel inside a booking: pick one of the customer's times, then a cleaner (with their schedule). */
 export function AssignPartner({ booking }: { booking: Booking }) {
   const pros = useStore("pros");
   const bookings = useStore("bookings");
@@ -54,7 +54,7 @@ export function AssignPartner({ booking }: { booking: Booking }) {
   }
 
   const save = async () => {
-    if (!proId) return error("Choose a partner");
+    if (!proId) return error("Choose a cleaner");
     setBusy(true);
     const res = await assignPartnerAction(booking.ref, proId, time, alsoFuture && laterVisits > 0);
     setBusy(false);
@@ -62,10 +62,10 @@ export function AssignPartner({ booking }: { booking: Booking }) {
     upsertLocal("bookings", res.booking);
     res.others?.forEach((x) => upsertLocal("bookings", x));
     success(
-      "Partner assigned",
-      `${pros.find((p) => p.id === proId)?.name} · ${formatDate(booking.date)} at ${time}${res.others?.length ? ` + ${res.others.length} later visit(s)` : ""}. The customer can now see their partner.`,
+      "Cleaner assigned",
+      `${pros.find((p) => p.id === proId)?.name} · ${formatDate(booking.date)} at ${time}${res.others?.length ? ` + ${res.others.length} later visit(s)` : ""}. The customer can now see their cleaner.`,
     );
-    if (res.skipped?.length) info(`${res.skipped.length} later visit(s) not assigned`, `Partner not free: ${res.skipped.slice(0, 3).join(" · ")}${res.skipped.length > 3 ? " …" : ""}`);
+    if (res.skipped?.length) info(`${res.skipped.length} later visit(s) not assigned`, `Cleaner not free: ${res.skipped.slice(0, 3).join(" · ")}${res.skipped.length > 3 ? " …" : ""}`);
     if (res.warnings.length) info("Heads up", res.warnings.join("; "));
   };
 
@@ -73,10 +73,10 @@ export function AssignPartner({ booking }: { booking: Booking }) {
     setBusy(true);
     const res = await unassignPartnerAction(booking.ref);
     setBusy(false);
-    if (!res.ok) return error("Couldn't remove partner", res.error);
+    if (!res.ok) return error("Couldn't remove cleaner", res.error);
     upsertLocal("bookings", res.booking);
     setProId("");
-    success("Partner removed", "The booking is back in the Needs partner queue.");
+    success("Cleaner removed", "The booking is back in the Needs a cleaner queue.");
   };
 
   return (
@@ -84,7 +84,7 @@ export function AssignPartner({ booking }: { booking: Booking }) {
       <section className={cn("rounded-3xl border-2 p-5", booking.proId ? "border-line" : isUrgent(booking) ? "border-danger" : "border-sun")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex flex-wrap items-center gap-2 text-lg font-extrabold">
-            <UserCheck className="size-5 text-brand" /> {booking.proId ? "Partner" : "Assign a partner"}
+            <UserCheck className="size-5 text-brand" /> {booking.proId ? "Cleaner" : "Assign a cleaner"}
             {booking.series && <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-bold text-brand">{seriesLabel(booking)}</span>}
           </h3>
           {booking.proId ? (
@@ -92,14 +92,14 @@ export function AssignPartner({ booking }: { booking: Booking }) {
           ) : isUrgent(booking) ? (
             <Badge tone="danger">Urgent — starts within {POLICY.confirmWithinHours}h</Badge>
           ) : (
-            <Badge tone="warning">Needs partner · booked {formatDateTime(booking.createdAt)}</Badge>
+            <Badge tone="warning">Needs a cleaner · booked {formatDateTime(booking.createdAt)}</Badge>
           )}
         </div>
 
         {booking.rescheduledFrom && (
           <div className="mt-3 rounded-2xl bg-sun/20 px-4 py-3 text-sm">
             <p className="flex items-center gap-2 font-semibold">
-              <CalendarClock className="size-4" /> Rescheduled by the customer{booking.rescheduleCount && booking.rescheduleCount > 1 ? ` (${booking.rescheduleCount} times)` : ""}
+              <CalendarClock className="size-4" /> Rescheduled{booking.rescheduleCount && booking.rescheduleCount > 1 ? ` (${booking.rescheduleCount} times)` : ""}
             </p>
             <p className="mt-0.5 text-ink-soft">
               From {formatDate(booking.rescheduledFrom.date, { weekday: "short", day: "numeric", month: "short" })} {booking.rescheduledFrom.time} to{" "}
@@ -129,9 +129,9 @@ export function AssignPartner({ booking }: { booking: Booking }) {
         </div>
         {times.length > 1 && <p className="mt-1.5 text-xs text-muted">The customer said they can do any of these times.</p>}
 
-        <p className="mt-5 mb-2 text-sm font-bold">2. Partner</p>
+        <p className="mt-5 mb-2 text-sm font-bold">2. Cleaner</p>
         {candidates.length === 0 ? (
-          <p className="rounded-2xl bg-cream-2 px-4 py-3 text-sm text-ink-soft">No approved partners yet. Approve applications in Professionals first.</p>
+          <p className="rounded-2xl bg-cream-2 px-4 py-3 text-sm text-ink-soft">No approved cleaners yet. Approve applications in Cleaners first.</p>
         ) : (
           <ul className="space-y-2">
             {candidates.map(({ pro, check, dayJobs }) => {
@@ -199,7 +199,7 @@ export function AssignPartner({ booking }: { booking: Booking }) {
 
         {selected && selected.check.soft.length > 0 && (
           <p className="mt-3 flex items-start gap-2 rounded-2xl bg-sun/20 px-4 py-3 text-sm">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[#7a5500]" /> {selected.pro.name}: {selected.check.soft.join("; ")}. You can still assign — check with the partner first.
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[#7a5500]" /> {selected.pro.name}: {selected.check.soft.join("; ")}. You can still assign — check with the cleaner first.
           </p>
         )}
 
@@ -207,15 +207,15 @@ export function AssignPartner({ booking }: { booking: Booking }) {
           <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-cream-2 px-4 py-3 text-sm">
             <input type="checkbox" checked={alsoFuture} onChange={(e) => setAlsoFuture(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-brand)]" />
             <span>
-              <span className="font-semibold">Make them the regular partner for this {seriesLabel(booking).split(" · ")[0].toLowerCase()} booking</span>
-              <span className="block text-ink-soft">Also assigns the {laterVisits} later visit(s) they&apos;re free for, and future visits created later. Visits they&apos;re busy for stay in “Needs partner”.</span>
+              <span className="font-semibold">Make them the regular cleaner for this {seriesLabel(booking).split(" · ")[0].toLowerCase()} booking</span>
+              <span className="block text-ink-soft">Also assigns the {laterVisits} later visit(s) they&apos;re free for, and future visits created later. Visits they&apos;re busy for stay in “Needs a cleaner”.</span>
             </span>
           </label>
         )}
 
         <div className="mt-5 flex flex-wrap gap-2">
           <Button onClick={save} loading={busy} disabled={!proId || !selected || selected.check.hard.length > 0 || (proId === booking.proId && time === booking.time)} icon={<UserCheck className="size-4" />}>
-            {booking.proId ? (proId !== booking.proId ? "Replace partner" : "Save changes") : "Assign & confirm"}
+            {booking.proId ? (proId !== booking.proId ? "Replace cleaner" : "Save changes") : "Assign & confirm"}
           </Button>
           {assigned && (
             <LinkButton variant="outline" href={whatsappHref(assigned.phone, jobMessage(assigned.name, booking))} target="_blank" rel="noreferrer" icon={<MessageCircle className="size-4" />}>
@@ -224,11 +224,11 @@ export function AssignPartner({ booking }: { booking: Booking }) {
           )}
           {booking.proId && (
             <Button variant="ghost" onClick={remove} disabled={busy} icon={<UserMinus className="size-4" />}>
-              Remove partner
+              Remove cleaner
             </Button>
           )}
         </div>
-        <p className="mt-2 text-xs text-muted">Partners who are busy, have blocked the day or don&apos;t offer this service can&apos;t be selected. Availability is checked again on the server when you save.</p>
+        <p className="mt-2 text-xs text-muted">Cleaners who are busy, have blocked the day or don&apos;t offer this service can&apos;t be selected. Availability is checked again on the server when you save.</p>
       </section>
 
       <BookingHistory bookingRef={booking.ref} version={version} pros={pros} audience="admin" />
@@ -246,7 +246,7 @@ const jobMessage = (name: string, b: Booking) =>
     "Please reply to confirm.",
   ].join("\n");
 
-/** A partner's day timeline (with this job placed on it) and their week at a glance */
+/** A cleaner's day timeline (with this job placed on it) and their week at a glance */
 function PartnerSchedule({ pro, booking, time, bookings }: { pro: Pro; booking: Booking; time: string; bookings: Booking[] }) {
   const jobs = partnerJobs(pro.id, booking.date, bookings, booking.ref);
   const clash = new Set(overlappingJobs(pro.id, booking, time, bookings).map((j) => j.ref));

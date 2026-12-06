@@ -188,7 +188,7 @@ export function cancelled(b: Booking, brand: Brand, planContinues?: { next?: Boo
         ? note(
             c?.feeUncollected
               ? `A cancellation fee of <strong>${pence(r.feePence)}</strong> applies under our policy. Your last payment didn't go through, so our team will be in touch.`
-              : `Because the booking was cancelled ${c && c.hoursBefore < 4 ? "less than 4 hours" : "less than 24 hours"} before the start, a cancellation fee of <strong>${pence(r.feePence)}</strong> applies under our cancellation policy${r.amountPence === 0 && c && c.hoursBefore < 4 ? " and no refund is due" : ""}.`,
+              : `Because the booking was cancelled ${c && c.hoursBefore <= 0 ? "after its start time" : `${c && c.hoursBefore < 4 ? "less than 4 hours" : "less than 24 hours"} before the start`}, a cancellation fee of <strong>${pence(r.feePence)}</strong> applies under our cancellation policy${r.amountPence === 0 && c && c.hoursBefore < 4 ? " and no refund is due" : ""}.`,
             "warn",
           )
         : note("You haven't been charged anything for this booking.", "ok");
@@ -413,7 +413,7 @@ export function adminProApplication(pro: Pick<Pro, "id" | "name" | "email" | "ph
   return adminEmail(
     `admin_pro_application:${pro.id}`,
     "admin_pro_application",
-    `New partner application — ${pro.name}`,
+    `New cleaner application — ${pro.name}`,
     [
       ["Name", pro.name],
       ["Email", pro.email],

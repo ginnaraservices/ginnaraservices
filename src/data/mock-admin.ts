@@ -1,4 +1,4 @@
-import type { ActivityEntry, AdminUser, AppNotification, ContactMessage, Location, MessageTemplate, ServiceCategory, ServicePackage } from "@/types";
+import type { ActivityEntry, AdminUser, AppNotification, ContactMessage, Location, ServiceCategory, ServicePackage } from "@/types";
 import { CITIES } from "./mock-cities";
 
 const ago = (mins: number) => new Date(Date.now() - mins * 60000).toISOString();
@@ -47,14 +47,6 @@ export const SEED_NOTIFICATIONS: AppNotification[] = [
   { id: "ntf-3", type: "enquiry", title: "New quote request", body: "An office in Shoreditch asked for a weekly cleaning quote.", createdAt: ago(240), read: false, section: "enquiries" },
   { id: "ntf-4", type: "review", title: "Review awaiting approval", body: "A 3★ review for Residential Cleaning needs moderation.", createdAt: ago(60 * 20), read: true, section: "reviews" },
   { id: "ntf-5", type: "payment", title: "Payment received", body: "£80.53 received for booking GN-C4FU7L.", createdAt: ago(60 * 30), read: true, section: "payments" },
-];
-
-export const SEED_TEMPLATES: MessageTemplate[] = [
-  { id: "tpl-confirm", name: "Booking confirmation", channel: "email", trigger: "Booking created", subject: "Your Ginnara cleaning is booked — {{ref}}", body: "Hi {{name}},\n\nThanks for booking {{service}} on {{date}} at {{time}}. Your reference is {{ref}}.\n\nNeed help? Call +44 7346 739006 or reply to this email.\n\nGinnara Cleaning Service", active: true },
-  { id: "tpl-reminder", name: "Day-before reminder", channel: "sms", trigger: "24h before booking", subject: "", body: "Ginnara: reminder — your {{service}} is tomorrow at {{time}}. Reply HELP or call +44 7346 739006.", active: true },
-  { id: "tpl-assigned", name: "Cleaner assigned", channel: "email", trigger: "Professional assigned", subject: "Meet your cleaner for {{ref}}", body: "Hi {{name}},\n\n{{pro}} will be cleaning for you on {{date}}. They're fully vetted and insured.\n\nGinnara Cleaning Service", active: true },
-  { id: "tpl-cancel", name: "Booking cancelled", channel: "email", trigger: "Booking cancelled", subject: "Your booking {{ref}} has been cancelled", body: "Hi {{name}},\n\nYour booking {{ref}} has been cancelled. If this was a mistake, rebook any time at www.ginnaracleaning.com.", active: true },
-  { id: "tpl-review", name: "Review request", channel: "email", trigger: "Booking completed", subject: "How was your clean?", body: "Hi {{name}},\n\nWe'd love to hear how {{pro}} did. Leave a quick review in your account.", active: false },
 ];
 
 export const SEED_ENQUIRIES: ContactMessage[] = [

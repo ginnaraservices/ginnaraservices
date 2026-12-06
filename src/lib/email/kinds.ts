@@ -9,7 +9,7 @@ export const EMAIL_KINDS = [
   { kind: "reminder", audience: "customer", label: "Reminder the day before", hint: "Includes the vacuum & mop reminder" },
   { kind: "admin_new_booking", audience: "admin", label: "New booking", hint: "To the admin inbox" },
   { kind: "admin_needs_partner", audience: "admin", label: "Booking needs a cleaner", hint: "After a reschedule releases the cleaner" },
-  { kind: "admin_pro_application", audience: "admin", label: "New partner application", hint: "To the admin inbox" },
+  { kind: "admin_pro_application", audience: "admin", label: "New cleaner application", hint: "To the admin inbox" },
   { kind: "admin_contact", audience: "admin", label: "New contact message", hint: "To the admin inbox" },
   { kind: "admin_attention", audience: "admin", label: "Needs attention", hint: "Failed refunds and plan problems" },
 ] as const;

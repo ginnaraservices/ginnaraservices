@@ -10,7 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, readFileSync } from "node:fs";
 import { SEED_SERVICES, EXTRAS } from "@/data/mock-services";
-import { SEED_CATEGORIES, SEED_LOCATIONS, SEED_PACKAGES, SEED_TEMPLATES } from "@/data/mock-admin";
+import { SEED_CATEGORIES, SEED_LOCATIONS, SEED_PACKAGES } from "@/data/mock-admin";
 import { BLOG_POSTS, FAQS, SEED_CONTENT } from "@/data/mock-content";
 import { SEED_REVIEWS } from "@/data/mock-reviews";
 import { SEED_COUPONS } from "@/data/mock-bookings";
@@ -70,7 +70,6 @@ async function main() {
   await upsert("packages", SEED_PACKAGES.map((p) => ({ id: p.id, data: p })));
   await upsert("faqs", FAQS.map((f, i) => ({ id: `faq-${i + 1}`, data: { ...f, id: `faq-${i + 1}` } })));
   await upsert("posts", BLOG_POSTS.map((p) => ({ id: p.slug, data: { ...p, published: true } })));
-  await upsert("templates", SEED_TEMPLATES.map((t) => ({ id: t.id, data: t })));
   await upsert("coupons", SEED_COUPONS.map((c) => ({ id: c.id, data: c })));
   await upsert("reviews", SEED_REVIEWS.map((r) => ({ id: r.id, data: r })));
   await upsert("site_config", [

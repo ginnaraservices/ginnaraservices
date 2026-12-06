@@ -43,7 +43,7 @@ export function ProsAdmin() {
 
   const setStatus = (p: Pro, status: Pro["status"]) => {
     patch("pros", (x) => x.id === p.id, { status });
-    logActivity("Professionals", status === "approved" ? "Approved professional" : "Rejected professional", p.name);
+    logActivity("Cleaners", status === "approved" ? "Approved cleaner" : "Rejected cleaner", p.name);
     if (status === "approved") success(`${p.name} approved`, "They can now be assigned to bookings. Call or message them to let them know.");
     else info(`${p.name} rejected`);
   };
@@ -55,12 +55,12 @@ export function ProsAdmin() {
         rows={rows}
         rowKey={(p) => p.id}
         searchText={(p) => `${p.name} ${p.email} ${p.postcode}`}
-        searchPlaceholder="Search professionals"
-        toolbar={<Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>Add professional</Button>}
+        searchPlaceholder="Search cleaners"
+        toolbar={<Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>Add cleaner</Button>}
         columns={[
           {
             key: "name",
-            header: "Professional",
+            header: "Cleaner",
             sortValue: (p) => p.name,
             render: (p) => (
               <button onClick={() => setViewingId(p.id)} className="flex items-center gap-3 text-left">
@@ -113,15 +113,15 @@ export function ProsAdmin() {
       <ConfirmDialog
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        title="Delete professional?"
+        title="Delete cleaner?"
         description={`${deleting?.name} will be removed.`}
         confirmLabel="Delete"
         onConfirm={async () => {
           if (!deleting) return;
           const res = await adminDeletePersonAction("pro", deleting.id, deleting.name);
-          if (!res.ok) return error("Couldn't delete this professional", res.error);
+          if (!res.ok) return error("Couldn't delete this cleaner", res.error);
           removeWhere("pros", (p) => p.id === deleting.id);
-          success("Professional deleted");
+          success("Cleaner deleted");
         }}
       />
     </Panel>
@@ -140,7 +140,7 @@ function ProDetail({ pro, owed, onClose, onStatus }: { pro: Pro; owed: number; o
     <Modal
       open
       onClose={onClose}
-      title="Professional profile"
+      title="Cleaner profile"
       size="lg"
       footer={
         <>
@@ -279,15 +279,15 @@ function ProModal({ onClose }: { onClose: () => void }) {
   const { register, handleSubmit, formState } = useForm<ProForm>({ resolver: zodResolver(proSchema), defaultValues: { experience: "1-2 years" } });
   const save = handleSubmit(async (v) => {
     const res = await adminAddProAction({ ...v, services: svc });
-    if (!res.ok) return error("Couldn't add this professional", res.error);
+    if (!res.ok) return error("Couldn't add this cleaner", res.error);
     upsertLocal("pros", res.row);
-    if (!PARTNER_PANEL) success("Professional added", "They can now be assigned to bookings.");
-    else if (res.emailed) success("Professional added", `Approved. We emailed ${v.email} a link to set their password.`);
-    else info("Professional added, but the email wasn't sent", "Ask them to use Reset password on the login page.");
+    if (!PARTNER_PANEL) success("Cleaner added", "They can now be assigned to bookings.");
+    else if (res.emailed) success("Cleaner added", `Approved. We emailed ${v.email} a link to set their password.`);
+    else info("Cleaner added, but the email wasn't sent", "Ask them to use Reset password on the login page.");
     onClose();
   });
   return (
-    <Modal open onClose={onClose} title="Add professional" size="lg" footer={<Button onClick={save} loading={formState.isSubmitting}>Add professional</Button>}>
+    <Modal open onClose={onClose} title="Add cleaner" size="lg" footer={<Button onClick={save} loading={formState.isSubmitting}>Add cleaner</Button>}>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={save} noValidate>
         <Input label="Full name" error={formState.errors.name?.message} {...register("name")} />
         <Input label="Email" type="email" error={formState.errors.email?.message} {...register("email")} />

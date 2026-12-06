@@ -5,7 +5,7 @@ import { currentUser, supabaseAdmin, STAFF_ROLES } from "@/lib/supabase/server";
 import { customerTimes, partnerChecks } from "@/lib/assign";
 import { applyChange, proBookings, readBooking, readPro } from "@/lib/booking-change";
 import { uid } from "@/lib/utils";
-import { emailCancelled, emailCleanerConfirmed, emailPlanCancelled, emailRefundCompleted, emailRefundFailed, later, sendTomorrowReminders, siteUrl, toAdmin } from "@/lib/email/notify";
+import { emailBookingCreated, emailCancelled, emailCleanerConfirmed, emailPlanCancelled, emailRefundCompleted, emailRefundFailed, later, sendTomorrowReminders, siteUrl, toAdmin } from "@/lib/email/notify";
 import { adminInbox, disabledKinds, emailConfigured, setDisabledKinds } from "@/lib/email/send";
 import { EMAIL_KINDS, type EmailLogEntry } from "@/lib/email/kinds";
 import type { BookingSeries, RefundRecord } from "@/types";
@@ -17,7 +17,9 @@ import type { Customer, Pro } from "@/types";
 import { createLogin, deletePerson, sendInvite, tableOf, type PersonKind } from "@/lib/people-server";
 import { AVATARS } from "@/data/images";
 import { cancelOne, cancelPlan, chargeDue, completeFinished, listRefunds, notifyAdmins, previewOne, previewPlan, setRefundStatus, type Actor, type Preview } from "@/lib/cancellation-server";
-import { isUpcoming } from "@/lib/policy";
+import { createBookingFor, rescheduleFor } from "@/lib/booking-server";
+import type { BookingDraft } from "@/lib/bookings";
+import { hoursUntil, isUpcoming } from "@/lib/policy";
 import { readSeries, seriesVisits, topUpAll, updateActiveSeries } from "@/lib/series-server";
 
 type Result = { ok: true; booking: Booking; warnings: string[]; others?: Booking[]; skipped?: string[] } | { ok: false; error: string };
@@ -36,23 +38,23 @@ async function record(admin: AdminUser, action: string, target: string, category
 }
 
 /**
- * Admin assigns (or replaces) the partner at one of the customer's chosen times.
+ * Admin assigns (or replaces) the cleaner at one of the customer's chosen times.
  * Hard conflicts (busy, blocked day, doesn't offer the service, not approved) are refused here and again
  * inside the locked database step; soft ones (not a usual work day) are returned as warnings.
  */
 export async function assignPartnerAction(ref: string, proId: string, time: string, alsoFuture = false): Promise<Result> {
   try {
     const admin = await staff();
-    if (!admin) return { ok: false, error: "Only admins can assign partners." };
+    if (!admin) return { ok: false, error: "Only admins can assign cleaners." };
     const row = await readBooking(ref);
     if (!row) return { ok: false, error: "Booking not found." };
     const b = row.booking;
     if (b.status === "cancelled" || b.status === "completed") return { ok: false, error: `This booking is ${b.status}.` };
     const times = customerTimes(b);
     if (!times.includes(time)) return { ok: false, error: "Choose one of the times the customer selected." };
-    if (b.proId === proId && b.time === time) return { ok: false, error: "This partner is already assigned at that time." };
+    if (b.proId === proId && b.time === time) return { ok: false, error: "This cleaner is already assigned at that time." };
     const pro = await readPro(proId);
-    if (!pro) return { ok: false, error: "Partner not found." };
+    if (!pro) return { ok: false, error: "Cleaner not found." };
 
     const booking: Booking = { ...b, proId: pro.id, time, requestedTimes: b.requestedTimes ?? times, altTimes: [], status: "confirmed", assignedAt: new Date().toISOString() };
     const check = partnerChecks(pro, booking, time, await proBookings(pro.id));
@@ -72,10 +74,10 @@ export async function assignPartnerAction(ref: string, proId: string, time: stri
       actorRole: admin.role,
       actorName: admin.name,
     });
-    if (!res.ok) return { ok: false, error: res.code === "partner_busy" ? `${pro.name} was just booked at that time by someone else. Pick another partner or time.` : res.message };
-    await record(admin, `${replacing ? "Replaced partner with" : "Assigned"} ${pro.name} for ${b.date} at ${time}`, ref);
+    if (!res.ok) return { ok: false, error: res.code === "partner_busy" ? `${pro.name} was just booked at that time by someone else. Pick another cleaner or time.` : res.message };
+    await record(admin, `${replacing ? "Replaced cleaner with" : "Assigned"} ${pro.name} for ${b.date} at ${time}`, ref);
 
-    // Repeat booking: make this partner the regular one and give them every later visit they're free for
+    // Repeat booking: make this cleaner the regular one and give them every later visit they're free for
     const others: Booking[] = [];
     const skipped: string[] = [];
     if (alsoFuture && b.series) {
@@ -99,7 +101,7 @@ export async function assignPartnerAction(ref: string, proId: string, time: stri
           prevProId: v.booking.proId,
           newProId: pro.id,
           partnerOutcome: v.booking.proId ? "replaced" : "assigned",
-          reason: "Regular partner for the repeat booking",
+          reason: "Regular cleaner for the repeat booking",
           actorId: admin.id,
           actorRole: admin.role,
           actorName: admin.name,
@@ -120,13 +122,13 @@ export async function assignPartnerAction(ref: string, proId: string, time: stri
   }
 }
 
-/** Admin removes the partner; the booking goes back to the "Needs partner" queue. */
+/** Admin removes the cleaner; the booking goes back to the "Needs a cleaner" queue. */
 export async function unassignPartnerAction(ref: string): Promise<Result> {
   try {
     const admin = await staff();
-    if (!admin) return { ok: false, error: "Only admins can change partners." };
+    if (!admin) return { ok: false, error: "Only admins can change cleaners." };
     const row = await readBooking(ref);
-    if (!row || !row.booking.proId) return { ok: false, error: "No partner to remove." };
+    if (!row || !row.booking.proId) return { ok: false, error: "No cleaner to remove." };
     const b = row.booking;
     const times = b.requestedTimes ?? customerTimes(b);
     const booking: Booking = { ...b, proId: undefined, status: "pending", assignedAt: undefined, altTimes: times.filter((t) => t !== b.time), requestedTimes: times };
@@ -143,7 +145,7 @@ export async function unassignPartnerAction(ref: string): Promise<Result> {
       actorName: admin.name,
     });
     if (!res.ok) return { ok: false, error: res.message };
-    await record(admin, "Removed partner — waiting for a new partner", ref);
+    await record(admin, "Removed cleaner — waiting for a new cleaner", ref);
     return { ok: true, booking, warnings: [] };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Something went wrong." };
@@ -164,6 +166,35 @@ export async function topUpAllSeriesAction(): Promise<number> {
   }
 }
 
+/* ---------------- Booking for a customer, moving a booking ---------------- */
+
+/** Admin takes a booking by phone for an existing customer */
+export async function adminCreateBookingAction(customerId: string, draft: BookingDraft): Promise<{ ok: true; booking: Booking; visits: number } | { ok: false; error: string }> {
+  const admin = await staff();
+  if (!admin) return { ok: false, error: "Only admins can book for a customer." };
+  const res = await createBookingFor(customerId, draft, true);
+  if (!res.ok) return res;
+  await record(admin, `Booked ${res.booking.serviceName} for ${res.booking.customer.name}`, res.booking.ref);
+  emailBookingCreated(res.booking, res.visits);
+  return res;
+}
+
+/** Admin moves a booking — any future time, without the customer's 24h limit */
+export async function adminRescheduleAction(ref: string, date: string, time: string, reason = "", scope: "one" | "future" = "one") {
+  try {
+    const admin = await staff();
+    if (!admin) return { ok: false as const, error: "Only admins can move bookings." };
+    const row = await readBooking(ref);
+    if (!row) return { ok: false as const, error: "Booking not found." };
+    if (!(hoursUntil({ date, time }) > 0)) return { ok: false as const, error: "Choose a time in the future." };
+    const res = await rescheduleFor(row, date, time, reason, scope, { id: admin.id, role: admin.role, name: admin.name });
+    if (res.ok) await record(admin, `Moved booking from ${row.booking.date} ${row.booking.time} to ${date} ${time}${res.moved > 1 ? ` (${res.moved} visits)` : ""}`, ref);
+    return res;
+  } catch (e) {
+    return { ok: false as const, error: e instanceof Error ? e.message : "Something went wrong." };
+  }
+}
+
 /* ---------------- Cancellations & refunds (admin) ---------------- */
 
 const adminActor = (a: AdminUser): Actor => ({ id: a.id, role: "admin", name: a.name, staffRole: a.role });
@@ -173,7 +204,7 @@ const pounds = (p: number) => `£${(p / 100).toFixed(2)}`;
 export async function adminCancelPreviewAction(ref: string, fullRefund = false): Promise<{ ok: true; preview: Preview } | { ok: false; error: string }> {
   const admin = await staff();
   if (!admin) return { ok: false, error: "Only admins can cancel bookings." };
-  const r = await previewOne(ref, { fullRefund });
+  const r = await previewOne(ref, { fullRefund, afterStart: true });
   return r.ok ? r : { ok: false, error: r.message };
 }
 
@@ -183,7 +214,7 @@ export async function adminCancelBookingAction(ref: string, reason: string, full
     const admin = await staff();
     if (!admin) return { ok: false, error: "Only admins can cancel bookings." };
     if (!reason.trim()) return { ok: false, error: "Add a reason for the cancellation." };
-    const r = await cancelOne(ref, adminActor(admin), { reason, fullRefund });
+    const r = await cancelOne(ref, adminActor(admin), { reason, fullRefund, afterStart: true });
     if (!r.ok) return { ok: false, error: r.message };
     await record(admin, `Cancelled booking${fullRefund ? " (full refund)" : ""}: refund ${pounds(r.settlement.refundPence)}, fee ${pounds(r.settlement.feePence)}`, ref);
     emailCancelled(r.booking);
@@ -316,7 +347,7 @@ async function addPerson<T extends { id: string }>(kind: PersonKind, name: strin
   if (!admin) return { ok: false as const, error: "Only admins can add people." };
   const db = supabaseAdmin();
   const noLogin = kind === "pro" && !PARTNER_PANEL;
-  if (noLogin && (await db.from("pros").select("id").eq("data->>email", email).limit(1)).data?.length) return { ok: false as const, error: "A professional with this email already exists." };
+  if (noLogin && (await db.from("pros").select("id").eq("data->>email", email).limit(1)).data?.length) return { ok: false as const, error: "A cleaner with this email already exists." };
   const login = noLogin ? { id: randomUUID(), isNew: false, link: "" } : await createLogin(email, kind);
   if ("error" in login) return { ok: false as const, error: login.error };
   const row = build(login.id);
@@ -326,7 +357,7 @@ async function addPerson<T extends { id: string }>(kind: PersonKind, name: strin
     return { ok: false as const, error: "We couldn't save the profile. Please try again." };
   }
   const emailed = noLogin || (await sendInvite(email, name, login.link, kind));
-  await record(admin, kind === "customer" ? "Added customer" : "Added professional", name, kind === "customer" ? "Customers" : "Professionals");
+  await record(admin, kind === "customer" ? "Added customer" : "Added cleaner", name, kind === "customer" ? "Customers" : "Cleaners");
   return { ok: true as const, row, emailed };
 }
 
@@ -368,6 +399,6 @@ export async function adminDeletePersonAction(kind: PersonKind, id: string, name
   } catch {
     return { ok: false as const, error: "Something went wrong. Please try again." };
   }
-  await record(admin, kind === "customer" ? "Deleted customer" : "Deleted professional", String(name).slice(0, 80), kind === "customer" ? "Customers" : "Professionals");
+  await record(admin, kind === "customer" ? "Deleted customer" : "Deleted cleaner", String(name).slice(0, 80), kind === "customer" ? "Customers" : "Cleaners");
   return { ok: true as const };
 }

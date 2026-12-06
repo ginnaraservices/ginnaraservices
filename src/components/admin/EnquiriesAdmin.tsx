@@ -36,7 +36,7 @@ export function EnquiriesAdmin() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="New" value={contacts.filter((c) => c.status === "new").length} icon={Inbox} />
         <StatCard label="Open quote requests" value={contacts.filter((c) => kindOf(c) === "quote" && c.status !== "closed" && c.status !== "replied").length} icon={MessageSquareQuote} tone="sun" />
         <StatCard label="Replied" value={contacts.filter((c) => c.status === "replied").length} icon={CheckCircle2} tone="mint" />

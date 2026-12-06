@@ -14,7 +14,7 @@ import { Panel, StatCard } from "@/components/dashboard/DashboardShell";
 import { useStore } from "@/hooks/useStore";
 import { adminCancelBookingAction, adminCancelPreviewAction, adminRefundsAction, adminSetRefundAction } from "@/lib/actions/admin";
 import { PAYMENT_LABEL, paymentStatusOf } from "@/lib/admin";
-import { POLICY_LINES } from "@/lib/policy";
+import { isUpcoming, POLICY_LINES } from "@/lib/policy";
 import { seriesLabel } from "@/lib/series";
 import { upsertLocal } from "@/lib/storage";
 import { cn, formatDate, formatDateTime, gbp2, toISODate } from "@/lib/utils";
@@ -74,7 +74,7 @@ export function CancellationsAdmin() {
   return (
     <div className="space-y-6">
       <DemoNote>Stripe isn&apos;t connected yet, so refunds are paid back manually: refund the customer, then mark the refund as completed here with the payment reference. Nothing is ever shown as refunded until you do.</DemoNote>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Cancellations" value={cancelled.length} icon={CalendarX} hint={`${cancelled.filter((b) => day(b) === today).length} today`} />
         <StatCard label="Refunds pending" value={pending.length} icon={Hourglass} tone="sun" hint={pence(pending.reduce((t, r) => t + r.amountPence, 0))} />
         <StatCard label="Refunds failed" value={failed.length} icon={AlertTriangle} tone="blush" hint={failed.length ? "Needs attention" : "All good"} />
@@ -175,7 +175,7 @@ export function CancellationsAdmin() {
                 );
               },
             },
-            { key: "pro", header: "Partner", render: (b) => <span className="text-xs">{pros.find((p) => p.id === b.cancellation?.prevProId)?.name ?? "—"}</span> },
+            { key: "pro", header: "Cleaner", render: (b) => <span className="text-xs">{pros.find((p) => p.id === b.cancellation?.prevProId)?.name ?? "—"}</span> },
             {
               key: "act",
               header: "",
@@ -267,7 +267,9 @@ function RefundModal({ booking, record, onClose, onDone }: { booking: Booking; r
 /** Admin cancels one booking through the server (policy refund, or a full refund when Ginnara cancels) */
 export function AdminCancelModal({ booking, onClose }: { booking: Booking; onClose: () => void }) {
   const { success, error } = useToast();
-  const [full, setFull] = useState(false);
+  // After the start the usual reason is that the cleaner didn't turn up, so a full refund comes first
+  const [started] = useState(() => !isUpcoming(booking));
+  const [full, setFull] = useState(started);
   const [reason, setReason] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [problem, setProblem] = useState("");
@@ -325,7 +327,7 @@ export function AdminCancelModal({ booking, onClose }: { booking: Booking; onClo
           {booking.series && <p className="rounded-2xl bg-brand/10 px-4 py-3 text-sm">Only this visit ({seriesLabel(booking)}) is cancelled — the plan continues. Use Regular plans to stop the whole plan.</p>}
           <dl className="grid grid-cols-2 gap-2 rounded-2xl bg-cream-2 p-4 text-sm">
             <dt className="text-ink-soft">Time before start</dt>
-            <dd className="text-right font-semibold">{Math.max(0, Math.floor(preview.hours))}h</dd>
+            <dd className="text-right font-semibold">{started ? "Already started" : `${Math.max(0, Math.floor(preview.hours))}h`}</dd>
             <dt className="text-ink-soft">Payment</dt>
             <dd className="text-right font-semibold">{preview.paymentStatus === "paid" ? `Paid ${pence(preview.chargedPence)}` : PAYMENT_LABEL[preview.paymentStatus]}</dd>
             <dt className="text-ink-soft">Refund</dt>
@@ -338,8 +340,8 @@ export function AdminCancelModal({ booking, onClose }: { booking: Booking; onClo
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line px-4 py-3 text-sm">
             <input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} className="mt-0.5 size-4" />
             <span>
-              <span className="font-semibold">Cancelled by Ginnara — full refund</span>
-              <span className="block text-ink-soft">Use when we can&apos;t do the clean (e.g. no cleaner available). Otherwise the customer&apos;s cancellation policy applies.</span>
+              <span className="font-semibold">{started ? "Our cleaner didn't turn up or couldn't do it — full refund" : "Cancelled by Ginnara — full refund"}</span>
+              <span className="block text-ink-soft">{started ? "Untick if it was the customer's fault (e.g. nobody was home): they then pay the full price." : "Use when we can't do the clean (e.g. no cleaner available). Otherwise the customer's cancellation policy applies."}</span>
             </span>
           </label>
           <details className="text-sm">

@@ -1,14 +1,14 @@
 "use client";
 
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Download, Eye, List, Plus } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Booking, BookingStatus } from "@/types";
-import { Button, LinkButton } from "@/components/common/Button";
-import { Modal } from "@/components/common/Modal";
+import { Button } from "@/components/common/Button";
+import { ConfirmDialog, Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
-import { Badge, PillTabs } from "@/components/common/ui";
+import { Badge, PillTabs, StatusBadge } from "@/components/common/ui";
 import { BookingDetails } from "@/components/booking/BookingDetails";
-import { DataTable, IconButton } from "@/components/dashboard/DataTable";
+import { DataTable } from "@/components/dashboard/DataTable";
 import { Panel } from "@/components/dashboard/DashboardShell";
 import { useStore } from "@/hooks/useStore";
 import { downloadCsv, logActivity, PAYMENT_LABEL, paymentStatusOf } from "@/lib/admin";
@@ -17,14 +17,16 @@ import { cn, formatDate, gbp2, toISODate } from "@/lib/utils";
 import { STATUS_COLORS } from "./Dashboard";
 import { AssignPartner } from "./AssignPartner";
 import { AdminCancelModal } from "./CancellationsAdmin";
+import { MoveBooking } from "./MoveBooking";
+import { NewBooking } from "./NewBooking";
 import { endTime, isUrgent, needsPartner, rescheduledNeedsPartner } from "@/lib/assign";
 import { isUpcoming, POLICY } from "@/lib/policy";
 import { seriesLabel } from "@/lib/series";
 
 const STATUSES: BookingStatus[] = ["pending", "confirmed", "completed", "cancelled"];
 
-export function setStatus(b: Booking, status: BookingStatus) {
-  patch("bookings", (x) => x.ref === b.ref, status === "cancelled" ? { status, cancelledAt: new Date().toISOString() } : { status });
+function setStatus(b: Booking, status: BookingStatus) {
+  patch("bookings", (x) => x.ref === b.ref, { status });
   logActivity("Bookings", `Changed status to ${status}`, b.ref);
 }
 
@@ -35,29 +37,39 @@ function PartnerCell({ b, onOpen }: { b: Booking; onOpen: () => void }) {
   if (!needsPartner(b)) return <span className="text-xs text-muted">—</span>;
   return (
     <button onClick={onOpen} className={cn("rounded-full px-3 py-1.5 text-xs font-bold", isUrgent(b) ? "bg-danger text-white" : "bg-sun/40 text-ink hover:bg-sun/60")}>
-      {isUrgent(b) ? "Urgent · Assign" : "Assign partner"}
+      {isUrgent(b) ? "Urgent · Assign" : "Assign cleaner"}
     </button>
   );
 }
 
 function StatusSelect({ b }: { b: Booking }) {
   const { success } = useToast();
+  const [next, setNext] = useState<BookingStatus | null>(null);
+  // Cancelled bookings may have a refund, so they can't be reopened from a list
+  if (b.status === "cancelled") return <StatusBadge status={b.status} />;
   return (
-    <select
-      aria-label={`Status for ${b.ref}`}
-      value={b.status}
-      onChange={(e) => {
-        setStatus(b, e.target.value as BookingStatus);
-        success("Booking updated", `${b.ref} → ${e.target.value}`);
-      }}
-      className="h-9 rounded-full border border-line bg-white px-3 text-xs font-semibold capitalize"
-    >
-      {STATUSES.filter((s) => s === b.status || (s !== "cancelled" && (b.proId || s === "pending"))).map((s) => (
-        <option key={s} value={s}>
-          {s}
-        </option>
-      ))}
-    </select>
+    <>
+      <select aria-label={`Status for ${b.ref}`} value={b.status} onChange={(e) => setNext(e.target.value as BookingStatus)} className="h-9 rounded-full border border-line bg-white px-3 text-xs font-semibold capitalize">
+        {STATUSES.filter((s) => s === b.status || (s !== "cancelled" && (b.proId || s === "pending"))).map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </select>
+      <ConfirmDialog
+        open={!!next}
+        onClose={() => setNext(null)}
+        tone="primary"
+        title={`Change status to ${next ?? ""}?`}
+        description={`${b.ref} · ${b.customer.name} is ${b.status} now.`}
+        confirmLabel="Change status"
+        onConfirm={() => {
+          if (!next) return;
+          setStatus(b, next);
+          success("Booking updated", `${b.ref} → ${next}`);
+        }}
+      />
+    </>
   );
 }
 
@@ -80,7 +92,12 @@ function BookingCalendar({ bookings, onOpen }: { bookings: Booking[]; onOpen: (b
   }, [cursor]);
   const byDay = useMemo(() => {
     const m = new Map<string, Booking[]>();
-    bookings.forEach((b) => m.set(b.date, [...(m.get(b.date) ?? []), b].sort((x, y) => x.time.localeCompare(y.time))));
+    bookings.forEach((b) =>
+      m.set(
+        b.date,
+        [...(m.get(b.date) ?? []), b].sort((x, y) => x.time.localeCompare(y.time)),
+      ),
+    );
     return m;
   }, [bookings]);
 
@@ -114,13 +131,7 @@ function BookingCalendar({ bookings, onOpen }: { bookings: Booking[]; onOpen: (b
                 <p className={cn("mb-1 text-right text-xs font-semibold", iso === today ? "text-brand" : inMonth ? "text-ink" : "text-muted/60")}>{Number(iso.slice(8))}</p>
                 <div className="space-y-1">
                   {items.slice(0, 3).map((b) => (
-                    <button
-                      key={b.ref}
-                      onClick={() => onOpen(b)}
-                      className="block w-full truncate rounded-md px-1.5 py-1 text-left text-[11px] font-semibold text-white hover:brightness-110"
-                      style={{ background: STATUS_COLORS[b.status] }}
-                      title={`${b.time} ${b.serviceName} — ${b.customer.name}`}
-                    >
+                    <button key={b.ref} onClick={() => onOpen(b)} className="block w-full truncate rounded-md px-1.5 py-1 text-left text-[11px] font-semibold text-white hover:brightness-110" style={{ background: STATUS_COLORS[b.status] }} title={`${b.time} ${b.serviceName} — ${b.customer.name}`}>
                       {b.time} {b.serviceName.replace(" Cleaning", "")}
                     </button>
                   ))}
@@ -143,14 +154,19 @@ function BookingCalendar({ bookings, onOpen }: { bookings: Booking[]; onOpen: (b
 }
 
 /* ---------------- Section ---------------- */
-export function BookingsAdmin() {
+export type BookingFocus = { ref?: string; filter?: "waiting"; create?: boolean };
+
+/** `focus`: what to open first when coming from the dashboard */
+export function BookingsAdmin({ focus }: { focus?: BookingFocus }) {
   const bookings = useStore("bookings");
   const services = useStore("services");
   const { success } = useToast();
   const [view, setView] = useState<"list" | "calendar">("list");
-  const [filter, setFilter] = useState<"waiting" | "rescheduled" | "upcoming" | "all" | BookingStatus>("all");
+  const [filter, setFilter] = useState<"waiting" | "rescheduled" | "upcoming" | "all" | BookingStatus>(focus?.filter ?? "all");
   const [service, setService] = useState("all");
-  const [viewingRef, setViewingRef] = useState<string | null>(null);
+  const [viewingRef, setViewingRef] = useState<string | null>(focus?.ref ?? null);
+  const [creating, setCreating] = useState(!!focus?.create);
+  const [moving, setMoving] = useState<Booking | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
 
   const rows = bookings
@@ -175,7 +191,7 @@ export function BookingsAdmin() {
       {urgent.length > 0 && (
         <button onClick={() => setFilter("waiting")} className="mb-5 flex w-full items-center gap-3 rounded-2xl bg-danger/10 px-4 py-3 text-left text-sm font-semibold text-danger">
           <AlertTriangle className="size-5 shrink-0" />
-          {urgent.length} booking{urgent.length > 1 ? "s start" : " starts"} within {POLICY.confirmWithinHours} hours with no partner assigned — assign now.
+          {urgent.length} booking{urgent.length > 1 ? "s start" : " starts"} within {POLICY.confirmWithinHours} hours with no cleaner assigned — assign now.
         </button>
       )}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -183,7 +199,7 @@ export function BookingsAdmin() {
           value={filter}
           onChange={setFilter}
           tabs={[
-            { value: "waiting" as const, label: "Needs partner", count: waiting.length },
+            { value: "waiting" as const, label: "Needs a cleaner", count: waiting.length },
             { value: "rescheduled" as const, label: "Rescheduled", count: rescheduled.length },
             { value: "upcoming" as const, label: "Upcoming", count: bookings.filter(isUpcoming).length },
             ...(["all", ...STATUSES] as const).map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1), count: s === "all" ? bookings.length : bookings.filter((b) => b.status === s).length })),
@@ -223,19 +239,84 @@ export function BookingsAdmin() {
               <Button size="sm" variant="soft" icon={<Download className="size-4" />} onClick={exportCsv}>
                 Export CSV
               </Button>
-              <LinkButton size="sm" href="/booking" target="_blank" icon={<Plus className="size-4" />}>
+              <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
                 New booking
-              </LinkButton>
+              </Button>
             </>
           }
           columns={[
-            { key: "ref", header: "Booking", sortValue: (b) => b.createdAt, render: (b) => <span><span className="flex items-center gap-1.5 font-semibold">{b.ref}{b.rescheduledAt && <span title={b.rescheduledFrom ? `Moved from ${b.rescheduledFrom.date} ${b.rescheduledFrom.time}` : undefined} className="rounded-full bg-sun/40 px-1.5 py-0.5 text-[10px] font-bold">Rescheduled</span>}</span><span className="text-xs text-muted">{b.serviceName}</span>{b.series && <span className="block text-[11px] font-bold text-brand">{seriesLabel(b)}</span>}</span> },
-            { key: "customer", header: "Customer", sortValue: (b) => b.customer.name, render: (b) => <span>{b.customer.name}<br /><span className="text-xs text-muted">{b.address.street ? `${b.address.street}, ` : ""}{b.address.postcode}</span></span> },
-            { key: "date", header: "Date", sortValue: (b) => b.date + b.time, render: (b) => <span>{formatDate(b.date, { day: "numeric", month: "short" })}<br /><span className="text-xs text-muted">{b.time}–{endTime(b)} · {b.options.hours}h</span></span> },
-            { key: "total", header: "Total", sortValue: (b) => b.pricing.total, render: (b) => <span><span className="font-semibold">{gbp2(b.pricing.total)}</span><br /><span className="text-xs text-muted">{PAYMENT_LABEL[paymentStatusOf(b)]}</span></span> },
-            { key: "pro", header: "Partner", render: (b) => <PartnerCell b={b} onOpen={() => setViewingRef(b.ref)} /> },
+            {
+              key: "ref",
+              header: "Booking",
+              sortValue: (b) => b.createdAt,
+              render: (b) => (
+                <span>
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    {b.ref}
+                    {b.rescheduledAt && (
+                      <span title={b.rescheduledFrom ? `Moved from ${b.rescheduledFrom.date} ${b.rescheduledFrom.time}` : undefined} className="rounded-full bg-sun/40 px-1.5 py-0.5 text-[10px] font-bold">
+                        Rescheduled
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-xs text-muted">{b.serviceName}</span>
+                  {b.series && <span className="block text-[11px] font-bold text-brand">{seriesLabel(b)}</span>}
+                </span>
+              ),
+            },
+            {
+              key: "customer",
+              header: "Customer",
+              sortValue: (b) => b.customer.name,
+              render: (b) => (
+                <span>
+                  {b.customer.name}
+                  <br />
+                  <span className="text-xs text-muted">
+                    {b.address.street ? `${b.address.street}, ` : ""}
+                    {b.address.postcode}
+                  </span>
+                </span>
+              ),
+            },
+            {
+              key: "date",
+              header: "Date",
+              sortValue: (b) => b.date + b.time,
+              render: (b) => (
+                <span>
+                  {formatDate(b.date, { day: "numeric", month: "short" })}
+                  <br />
+                  <span className="text-xs text-muted">
+                    {b.time}–{endTime(b)} · {b.options.hours}h
+                  </span>
+                </span>
+              ),
+            },
+            {
+              key: "total",
+              header: "Total",
+              sortValue: (b) => b.pricing.total,
+              render: (b) => (
+                <span>
+                  <span className="font-semibold">{gbp2(b.pricing.total)}</span>
+                  <br />
+                  <span className="text-xs text-muted">{PAYMENT_LABEL[paymentStatusOf(b)]}</span>
+                </span>
+              ),
+            },
+            { key: "pro", header: "Cleaner", render: (b) => <PartnerCell b={b} onOpen={() => setViewingRef(b.ref)} /> },
             { key: "status", header: "Status", render: (b) => <StatusSelect b={b} /> },
-            { key: "view", header: "", className: "text-right", render: (b) => <IconButton label="View booking" onClick={() => setViewingRef(b.ref)}><Eye className="size-4" /></IconButton> },
+            {
+              key: "view",
+              header: "",
+              className: "text-right",
+              render: (b) => (
+                <Button size="sm" variant="soft" onClick={() => setViewingRef(b.ref)}>
+                  Open
+                </Button>
+              ),
+            },
           ]}
         />
       )}
@@ -246,23 +327,13 @@ export function BookingsAdmin() {
         title={viewing ? `Booking ${viewing.ref}` : ""}
         size="lg"
         footer={
-          viewing && (
+          viewing &&
+          viewing.status !== "cancelled" && (
             <>
-              {(viewing.status === "pending" || viewing.status === "confirmed") && (
-                <Button variant="ghost" className="text-danger" onClick={() => setCancelTarget(viewing)}>
-                  Cancel booking
-                </Button>
-              )}
-              {viewing.status === "confirmed" && (
-                <Button
-                  onClick={() => {
-                    setStatus(viewing, "completed");
-                    success("Marked as completed");
-                  }}
-                >
-                  Mark completed
-                </Button>
-              )}
+              <Button variant="ghost" className="text-danger" onClick={() => setCancelTarget(viewing)}>
+                {isUpcoming(viewing) ? "Cancel booking" : "Cancel and refund"}
+              </Button>
+              {(viewing.status === "pending" || viewing.status === "confirmed") && <Button onClick={() => setMoving(viewing)}>Change date or time</Button>}
             </>
           )
         }
@@ -279,6 +350,16 @@ export function BookingsAdmin() {
         )}
       </Modal>
 
+      {creating && (
+        <NewBooking
+          onClose={() => setCreating(false)}
+          onCreated={(b) => {
+            setCreating(false);
+            setViewingRef(b.ref);
+          }}
+        />
+      )}
+      {moving && <MoveBooking booking={moving} onClose={() => setMoving(null)} />}
       {cancelTarget && <AdminCancelModal booking={cancelTarget} onClose={() => setCancelTarget(null)} />}
     </Panel>
   );

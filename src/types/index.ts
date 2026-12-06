@@ -441,13 +441,3 @@ export interface AppNotification {
   /** admin section to open */
   section?: string;
 }
-
-export interface MessageTemplate {
-  id: string;
-  name: string;
-  channel: "email" | "sms";
-  trigger: string;
-  subject: string;
-  body: string;
-  active: boolean;
-}

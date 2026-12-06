@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { AlertCircle, Check } from "lucide-react";
+import { AlertCircle, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const control =
@@ -73,24 +73,27 @@ export function Select({ label, error, hint, wrapClassName, className, id, optio
   const fid = id ?? rest.name;
   return (
     <FieldWrap label={label} error={error} hint={hint} htmlFor={fid} className={wrapClassName}>
-      <select
-        id={fid}
-        aria-invalid={!!error}
-        className={cn(
-          control,
-          "h-12 appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%232a2725%22 stroke-width=%223%22><path d=%22m6 9 6 6 6-6%22/></svg>')] bg-[length:14px] bg-[right_1rem_center] bg-no-repeat pr-10",
-          error && "border-danger",
-          className,
-        )}
-        {...rest}
-      >
-        {placeholder && <option value="">{placeholder}</option>}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          id={fid}
+          aria-invalid={!!error}
+          className={cn(
+            control,
+            "h-12 appearance-none pr-10",
+            error && "border-danger",
+            className,
+          )}
+          {...rest}
+        >
+          {placeholder && <option value="">{placeholder}</option>}
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-ink" />
+      </div>
     </FieldWrap>
   );
 }

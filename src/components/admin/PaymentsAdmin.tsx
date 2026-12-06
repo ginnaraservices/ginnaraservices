@@ -45,7 +45,7 @@ function Transactions() {
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Collected" value={gbp2(collected)} icon={Banknote} tone="mint" hint={`${bookings.filter((b) => paymentStatusOf(b) === "paid").length} paid bookings`} />
         <StatCard label="Authorised (to capture)" value={gbp2(sum("authorised"))} icon={Hourglass} tone="sun" hint="Charged after the clean" />
         <StatCard label="Refunded" value={gbp2(refundedTotal)} icon={RotateCcw} tone="blush" hint="Includes 50% late-cancellation refunds" />

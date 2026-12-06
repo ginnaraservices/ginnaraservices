@@ -26,7 +26,7 @@ const MATRIX: { section: AdminSection; label: string }[] = [
   { section: "dashboard", label: "Dashboard" },
   { section: "bookings", label: "Bookings" },
   { section: "customers", label: "Customers" },
-  { section: "pros", label: "Professionals" },
+  { section: "pros", label: "Cleaners" },
   { section: "services", label: "Services & Categories" },
   { section: "locations", label: "Locations" },
   { section: "pricing", label: "Pricing & Packages" },

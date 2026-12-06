@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CalendarClock, History, UserCheck, UserMinus, UserX } from "lucide-react";
+import { ArrowRight, CalendarClock, CalendarX, History, PoundSterling, UserCheck, UserMinus, UserX } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { BookingEvent, Pro } from "@/types";
 import { bookingHistoryAction } from "@/lib/actions/bookings";
@@ -9,8 +9,8 @@ import { formatDate, formatDateTime } from "@/lib/utils";
 const when = (date?: string, time?: string) => (date ? `${formatDate(date, { weekday: "short", day: "numeric", month: "short" })}${time ? ` ${time}` : ""}` : time ?? "");
 
 /**
- * Change history of a booking (reschedules and partner changes), newest first.
- * `pros` is only passed in the admin, so partner names can be shown there.
+ * Change history of a booking (reschedules and cleaner changes), newest first.
+ * `pros` is only passed in the admin, so cleaner names can be shown there.
  */
 export function BookingHistory({ bookingRef, version, pros, audience = "customer" }: { bookingRef: string; version?: string; pros?: Pro[]; audience?: "customer" | "admin" }) {
   const [events, setEvents] = useState<BookingEvent[] | null>(null);
@@ -24,7 +24,7 @@ export function BookingHistory({ bookingRef, version, pros, audience = "customer
   }, [bookingRef, version]);
 
   if (!events || events.length === 0) return null;
-  const name = (id?: string) => (id ? pros?.find((p) => p.id === id)?.name ?? "a partner" : "");
+  const name = (id?: string) => (id ? pros?.find((p) => p.id === id)?.name ?? "a cleaner" : "");
 
   return (
     <section className="rounded-3xl border border-line bg-white p-5">
@@ -33,21 +33,27 @@ export function BookingHistory({ bookingRef, version, pros, audience = "customer
       </h3>
       <ol className="mt-3 space-y-3">
         {events.map((e) => {
-          const Icon = e.kind === "rescheduled" ? CalendarClock : e.kind === "unassigned" ? UserMinus : UserCheck;
+          const Icon = e.kind === "rescheduled" ? CalendarClock : e.kind === "cancelled" ? CalendarX : e.kind === "charged" || e.kind === "refund_updated" ? PoundSterling : e.kind === "unassigned" ? UserMinus : UserCheck;
           let title = "";
           let detail = "";
           if (e.kind === "rescheduled") {
-            title = audience === "admin" ? `Rescheduled by ${e.actorName ?? "customer"}` : "You rescheduled";
+            title = audience === "admin" ? `Rescheduled by ${e.actorName ?? "customer"}` : e.actorRole && e.actorRole !== "customer" ? "Rescheduled by Ginnara" : "You rescheduled";
             if (audience === "admin") {
-              detail = e.partnerOutcome === "retained" ? `${name(e.prevProId)} kept — free at the new time` : e.partnerOutcome === "removed" ? `${name(e.prevProId)} released — booking sent to “Needs partner”` : "No partner was assigned yet";
+              detail = e.partnerOutcome === "retained" ? `${name(e.prevProId)} kept — free at the new time` : e.partnerOutcome === "removed" ? `${name(e.prevProId)} released — booking sent to “Needs a cleaner”` : "No cleaner was assigned yet";
             } else {
               detail = e.partnerOutcome === "retained" ? "Your cleaner is free and stays the same" : e.partnerOutcome === "removed" ? "We're finding a cleaner for the new time" : "";
             }
+          } else if (e.kind === "cancelled") {
+            title = audience === "admin" ? `Cancelled by ${e.actorName ?? "customer"}` : e.actorRole && e.actorRole !== "customer" ? "Cancelled by Ginnara" : "You cancelled";
+          } else if (e.kind === "charged") {
+            title = "Payment taken";
+          } else if (e.kind === "refund_updated") {
+            title = "Refund updated";
           } else if (e.kind === "unassigned") {
-            title = audience === "admin" ? `Partner ${name(e.prevProId)} removed` : "Cleaner changed";
+            title = audience === "admin" ? `Cleaner ${name(e.prevProId)} removed` : "Cleaner changed";
             detail = audience === "admin" ? `By ${e.actorName ?? "admin"}` : "We're finding a cleaner for your booking";
           } else {
-            title = audience === "admin" ? `${e.kind === "reassigned" ? "Partner replaced with" : "Assigned"} ${name(e.newProId)}` : e.kind === "reassigned" ? "New cleaner assigned" : "Cleaner assigned";
+            title = audience === "admin" ? `${e.kind === "reassigned" ? "Cleaner replaced with" : "Assigned"} ${name(e.newProId)}` : e.kind === "reassigned" ? "New cleaner assigned" : "Cleaner assigned";
             detail = audience === "admin" ? `By ${e.actorName ?? "admin"}${e.prevTime !== e.newTime ? ` · time set to ${e.newTime}` : ""}` : `For ${when(e.newDate, e.newTime)}`;
           }
           return (

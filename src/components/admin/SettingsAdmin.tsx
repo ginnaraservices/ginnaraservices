@@ -18,7 +18,7 @@ import { passwordField } from "@/lib/validation";
 
 const pwSchema = z.object({ current: z.string().min(1, "Enter your current password"), password: passwordField, confirm: z.string() }).refine((v) => v.password === v.confirm, { message: "Passwords don't match", path: ["confirm"] });
 
-const KEYS: StoreKey[] = ["services", "categories", "locations", "packages", "extras", "customers", "pros", "bookings", "reviews", "coupons", "contacts", "posts", "faqs", "content", "settings", "templates", "notifications", "activity", "admins"];
+const KEYS: StoreKey[] = ["services", "categories", "locations", "packages", "extras", "customers", "pros", "bookings", "reviews", "coupons", "contacts", "posts", "faqs", "content", "settings", "notifications", "activity", "admins"];
 
 
 export function SettingsAdmin() {
