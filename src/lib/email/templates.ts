@@ -98,8 +98,9 @@ export function bookingReceived(b: Booking, brand: Brand, visits = 1): Email {
         table(bookingRows(b)) +
         (repeat ? note(esc(plan)) : "") +
         note(EQUIPMENT, "warn") +
-        p(`Your card is charged automatically 24 hours before ${repeat ? "each" : "your"} cleaning — nothing is taken now.`) +
-        button(bookingUrl(brand.site, b.ref), "View my booking") +
+        (b.cardMissing
+          ? note(`Please add a payment card in your account (Personal info → Payment card) before your cleaning. It's charged automatically 24 hours before ${repeat ? "each" : "your"} cleaning — nothing is taken now.`, "warn") + button(`${brand.site}/account?tab=profile`, "Add my card")
+          : p(`Your card${b.card ? ` (${esc(b.card)})` : ""} is charged automatically 24 hours before ${repeat ? "each" : "your"} cleaning — nothing is taken now.`) + button(bookingUrl(brand.site, b.ref), "View my booking")) +
         POLICY_HTML,
       "We'll confirm your cleaner within 12 hours.",
     ),
@@ -274,6 +275,105 @@ export function refundCompleted(b: Booking, refundId: string, amountPence: numbe
       `Refund of ${pence(amountPence)} sent.`,
     ),
     text: textOf([`Refund of ${pence(amountPence)} sent for booking ${b.ref}.`, reference && `Reference: ${reference}`]),
+  };
+}
+
+/** Deadline to pay before the visit is cancelled, e.g. "Tuesday 9 December at 06:00" (UK time) */
+function payDeadline(b: Booking) {
+  const [h, m] = b.time.split(":").map(Number);
+  let mins = h * 60 + m - 4 * 60;
+  let date = b.date;
+  if (mins < 0) {
+    mins += 1440;
+    const d = new Date(`${b.date}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    date = d.toISOString().slice(0, 10);
+  }
+  return `${longDate(date)} at ${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+}
+
+export function paymentFailed(b: Booking, reason: string, brand: Brand): Email {
+  const fee = b.status === "cancelled";
+  const amount = fee ? (b.refund?.feePence ?? 0) : Math.round(b.pricing.total * 100);
+  const confirm = b.paymentStatus === "requires_action" || !!b.payment?.needsAction;
+  const link = bookingUrl(brand.site, b.ref);
+  return {
+    key: `payment_failed:${b.ref}:${b.payment?.attempt ?? 0}:${fee ? "fee" : confirm ? "action" : "visit"}`,
+    kind: "payment_failed",
+    to: b.customer.email,
+    bookingRef: b.ref,
+    subject: fee ? "Action Required – Your Ginnara cancellation fee payment failed" : confirm ? "Action Required – Please confirm your Ginnara Cleaning payment" : "Action Required – Your Ginnara Cleaning Payment Failed",
+    html: layout(
+      brand,
+      "Payment needed",
+      h1(confirm ? "Please confirm your payment" : "Your payment failed") +
+        p(`Hello ${esc(first(b.customer.name))},`) +
+        p(
+          fee
+            ? `We were unable to take the cancellation fee for your cancelled cleaning.`
+            : confirm
+              ? `Your bank has asked you to confirm the payment for your upcoming cleaning appointment.`
+              : `We were unable to process the payment for your upcoming cleaning appointment.`,
+        ) +
+        table([
+          ["Date", esc(longDate(b.date))],
+          ["Time", esc(b.time)],
+          ["Amount", esc(pence(amount))],
+          ...(confirm ? [] : ([["Reason", esc(reason)]] as [string, string][])),
+        ]) +
+        p(`Please ${confirm ? "confirm the payment" : "update your payment method or complete your payment"} using the secure link below. You'll be asked to sign in to your Ginnara account.`) +
+        button(link, confirm ? "Confirm payment" : "Update payment / Pay now") +
+        (fee ? "" : note(`Please complete the payment at least 4 hours before your scheduled cleaning — by <strong>${esc(payDeadline(b))}</strong>. If payment is not received by then, this particular appointment will be automatically cancelled. Your other appointments are not affected.`, "warn")) +
+        p("Thank you,<br>Ginnara Cleaning Team"),
+      confirm ? "Your bank asked you to confirm a payment." : "Your card payment didn't go through.",
+    ),
+    text: textOf([
+      `Hello ${first(b.customer.name)},`,
+      confirm ? "Your bank has asked you to confirm the payment for your upcoming cleaning." : "We were unable to process the payment for your upcoming cleaning appointment.",
+      `Date: ${longDate(b.date)}`,
+      `Time: ${b.time}`,
+      `Amount: ${pence(amount)}`,
+      !confirm && `Reason: ${reason}`,
+      `Pay now (sign in required): ${link}`,
+      !fee && `Please pay by ${payDeadline(b)} (4 hours before your cleaning). If payment is not received by then, this appointment will be automatically cancelled.`,
+      "Thank you, Ginnara Cleaning Team",
+    ]),
+  };
+}
+
+export function unpaidCancelled(b: Booking, brand: Brand): Email {
+  return {
+    key: `payment_cancelled:${b.ref}`,
+    kind: "payment_cancelled",
+    to: b.customer.email,
+    bookingRef: b.ref,
+    subject: "Your Ginnara Cleaning Appointment Has Been Cancelled",
+    html: layout(
+      brand,
+      "Appointment cancelled",
+      h1("Your appointment has been cancelled") +
+        p(`Hello ${esc(first(b.customer.name))},`) +
+        p("Unfortunately, we could not receive payment for your upcoming cleaning appointment before the payment deadline. Your appointment has therefore been cancelled. You have not been charged for it.") +
+        table([
+          ["Date", esc(longDate(b.date))],
+          ["Time", esc(b.time)],
+          ["Booking", esc(b.ref)],
+        ]) +
+        (b.series ? p("Your other recurring appointments remain unchanged.") : "") +
+        p("If you would like to book this appointment again, please visit your Ginnara account.") +
+        button(`${brand.site}/account?tab=bookings`, "Go to my account") +
+        p("Thank you,<br>Ginnara Cleaning Team"),
+      "Payment wasn't received before the deadline.",
+    ),
+    text: textOf([
+      `Hello ${first(b.customer.name)},`,
+      "Unfortunately, we could not receive payment for your upcoming cleaning appointment before the payment deadline. Your appointment has therefore been cancelled.",
+      `Date: ${longDate(b.date)}`,
+      `Time: ${b.time}`,
+      b.series && "Your other recurring appointments remain unchanged.",
+      `If you would like to book this appointment again, please visit your Ginnara account: ${brand.site}/account`,
+      "Thank you, Ginnara Cleaning Team",
+    ]),
   };
 }
 

@@ -82,6 +82,27 @@ export const emailPlanCancelled = (series: BookingSeries, visits: Booking[], byA
 
 export const emailRefundCompleted = (b: Booking, refundId: string, amountPence: number, reference?: string) => later(() => toCustomer((br) => T.refundCompleted(b, refundId, amountPence, reference, br)));
 
+export const emailPaymentFailed = (b: Booking, reason: string) =>
+  later(async () => {
+    await toCustomer((br) => T.paymentFailed(b, reason, br));
+    await toAdmin((br) =>
+      T.adminAttention(
+        `payment_failed:${b.ref}:${b.payment?.attempt ?? 0}:${b.status}`,
+        `Payment failed — ${b.ref}`,
+        [
+          ["Customer", `${b.customer.name} · ${b.customer.email}`],
+          ["When", `${b.date} ${b.time}`],
+          ["Reason", reason],
+        ],
+        br,
+        "payments",
+      ),
+    );
+  });
+
+/** A visit cancelled automatically because it wasn't paid 4 hours before (only that visit) */
+export const emailUnpaidCancelled = (b: Booking) => later(() => toCustomer((br) => T.unpaidCancelled(b, br)));
+
 export const emailRefundFailed = (b: Booking, refundId: string, amountPence: number, reason: string, attempt: number) =>
   later(() =>
     toAdmin((br) =>

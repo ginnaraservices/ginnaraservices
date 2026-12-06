@@ -126,11 +126,36 @@ export interface Booking {
   rescheduledAt?: string;
   rescheduledFrom?: { date: string; time: string };
   /** Money actually collected for this booking/visit (charged ~24h before the clean) */
-  payment?: { amountPence: number; chargedAt?: string; provider: "demo" | "stripe"; failureReason?: string };
+  payment?: {
+    amountPence: number;
+    chargedAt?: string;
+    provider: "demo" | "stripe";
+    failureReason?: string;
+    /** Stripe PaymentIntent that collected the money */
+    intentId?: string;
+    /** Charge attempt number — part of the Stripe idempotency key, so a retry never charges twice */
+    attempt?: number;
+    /** When the charge job started taking this payment (paymentStatus "processing") */
+    claimedAt?: string;
+    /** The bank wants the customer to confirm the payment themselves */
+    needsAction?: boolean;
+    /** Automatic attempts in the current payment cycle (reset when an unpaid booking is moved later) — drives the retry schedule */
+    tries?: number;
+    /** "initial": paid at checkout / when booked; "recurring": charged automatically 24h before */
+    kind?: "initial" | "recurring";
+  };
+  /** The customer agreed their saved card is charged automatically for later visits (when, and the exact wording) */
+  consent?: { at: string; text: string };
+  /** "stripe": the saved card is charged through Stripe. Missing on bookings made before Stripe (demo payments). */
+  billing?: "stripe" | "demo";
+  /** The card that will be charged, e.g. "Visa •••• 4242" (display only — the server always uses the card saved in Stripe) */
+  card?: string;
+  /** Booked by the admin and the customer hasn't added a card yet */
+  cardMissing?: boolean;
   /** Refund owed after a cancellation — tracked separately from the booking and payment status */
   refund?: { id?: string; status: RefundStatus; pct: number; amountPence: number; feePence: number; provider: "manual" | "stripe"; providerRef?: string; failureReason?: string; completedAt?: string; attempts?: number };
   /** Who cancelled, how and when */
-  cancellation?: { at: string; by: CancelledBy; byName?: string; type: CancellationType; reason?: string; hoursBefore: number; prevStatus: BookingStatus; prevProId?: string; fullRefundOverride?: boolean; feeUncollected?: boolean };
+  cancellation?: { at: string; by: CancelledBy; byName?: string; type: CancellationType; reason?: string; hoursBefore: number; prevStatus: BookingStatus; prevProId?: string; fullRefundOverride?: boolean; feeUncollected?: boolean; reasonCode?: "payment_not_received_before_cutoff" };
   /** Set on each visit of a repeat (weekly / fortnightly / monthly) booking */
   series?: { id: string; index: number; frequency: Frequency };
   /** How many times the customer has moved this booking, and their last reason */
@@ -236,6 +261,10 @@ export interface Customer {
   marketing: boolean;
   /** Day-before reminder emails (kept under its old name so saved accounts keep working) */
   smsReminders: boolean;
+  /** Stripe customer for saved cards. Customers can edit their own row, so the server re-checks it with Stripe before every use. */
+  stripeCustomerId?: string;
+  /** Saved card, display only */
+  card?: { brand: string; last4: string; expMonth: number; expYear: number };
   status: "active" | "suspended";
   /** Private admin notes */
   notes?: string;
@@ -371,7 +400,9 @@ export interface Faq {
 }
 
 /** authorised = card saved, not charged yet (charged 24h before the clean); voided = cancelled before any charge */
-export type PaymentStatus = "authorised" | "paid" | "failed" | "partially_refunded" | "refunded" | "voided";
+/** authorised = not due yet (charged 24h before); requires_action = the bank wants the customer to confirm;
+ *  expired = never paid, the visit was cancelled at the 4-hour cutoff */
+export type PaymentStatus = "authorised" | "processing" | "paid" | "failed" | "requires_action" | "expired" | "partially_refunded" | "refunded" | "voided";
 export type RefundStatus = "not_applicable" | "pending" | "processing" | "completed" | "failed";
 export type CancelledBy = "customer" | "admin" | "system";
 /** one_off = a single booking; single_visit = one visit of a repeat plan; plan = the whole repeat plan was stopped */

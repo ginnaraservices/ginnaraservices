@@ -79,7 +79,7 @@ export function paymentMethodOf(b: Booking): "card" | "paypal" {
   return b.paymentMethod ?? (hash(b.ref) % 4 === 0 ? "paypal" : "card");
 }
 
-export const PAYMENT_LABEL: Record<PaymentStatus, string> = { authorised: "Not charged yet", paid: "Paid", failed: "Payment failed", partially_refunded: "Part refunded", refunded: "Refunded", voided: "Not charged" };
+export const PAYMENT_LABEL: Record<PaymentStatus, string> = { authorised: "Not due yet", processing: "Taking payment", paid: "Paid", failed: "Payment failed", requires_action: "Needs customer action", expired: "Unpaid – cancelled", partially_refunded: "Part refunded", refunded: "Refunded", voided: "Not charged" };
 
 /** CSV download built in the browser */
 export function downloadCsv(filename: string, rows: (string | number)[][]) {

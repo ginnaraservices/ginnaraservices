@@ -6,12 +6,14 @@ export const EMAIL_KINDS = [
   { kind: "cancelled", audience: "customer", label: "Booking cancelled", hint: "Full refund / partial refund / fee applied / no charge" },
   { kind: "plan_cancelled", audience: "customer", label: "Regular plan cancelled", hint: "With the refund breakdown per cleaning" },
   { kind: "refund_completed", audience: "customer", label: "Refund completed", hint: "When you mark a refund as refunded" },
+  { kind: "payment_failed", audience: "customer", label: "Payment failed", hint: "When the card can't be charged — Pay now link and the 4h deadline" },
+  { kind: "payment_cancelled", audience: "customer", label: "Cancelled — not paid", hint: "A visit still unpaid 4h before is cancelled (only that visit)" },
   { kind: "reminder", audience: "customer", label: "Reminder the day before", hint: "Includes the vacuum & mop reminder" },
   { kind: "admin_new_booking", audience: "admin", label: "New booking", hint: "To the admin inbox" },
   { kind: "admin_needs_partner", audience: "admin", label: "Booking needs a cleaner", hint: "After a reschedule releases the cleaner" },
   { kind: "admin_pro_application", audience: "admin", label: "New cleaner application", hint: "To the admin inbox" },
   { kind: "admin_contact", audience: "admin", label: "New contact message", hint: "To the admin inbox" },
-  { kind: "admin_attention", audience: "admin", label: "Needs attention", hint: "Failed refunds and plan problems" },
+  { kind: "admin_attention", audience: "admin", label: "Needs attention", hint: "Failed refunds, failed payments and plan problems" },
 ] as const;
 
 export type EmailKind = (typeof EMAIL_KINDS)[number]["kind"] | "password_reset" | "confirm_email" | "account_invite" | "test";

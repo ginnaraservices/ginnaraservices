@@ -7,7 +7,7 @@ import { readBooking, readHistory } from "@/lib/booking-change";
 import { all, createBookingFor, one, rescheduleFor, type Moved } from "@/lib/booking-server";
 import { BOOKING_WINDOW_DAYS, slotBookable } from "@/lib/availability";
 import { canReschedule, POLICY, type Settlement } from "@/lib/policy";
-import { cancelOne, cancelPlan, chargeDue, completeFinished, notifyAdmins, OTHER_ACCOUNT, previewOne, previewPlan, type Preview } from "@/lib/cancellation-server";
+import { cancelOne, cancelPlan, cancelUnpaid, chargeDue, completeFinished, notifyAdmins, OTHER_ACCOUNT, previewOne, previewPlan, type Preview } from "@/lib/cancellation-server";
 import { emailBookingCreated, emailCancelled, emailPlanCancelled } from "@/lib/email/notify";
 import { FREQ_NAME } from "@/lib/series";
 import { topUpAll } from "@/lib/series-server";
@@ -181,6 +181,7 @@ export async function topUpMySeriesAction(): Promise<number> {
     if (!user || user.role !== "customer") return 0;
     const n = await topUpAll(user.id);
     await chargeDue({ customerId: user.id });
+    await cancelUnpaid({ customerId: user.id });
     await completeFinished({ customerId: user.id });
     return n;
   } catch {

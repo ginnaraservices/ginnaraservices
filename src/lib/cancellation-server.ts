@@ -3,8 +3,10 @@ import type { Booking, BookingSeries, CancellationType, CancelledBy, PartnerNoti
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { applyChange, readBooking } from "@/lib/booking-change";
 import { readSeries, seriesVisits } from "@/lib/series-server";
-import { CHARGE_BEFORE_HOURS, fromPence, hoursUntil, isUpcoming, settle, toPence, type Settlement } from "@/lib/policy";
+import { CHARGE_BEFORE_HOURS, fromPence, hoursUntil, isUpcoming, PAY_CUTOFF_HOURS, retryHours, settle, toPence, type Settlement } from "@/lib/policy";
 import { addDays, toISODate, uid } from "@/lib/utils";
+import { chargeBooking, reconcile, STALE_MS, stripeFee, stripeRefund } from "@/lib/payments-server";
+import { emailUnpaidCancelled } from "@/lib/email/notify";
 
 export type Actor = { id: string; role: CancelledBy; name: string; staffRole?: string };
 type Fail = { ok: false; code: string; message: string };
@@ -38,11 +40,12 @@ export async function markNoticesRead(proId: string) {
   await supabaseAdmin().from("partner_notices").update({ read: true }).eq("pro_id", proId).eq("read", false);
 }
 
-/* ---------------- Automatic charge 24h before (demo until Stripe) ---------------- */
+/* ---------------- Automatic charge 24h before ---------------- */
 
 /**
  * Charge every visit that starts within the next 24 hours and hasn't been charged yet.
- * DEMO: marks the payment as collected (provider "demo"). With Stripe this becomes an off-session card charge.
+ * Stripe bookings (billing "stripe") charge the saved card. Older bookings made before Stripe was connected
+ * have no billing and are only marked as collected (provider "demo") — they are never charged through Stripe.
  */
 export async function chargeDue(filter: { customerId?: string } = {}) {
   const today = toISODate(new Date());
@@ -54,6 +57,17 @@ export async function chargeDue(filter: { customerId?: string } = {}) {
   for (const row of data ?? []) {
     const b = row.data as Booking;
     const h = hoursUntil(b);
+    if (b.billing === "stripe") {
+      if (h <= PAY_CUTOFF_HOURS || h > CHARGE_BEFORE_HOURS) continue; // the 4-hour cutoff is handled by cancelUnpaid
+      const st = b.paymentStatus ?? "authorised";
+      // First attempt 24h before (also finishes a charge that was interrupted while "processing")
+      if (st === "authorised" || st === "processing") {
+        if ((await chargeBooking(b.ref)) === "paid") n++;
+      } else if (st === "failed" && retryDue(b, h)) {
+        if ((await chargeBooking(b.ref, { retry: true })) === "paid") n++;
+      }
+      continue;
+    }
     if ((b.paymentStatus ?? "authorised") !== "authorised" || h <= 0 || h > CHARGE_BEFORE_HOURS) continue;
     const amountPence = toPence(b.pricing.total);
     const res = await applyChange(b.ref, row.updated_at as string, { ...b, paymentStatus: "paid", payment: { amountPence, chargedAt: new Date().toISOString(), provider: "demo" } }, {
@@ -67,7 +81,61 @@ export async function chargeDue(filter: { customerId?: string } = {}) {
     });
     if (res.ok) n++;
   }
+  // Cancellation fees whose card charge was interrupted
+  const { data: fees } = await supabaseAdmin().from("bookings").select("data").eq("status", "cancelled").eq("data->>billing", "stripe").eq("data->>paymentStatus", "processing");
+  for (const r of fees ?? []) await stripeFee((r.data as Booking).ref);
   return n;
+}
+
+/** Retry schedule after a failed automatic charge: one more try each time the visit passes a retry point (default 12h and 6h before) */
+function retryDue(b: Booking, hoursLeft: number) {
+  const done = Math.max(1, b.payment?.tries ?? 1) - 1; // retries already made in this payment cycle
+  const points = retryHours();
+  return done < points.length && hoursLeft <= points[done];
+}
+
+/* ---------------- 4-hour cutoff ---------------- */
+
+const SYSTEM: Actor = { id: "system", role: "system", name: "Automatic payment check" };
+export const UNPAID_REASON = "payment_not_received_before_cutoff";
+
+/**
+ * Visits still unpaid 4 hours before they start are cancelled — ONLY that visit; the rest of a plan carries on.
+ * Before cancelling, Stripe is asked directly whether the visit was paid after all (a webhook may be late),
+ * and a visit that was never charged gets one last attempt. Payments Stripe is still processing are left alone.
+ */
+export async function cancelUnpaid(filter: { customerId?: string } = {}) {
+  const from = toISODate(addDays(new Date(), -1));
+  const until = toISODate(addDays(new Date(), 1));
+  let q = supabaseAdmin().from("bookings").select("data").in("status", ["pending", "confirmed"]).eq("data->>billing", "stripe").gte("data->>date", from).lte("data->>date", until);
+  if (filter.customerId) q = q.eq("customer_id", filter.customerId);
+  const { data } = await q;
+  const cancelled: Booking[] = [];
+  for (const row of data ?? []) {
+    const b = row.data as Booking;
+    const h = hoursUntil(b);
+    // Only between the cutoff and the end of the clean (older ones are left to the admin)
+    if (h > PAY_CUTOFF_HOURS || h <= -b.options.hours) continue;
+    const st = b.paymentStatus ?? "authorised";
+    if (st === "paid" || st === "refunded" || st === "partially_refunded") continue;
+    if (st === "processing" && Date.now() - Date.parse(b.payment?.claimedAt ?? "") <= STALE_MS) continue; // a charge is running right now
+    if (st === "authorised" || st === "processing") {
+      // Never charged (e.g. no card until now, or the job missed it): one last attempt
+      if ((await chargeBooking(b.ref)) === "paid") continue;
+    }
+    const truth = await reconcile(b.ref);
+    if (truth === "paid") continue;
+    if (truth === "processing") {
+      if (h <= 0) await notifyAdmins("Payment still processing", `${b.ref} (${b.date} ${b.time}) has started but Stripe is still processing its payment. Check it in Stripe.`);
+      continue;
+    }
+    const r = await cancelOne(b.ref, SYSTEM, { unpaid: true, afterStart: h <= 0, reason: "Payment not received before the 4-hour deadline" });
+    if (!r.ok) continue;
+    cancelled.push(r.booking);
+    await notifyAdmins("Cancelled — not paid", `${b.customer.name}'s ${b.serviceName} on ${b.date} at ${b.time} (${b.ref}) was cancelled automatically: payment not received ${PAY_CUTOFF_HOURS}h before.${b.series ? " The rest of the plan continues." : ""}`);
+    emailUnpaidCancelled(r.booking);
+  }
+  return cancelled;
 }
 
 /* ---------------- Finished cleans ---------------- */
@@ -101,6 +169,8 @@ export type CancelOpts = {
   customerId?: string;
   /** Reject unless the booking belongs to this repeat plan */
   seriesId?: string;
+  /** Automatic cancellation at the 4-hour cutoff: nothing was paid, so no fee and no refund; stops if it got paid meanwhile */
+  unpaid?: boolean;
 };
 
 function check(b: Booking | undefined, opts: CancelOpts): Fail | null {
@@ -108,6 +178,7 @@ function check(b: Booking | undefined, opts: CancelOpts): Fail | null {
   if (opts.customerId && b.customerId !== opts.customerId) return fail("forbidden", OTHER_ACCOUNT);
   if (opts.seriesId && b.series?.id !== opts.seriesId) return fail("forbidden", "This cleaning isn't part of that plan.");
   if (b.status === "cancelled") return fail("already_cancelled", "This booking is already cancelled.");
+  if (b.paymentStatus === "processing") return fail("busy", "We're taking the payment for this booking right now. Please try again in a minute.");
   if (opts.afterStart) return null;
   if (b.status === "completed") return fail("not_cancellable", "Completed cleanings can't be cancelled.");
   if (hoursUntil(b) <= 0) return fail("started", "This cleaning has already started, so it can't be cancelled online. Please contact support.");
@@ -162,10 +233,17 @@ export async function previewOne(ref: string, opts: CancelOpts = {}): Promise<{ 
  */
 export async function cancelOne(ref: string, actor: Actor, opts: CancelOpts = {}): Promise<{ ok: true; booking: Booking; settlement: Settlement } | Fail> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const row = await readBooking(ref);
+    let row = await readBooking(ref);
+    if (row?.booking.paymentStatus === "processing" && row.booking.status !== "cancelled") {
+      // A card charge was interrupted: finish it first (does nothing while it's still running)
+      await chargeBooking(ref);
+      row = await readBooking(ref);
+    }
     const bad = check(row?.booking, opts);
     if (bad) return bad;
     const b = row!.booking;
+    if (opts.unpaid && !["authorised", "failed", "requires_action"].includes(b.paymentStatus ?? "authorised")) return fail("paid", "This booking has been paid.");
+    const viaStripe = b.billing === "stripe";
     let updatedAt = row!.updatedAt;
     if (b.status === "completed") {
       // The database only cancels open bookings, so reopen this one first
@@ -173,7 +251,7 @@ export async function cancelOne(ref: string, actor: Actor, opts: CancelOpts = {}
       if (!open?.length) continue;
       updatedAt = open[0].updated_at as string;
     }
-    const s = settle(b, { fullRefund: opts.fullRefund });
+    const s = opts.unpaid ? { ...settle(b, { fullRefund: true }), paymentAfter: "expired" as const } : settle(b, { fullRefund: opts.fullRefund });
     const now = new Date().toISOString();
     const type: CancellationType = opts.type ?? (b.series ? "single_visit" : "one_off");
     const reason = opts.reason?.trim().slice(0, 300) || undefined;
@@ -188,9 +266,14 @@ export async function cancelOne(ref: string, actor: Actor, opts: CancelOpts = {}
       refundAmount: fromPence(s.refundPence),
       cancellationFee: fromPence(s.feePence),
       refundedAt: undefined,
-      paymentStatus: s.paymentAfter,
-      payment: s.chargeNowPence ? { amountPence: s.chargeNowPence, chargedAt: now, provider: "demo" } : b.payment,
-      refund: { status: s.refundPence > 0 ? "pending" : "not_applicable", pct: s.pct, amountPence: s.refundPence, feePence: s.feePence, provider: "manual", attempts: s.refundPence > 0 ? 1 : undefined },
+      paymentStatus: s.chargeNowPence && viaStripe ? "processing" : s.paymentAfter,
+      // Stripe: the fee is charged to the saved card right after this step (stripeFee)
+      ...(s.chargeNowPence
+        ? viaStripe
+          ? { payment: { amountPence: s.chargeNowPence, provider: "stripe" as const, claimedAt: now } }
+          : { payment: { amountPence: s.chargeNowPence, chargedAt: now, provider: "demo" as const } }
+        : { payment: b.payment }),
+      refund: { status: s.refundPence > 0 ? "pending" : "not_applicable", pct: s.pct, amountPence: s.refundPence, feePence: s.feePence, provider: b.payment?.provider === "stripe" ? "stripe" : "manual", attempts: s.refundPence > 0 ? 1 : undefined },
       cancellation: {
         at: now,
         by: actor.role,
@@ -202,6 +285,7 @@ export async function cancelOne(ref: string, actor: Actor, opts: CancelOpts = {}
         prevProId: b.proId,
         fullRefundOverride: opts.fullRefund || undefined,
         feeUncollected: s.feeUncollected || undefined,
+        reasonCode: opts.unpaid ? UNPAID_REASON : undefined,
       },
     };
     const details = {
@@ -219,6 +303,7 @@ export async function cancelOne(ref: string, actor: Actor, opts: CancelOpts = {}
       payment_before: b.paymentStatus ?? "authorised",
       payment_after: s.paymentAfter,
       full_refund_override: !!opts.fullRefund,
+      ...(opts.unpaid ? { reason_code: UNPAID_REASON } : {}),
     };
     const { error } = await supabaseAdmin().rpc("cancel_booking", {
       p_ref: ref,
@@ -227,7 +312,7 @@ export async function cancelOne(ref: string, actor: Actor, opts: CancelOpts = {}
       p_event: { prev_pro_id: b.proId ?? null, partner_outcome: b.proId ? "removed" : "none", reason: reason ?? null, actor_id: actor.id, actor_role: actor.staffRole ?? actor.role, actor_name: actor.name, details },
       p_refund:
         s.refundPence > 0
-          ? { original_pence: s.chargedPence, refund_pct: s.pct, amount_pence: s.refundPence, fee_pence: s.feePence, provider: "manual", policy: opts.fullRefund ? "Full refund (cancelled by Ginnara)" : POLICY_TEXT, hours_before: Math.round(s.hours * 100) / 100, reason: reason ?? null, cancelled_by: actor.role }
+          ? { original_pence: s.chargedPence, refund_pct: s.pct, amount_pence: s.refundPence, fee_pence: s.feePence, provider: b.payment?.provider === "stripe" ? "stripe" : "manual", policy: opts.fullRefund ? "Full refund (cancelled by Ginnara)" : POLICY_TEXT, hours_before: Math.round(s.hours * 100) / 100, reason: reason ?? null, cancelled_by: actor.role }
           : null,
     });
     if (error) {
@@ -244,7 +329,11 @@ export async function cancelOne(ref: string, actor: Actor, opts: CancelOpts = {}
       `${b.serviceName} on ${when} (${b.address.postcode}, ${ref}) was cancelled${type === "plan" ? " because the customer's repeat plan ended" : ""}. This slot is free again.`,
       ref,
     );
-    return { ok: true, booking, settlement: s };
+    if (!viaStripe) return { ok: true, booking, settlement: s };
+    // Move the money: refund to the card that paid, or charge the fee. Failures are recorded and reported to the admin.
+    if (s.refundPence > 0 && b.payment?.provider === "stripe") await stripeRefund(ref).catch((e) => console.error("stripe refund", ref, e));
+    if (s.chargeNowPence) await stripeFee(ref).catch((e) => console.error("stripe fee", ref, e));
+    return { ok: true, booking: (await readBooking(ref))?.booking ?? booking, settlement: s };
   }
   return fail("busy", "This booking was being changed at the same moment. Please refresh and try again.");
 }

@@ -110,7 +110,8 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
             {booking.paymentMethod && (
               <p className={`${row} sm:col-span-2`}>
                 <Sparkles className={icon} />
-                Payment: {booking.paymentMethod === "card" ? "Card" : "PayPal"}
+                Payment: {booking.paymentMethod === "card" ? booking.card ?? (booking.cardMissing ? "Card — not added yet" : "Card") : "PayPal"}
+                {booking.paymentStatus && booking.billing === "stripe" ? ` · ${PAY_TEXT[booking.paymentStatus]}` : ""}
               </p>
             )}
           </div>
@@ -185,7 +186,7 @@ const REFUND_TEXT: Record<string, string> = {
   completed: "Refunded",
   failed: "Delayed — our team is sorting it out",
 };
-const PAY_TEXT: Record<string, string> = { authorised: "Not charged", voided: "Not charged", paid: "Paid", failed: "Payment failed", refunded: "Refunded", partially_refunded: "Partly refunded" };
+const PAY_TEXT: Record<string, string> = { authorised: "Not due yet", processing: "Taking payment", requires_action: "Waiting for you to confirm", expired: "Not paid — cancelled", voided: "Not charged", paid: "Paid", failed: "Payment failed", refunded: "Refunded", partially_refunded: "Partly refunded" };
 const TYPE_TEXT = { one_off: "One-off booking", single_visit: "One cleaning of a repeat plan (plan continues)", plan: "Whole repeat plan cancelled" } as const;
 
 /** Full cancellation & refund breakdown (customer and admin) */

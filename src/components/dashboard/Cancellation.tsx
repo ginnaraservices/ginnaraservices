@@ -28,6 +28,9 @@ export function timeLeft(hours: number) {
 
 const PAYMENT_TEXT: Record<string, string> = {
   authorised: `Not charged yet — your card is charged ${POLICY.fullRefundHours}h before`,
+  processing: "Taking payment now",
+  requires_action: "Waiting for you to confirm the payment",
+  expired: "Not paid",
   paid: "Paid",
   failed: "Payment failed",
   voided: "Not charged",
@@ -37,6 +40,7 @@ const PAYMENT_TEXT: Record<string, string> = {
 
 /** One-line money summary for a cancelled booking (never says "refunded" unless it really was) */
 export function cancelSummary(b: Booking): string {
+  if (b.cancellation?.reasonCode === "payment_not_received_before_cutoff") return "Cancelled — payment not received in time (nothing charged)";
   const r = b.refund;
   if (r) {
     if (r.status === "pending" || r.status === "processing") return `Refund ${pence(r.amountPence)} pending (${r.pct}%)${r.feePence ? ` · fee ${pence(r.feePence)}` : ""}`;

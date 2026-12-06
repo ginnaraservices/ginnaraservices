@@ -6,7 +6,7 @@ import { isCovered } from "@/lib/validation";
 import { ArrowRight, Ban, ChevronLeft, ClipboardCheck, CreditCard, Headset, HeartHandshake, Loader2, MapPin, PawPrint, RefreshCw, Shirt, SprayCan, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import type { Service } from "@/types";
 import { Modal } from "@/components/common/Modal";
@@ -16,6 +16,11 @@ import { Photo } from "@/components/common/ui";
 import { LogoMark } from "@/components/layout/Logo";
 import { GoogleButton } from "@/components/forms/CustomerAuth";
 import { BasketRows } from "./Basket";
+import { CardLine, CheckoutCardForm, payWithSavedCard, useMyCard, type CheckoutPayHandle } from "@/components/payments/Card";
+import { finishCheckoutAction, startCheckoutAction } from "@/lib/actions/payments";
+import { consentText } from "@/lib/payment-terms";
+import { upsertLocal } from "@/lib/storage";
+import { stripeKey } from "@/lib/stripe-client";
 import { BookingCalendar, BottomBar, InfoBox, InfoTip, OptionTile, PopularTag, Sheet, StepTitle, TimeGrid } from "./ui";
 import { useBookableServices, useCurrentCustomer, useStore } from "@/hooks/useStore";
 import { calculatePrice, defaultOptions, frequencyDiscountPct, rateFor, recommendedHours } from "@/lib/pricing";
@@ -88,6 +93,13 @@ export function BookingFlow() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  // Card payments (Stripe): use the saved card, or enter one now (saved, not charged)
+  const cardsOn = !!stripeKey();
+  const myCard = useMyCard(customer?.id);
+  const [useSaved, setUseSaved] = useState(true);
+  const [consent, setConsent] = useState(false);
+  const payForm = useRef<CheckoutPayHandle>(null);
+  const repeatPlan = !!draft.options && draft.options.frequency !== "once";
   const [checkingAddress, setCheckingAddress] = useState(false);
   const [modal, setModal] = useState<"" | "cleaner">("");
 
@@ -156,7 +168,7 @@ export function BookingFlow() {
   };
 
   const book = async () => {
-    if (!draft.payment) return setError("Choose a payment method.");
+    if (!cardsOn && !draft.payment) return setError("Choose a payment method.");
     if (needsEquipment && !draft.equipmentConfirmed) return setError("Please confirm you'll provide a vacuum cleaner and mop.");
     if (!draft.address.postcode) {
       go("address");
@@ -168,7 +180,32 @@ export function BookingFlow() {
     }
     setSubmitting(true);
     try {
-      const booking = await createBooking(draft);
+      let booking;
+      if (cardsOn) {
+        // Card payments: pay the first cleaning now (the card is saved for the later ones)
+        if (!consent) throw new Error(repeatPlan ? "Please tick the box to agree to the automatic payments for your later cleanings." : "Please tick the box to agree to the payment terms.");
+        const saved = !!(myCard.card && useSaved);
+        if (!saved) {
+          if (!payForm.current) throw new Error("The card form is still loading. Please try again.");
+          await payForm.current.check();
+        }
+        const start = await startCheckoutAction({ ...draft, payment: "card" }, consent, saved);
+        if (!start.ok) throw new Error(start.error);
+        if (saved) await payWithSavedCard(start.clientSecret);
+        else await payForm.current!.pay(start.clientSecret, start.amountPence);
+        const done = await finishCheckoutAction(start.paymentId);
+        if (!done.ok) {
+          if ("pending" in done && done.pending) {
+            clearDraft();
+            success("Payment received", done.error);
+            router.push("/account?tab=bookings");
+            return;
+          }
+          throw new Error(done.error);
+        }
+        booking = done.booking;
+        upsertLocal("bookings", booking);
+      } else booking = await createBooking(draft);
       clearDraft();
       success("Booking confirmed!", `Reference ${booking.ref}`);
       router.push(`/booking/confirmation/${booking.ref}`);
@@ -558,6 +595,32 @@ export function BookingFlow() {
 
                 <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8 lg:mx-0 lg:h-px lg:bg-line" />
                 <h2 className="font-display text-[1.45rem] font-extrabold">Your payment method</h2>
+                {cardsOn ? (
+                  <div className="mt-6 space-y-4">
+                    {myCard.loading ? (
+                      <Loader2 className="size-6 animate-spin text-muted" />
+                    ) : (
+                      <>
+                        {myCard.card && (
+                          <PaymentOption selected={useSaved} onSelect={() => { setUseSaved(true); setError(""); }} icon={<CreditCard className="size-7 fill-ink text-white" />} label="Your saved card">
+                            <CardLine card={myCard.card} />
+                          </PaymentOption>
+                        )}
+                        <PaymentOption selected={!myCard.card || !useSaved} onSelect={() => { setUseSaved(false); setError(""); }} icon={<CreditCard className="size-7 fill-ink text-white" />} label={myCard.card ? "Use a different card" : "Card"} brands>
+                          <CheckoutCardForm ref={payForm} amountPence={Math.round((price?.total ?? 0) * 100)} />
+                        </PaymentOption>
+                      </>
+                    )}
+                    <p className="text-[15px] text-ink-soft">
+                      You pay <strong>{price ? gbp2(price.total) : "—"}</strong> now for {repeatPlan ? "your first cleaning" : "this cleaning"}. Your card is saved securely with Stripe
+                      {repeatPlan ? " and each later cleaning is charged automatically 24 hours before it starts." : "."}
+                    </p>
+                    <label className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-4 text-[15px] leading-snug transition", consent ? "border-success bg-success/5" : "border-line")}>
+                      <input type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); setError(""); }} className="mt-0.5 size-5 shrink-0 accent-[#f2602b]" />
+                      <span>{consentText(repeatPlan)}</span>
+                    </label>
+                  </div>
+                ) : (
                 <div className="mt-6 space-y-4">
                   <PaymentOption selected={draft.payment === "card"} onSelect={() => { update({ payment: "card" }); setError(""); }} icon={<CreditCard className="size-7 fill-ink text-white" />} label="Card" brands>
                     <p className="text-[16px]">Card selected.</p>
@@ -571,6 +634,7 @@ export function BookingFlow() {
                     <p className="mt-3 text-[15px] text-ink-soft">By confirming your payment with PayPal, you allow Ginnara to charge your PayPal account for future payments in accordance with their terms.</p>
                   </PaymentOption>
                 </div>
+                )}
 
                 <div className="-mx-5 my-8 h-3 bg-[#f4f4f6] sm:-mx-8 lg:mx-0 lg:h-px lg:bg-line" />
                 <ul className="divide-y divide-line">
@@ -604,11 +668,11 @@ export function BookingFlow() {
                   </label>
                 )}
                 {error && <p role="alert" className="mt-4 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">{error}</p>}
-                <button type="button" onClick={book} disabled={!draft.payment || submitting || (needsEquipment && !draft.equipmentConfirmed)} className="mt-6 flex h-16 w-full items-center justify-center gap-3 rounded-full bg-ink text-[17px] font-bold text-white transition hover:bg-black disabled:bg-[#8f8f8f]">
+                <button type="button" onClick={book} disabled={(!cardsOn && !draft.payment) || (cardsOn && !consent) || submitting || (needsEquipment && !draft.equipmentConfirmed)} className="mt-6 flex h-16 w-full items-center justify-center gap-3 rounded-full bg-ink text-[17px] font-bold text-white transition hover:bg-black disabled:bg-[#8f8f8f]">
                   {submitting && <Loader2 className="size-5 animate-spin" />}
-                  {submitting ? "Booking…" : `Book my ${service?.kind === "ironing" ? "ironing" : "cleaning"}`}
+                  {submitting ? (cardsOn ? "Paying…" : "Booking…") : cardsOn ? `Pay ${price ? gbp2(price.total) : ""} and book` : `Book my ${service?.kind === "ironing" ? "ironing" : "cleaning"}`}
                 </button>
-                <p className="mt-3 text-center text-xs text-muted">Nothing is charged today.</p>
+                <p className="mt-3 text-center text-xs text-muted">{cardsOn ? (repeatPlan ? "Only your first cleaning is charged today." : "Secure payment by Stripe.") : "Nothing is charged today."}</p>
               </div>
               <aside className="hidden lg:sticky lg:top-28 lg:block">
                 <div className="rounded-3xl bg-[#f4f4f6] px-7 pt-7 pb-3">

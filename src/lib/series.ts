@@ -13,7 +13,7 @@ export const plannedDate = (s: Pick<BookingSeries, "anchorDate" | "anchorIndex" 
   toISODate(addDays(fromISODate(s.anchorDate), (index - s.anchorIndex) * GAP_DAYS[s.frequency]));
 
 /** Fields that belong to one visit only and are never copied to new visits */
-const VISIT_ONLY = ["ref", "date", "time", "status", "proId", "assignedAt", "series", "createdAt", "altTimes", "requestedTimes", "rescheduledAt", "rescheduledFrom", "rescheduleCount", "lastRescheduleReason", "cancelledAt", "refundPct", "refundAmount", "cancellationFee", "refundedAt", "paymentStatus", "declinedBy"];
+const VISIT_ONLY = ["ref", "date", "time", "status", "proId", "assignedAt", "series", "createdAt", "altTimes", "requestedTimes", "rescheduledAt", "rescheduledFrom", "rescheduleCount", "lastRescheduleReason", "cancelledAt", "refundPct", "refundAmount", "cancellationFee", "refundedAt", "paymentStatus", "payment", "refund", "cancellation", "declinedBy"];
 export const toTemplate = (b: Booking) => Object.fromEntries(Object.entries(b).filter(([k]) => !VISIT_ONLY.includes(k))) as BookingSeries["template"];
 
 /** "Weekly · visit 3" for a visit of a repeat booking */

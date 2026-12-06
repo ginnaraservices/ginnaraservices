@@ -16,6 +16,7 @@ import { patch } from "@/lib/storage";
 import { cn, formatDate, gbp2, toISODate } from "@/lib/utils";
 import { STATUS_COLORS } from "./Dashboard";
 import { AssignPartner } from "./AssignPartner";
+import { BookingPayment } from "./BookingPayment";
 import { AdminCancelModal } from "./CancellationsAdmin";
 import { MoveBooking } from "./MoveBooking";
 import { NewBooking } from "./NewBooking";
@@ -343,8 +344,9 @@ export function BookingsAdmin({ focus }: { focus?: BookingFocus }) {
             <AssignPartner booking={viewing} />
             <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-cream-2 p-4 text-sm">
               <span className="font-semibold">Status</span> <StatusSelect b={viewing} />
-              <Badge tone={paymentStatusOf(viewing) === "refunded" || paymentStatusOf(viewing) === "partially_refunded" ? "danger" : paymentStatusOf(viewing) === "paid" ? "success" : "neutral"}>Payment: {PAYMENT_LABEL[paymentStatusOf(viewing)]}</Badge>
+              <Badge tone={paymentStatusOf(viewing) === "refunded" || paymentStatusOf(viewing) === "partially_refunded" ? "danger" : paymentStatusOf(viewing) === "paid" ? "success" : paymentStatusOf(viewing) === "failed" ? "danger" : "neutral"}>Payment: {PAYMENT_LABEL[paymentStatusOf(viewing)]}</Badge>
             </div>
+            <BookingPayment booking={viewing} />
             <BookingDetails booking={viewing} />
           </div>
         )}

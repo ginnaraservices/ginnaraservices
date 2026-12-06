@@ -16,11 +16,12 @@ import { z } from "zod";
 import type { Customer, Pro } from "@/types";
 import { createLogin, deletePerson, sendInvite, tableOf, type PersonKind } from "@/lib/people-server";
 import { AVATARS } from "@/data/images";
-import { cancelOne, cancelPlan, chargeDue, completeFinished, listRefunds, notifyAdmins, previewOne, previewPlan, setRefundStatus, type Actor, type Preview } from "@/lib/cancellation-server";
+import { cancelOne, cancelPlan, cancelUnpaid, chargeDue, completeFinished, listRefunds, notifyAdmins, previewOne, previewPlan, setRefundStatus, type Actor, type Preview } from "@/lib/cancellation-server";
 import { createBookingFor, rescheduleFor } from "@/lib/booking-server";
 import type { BookingDraft } from "@/lib/bookings";
-import { hoursUntil, isUpcoming } from "@/lib/policy";
+import { hoursUntil, isUnpaid, isUpcoming } from "@/lib/policy";
 import { readSeries, seriesVisits, topUpAll, updateActiveSeries } from "@/lib/series-server";
+import { chargeBooking, stripeRefund } from "@/lib/payments-server";
 
 type Result = { ok: true; booking: Booking; warnings: string[]; others?: Booking[]; skipped?: string[] } | { ok: false; error: string };
 
@@ -158,6 +159,7 @@ export async function topUpAllSeriesAction(): Promise<number> {
     if (!(await staff())) return 0;
     const n = await topUpAll();
     await chargeDue();
+    await cancelUnpaid();
     await completeFinished();
     later(sendTomorrowReminders);
     return n;
@@ -269,14 +271,91 @@ export async function adminSetRefundAction(id: string, status: "completed" | "fa
   const admin = await staff();
   if (!admin || (admin.role !== "owner" && admin.role !== "manager")) return { ok: false as const, error: "Only the owner or a manager can settle refunds." };
   if (status === "failed" && !note.trim()) return { ok: false as const, error: "Add the reason the refund failed." };
-  const r = await setRefundStatus(id, status, adminActor(admin), note);
+  let r = await setRefundStatus(id, status, adminActor(admin), note);
   if (!r.ok) return { ok: false as const, error: r.message };
+  if (status === "pending" && r.refund.provider === "stripe") {
+    // Try the refund through Stripe again straight away
+    const out = await stripeRefund(r.refund.bookingRef);
+    const latest = (await listRefunds()).find((x) => x.id === id);
+    if (latest) r = { ok: true, refund: latest };
+    await record(admin, `Refund retried through Stripe — ${out}`, r.refund.bookingRef);
+    const { data } = await supabaseAdmin().from("bookings").select("data").eq("id", r.refund.bookingRef).maybeSingle();
+    return { ok: true as const, refund: r.refund, booking: data?.data as Booking | undefined };
+  }
   await record(admin, `Refund ${status === "pending" ? "retried" : `marked ${status}`} (${pounds(r.refund.amountPence)})${note ? ` — ${note.slice(0, 80)}` : ""}`, r.refund.bookingRef);
   const { data } = await supabaseAdmin().from("bookings").select("data").eq("id", r.refund.bookingRef).maybeSingle();
   const booking = data?.data as Booking | undefined;
   if (booking && status === "completed") emailRefundCompleted(booking, r.refund.id, r.refund.amountPence, r.refund.providerRefundId);
   if (booking && status === "failed") emailRefundFailed(booking, r.refund.id, r.refund.amountPence, r.refund.failureReason ?? note, r.refund.attempts);
   return { ok: true as const, refund: r.refund, booking };
+}
+
+/** Charge a booking's saved card again after a failed payment (e.g. the customer topped up or changed card) */
+export async function adminRetryChargeAction(ref: string): Promise<{ ok: true; booking: Booking; result: string } | { ok: false; error: string }> {
+  const admin = await staff();
+  if (!admin || (admin.role !== "owner" && admin.role !== "manager")) return { ok: false, error: "Only the owner or a manager can take payments." };
+  const row = await readBooking(String(ref));
+  if (!row) return { ok: false, error: "Booking not found." };
+  if (row.booking.billing !== "stripe") return { ok: false, error: "This booking isn't paid by card through Stripe." };
+  if (!isUnpaid(row.booking.paymentStatus) || row.booking.status === "cancelled") return { ok: false, error: "Only a failed payment of an open booking can be charged again." };
+  const result = await chargeBooking(row.booking.ref, { retry: true });
+  await record(admin, `Charged the card again — ${result}`, row.booking.ref, "Payments");
+  const after = await readBooking(row.booking.ref);
+  return { ok: true, booking: after!.booking, result };
+}
+
+export type AdminPayment = {
+  id: string;
+  bookingRef?: string;
+  customerId: string;
+  seriesId?: string;
+  kind: string;
+  status: string;
+  amountPence: number;
+  intentId?: string;
+  card?: string;
+  attempt?: number;
+  failureCode?: string;
+  failure?: string;
+  paidAt?: string;
+  createdAt: string;
+  attempts: { no: number; kind: string; status: string; code?: string; message?: string; at: string; intentId?: string }[];
+};
+
+/** Every Stripe payment with its attempts (Admin → Payments → Card payments). Read-only: payments are only ever marked paid by Stripe. */
+export async function adminPaymentsAction(): Promise<{ ok: true; installed: boolean; payments: AdminPayment[] } | { ok: false; error: string }> {
+  if (!(await staff())) return { ok: false, error: "Staff only." };
+  const db = supabaseAdmin();
+  const { data, error } = await db.from("payments").select("*").neq("status", "requires_payment").order("created_at", { ascending: false }).limit(1000);
+  if (error) return { ok: true, installed: false, payments: [] };
+  const { data: tries } = await db.from("payment_attempts").select("booking_ref, kind, attempt_no, status, failure_code, failure_message, created_at, stripe_payment_intent_id").order("created_at", { ascending: true }).limit(5000);
+  const byRef = new Map<string, AdminPayment["attempts"]>();
+  for (const t of tries ?? []) {
+    const list = byRef.get(t.booking_ref) ?? [];
+    list.push({ no: t.attempt_no, kind: t.kind, status: t.status, code: t.failure_code ?? undefined, message: t.failure_message ?? undefined, at: t.created_at, intentId: t.stripe_payment_intent_id ?? undefined });
+    byRef.set(t.booking_ref, list);
+  }
+  return {
+    ok: true,
+    installed: true,
+    payments: (data ?? []).map((r) => ({
+      id: r.id,
+      bookingRef: r.booking_ref ?? undefined,
+      customerId: r.customer_id,
+      seriesId: r.series_id ?? undefined,
+      kind: r.kind,
+      status: r.status,
+      amountPence: r.amount_pence,
+      intentId: r.stripe_payment_intent_id ?? undefined,
+      card: r.card_label ?? undefined,
+      attempt: r.attempt ?? undefined,
+      failureCode: r.failure_code ?? undefined,
+      failure: r.failure_message ?? undefined,
+      paidAt: r.paid_at ?? undefined,
+      createdAt: r.created_at,
+      attempts: (r.booking_ref && byRef.get(r.booking_ref)) || [],
+    })),
+  };
 }
 
 /* ---------------- Emails (admin) ---------------- */

@@ -21,6 +21,7 @@ import { FREQ_NAME, seriesLabel } from "@/lib/series";
 import { londonTime } from "@/lib/policy";
 import { BookingCalendar, TimeGrid } from "@/components/booking/flow/ui";
 import { StatCard, Panel } from "./DashboardShell";
+import { amountDue, PaymentCardPanel, PaymentDue, PaymentHistory, PaymentLine } from "@/components/payments/Card";
 import { useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
 import { logoutCustomer, updatePassword, verifyPassword } from "@/lib/auth";
 import { deleteMyAccountAction } from "@/lib/actions/auth";
@@ -136,6 +137,9 @@ function Overview({ onTab }: { onTab: (t: Tab) => void }) {
   const next = upcoming[0];
   return (
     <div className="space-y-6">
+      {mine.filter((b) => amountDue(b) > 0).map((b) => (
+        <PaymentDue key={b.ref} booking={b} />
+      ))}
       <dl className="grid grid-cols-3 divide-x divide-line rounded-3xl bg-white py-4 text-center shadow-soft ring-1 ring-line/60 sm:hidden">
         {[
           ["Upcoming", upcoming.length],
@@ -247,6 +251,9 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
           { value: "cancelled", label: "Cancelled", count: lists.cancelled.length },
         ]}
       />
+      {mine.filter((b) => amountDue(b) > 0).map((b) => (
+        <PaymentDue key={b.ref} booking={b} className="mb-4" />
+      ))}
       <RegularPlans
         mine={mine}
         focus={focus?.id ?? null}
@@ -297,6 +304,7 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
                     {isUpcoming(b) && !b.proId && <p className="mt-1 text-xs font-semibold text-[#9a6b00]">Waiting for a cleaner — confirmed within 12h of booking</p>}
                     {b.status === "confirmed" && b.proId && <p className="mt-1 text-xs font-semibold text-success">Cleaner confirmed</p>}
                     {b.rescheduledFrom && b.status !== "cancelled" && <p className="mt-1 text-xs text-ink-soft">Rescheduled from {formatDate(b.rescheduledFrom.date, { day: "numeric", month: "short" })} at {b.rescheduledFrom.time}</p>}
+                    <PaymentLine booking={b} />
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -333,7 +341,7 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
       )}
 
       <Modal open={!!viewing} onClose={() => setViewRef(null)} title="Booking details" size="lg" footer={viewing && isUpcoming(viewing) ? <><Button variant="outline" onClick={() => { setRescheduleRef(viewing.ref); setViewRef(null); }}>Reschedule</Button><Button variant="danger" onClick={() => { setCancelRef(viewing.ref); setViewRef(null); }}>Cancel booking</Button></> : undefined}>
-        {viewing && <BookingDetails booking={viewing} compact />}
+                {viewing && <BookingDetails booking={viewing} compact />}
         {viewing && <div className="mt-5"><BookingHistory bookingRef={viewing.ref} version={`${viewing.date}|${viewing.time}|${viewing.proId ?? ""}`} /></div>}
       </Modal>
 
@@ -697,6 +705,7 @@ function Profile() {
   const { success } = useToast();
   const { register, handleSubmit, formState, reset } = useForm<z.infer<typeof profileSchema>>({ resolver: zodResolver(profileSchema), defaultValues: { name: customer.name, phone: customer.phone } });
   return (
+    <div className="space-y-6">
     <Panel title="Personal information">
       <form
         noValidate
@@ -719,6 +728,9 @@ function Profile() {
       </form>
       <p className="mt-6 text-xs text-muted">Member since {formatDate(customer.createdAt.slice(0, 10), { month: "long", year: "numeric" })}</p>
     </Panel>
+    <PaymentCardPanel />
+    <PaymentHistory />
+    </div>
   );
 }
 

@@ -8,7 +8,9 @@ import { applyChange, proBookings, readPro } from "@/lib/booking-change";
 import { partnerChecks } from "@/lib/assign";
 import { ALL_SLOTS } from "@/lib/availability";
 import { calculatePrice } from "@/lib/pricing";
-import { hoursUntil, isUpcoming, POLICY } from "@/lib/policy";
+import { CHARGE_BEFORE_HOURS, hoursUntil, isUnpaid, isUpcoming, POLICY, toPence } from "@/lib/policy";
+import { chargeBooking, savedCard, type CardInfo } from "@/lib/payments-server";
+import { stripeOn } from "@/lib/stripe";
 import { noticeToPartner, notifyAdmins } from "@/lib/cancellation-server";
 import { DEFAULT_SETTINGS } from "@/data/mock-settings";
 import { emailRescheduled } from "@/lib/email/notify";
@@ -41,7 +43,20 @@ const TIME = /^\d{2}:\d{2}$/;
  * Create a booking for a customer. The price is always recalculated here from the live prices — never trusted
  * from the browser. `byStaff`: taken by phone in the admin panel, so the 24h notice rule doesn't apply.
  */
-export async function createBookingFor(customerId: string, draft: BookingDraft, byStaff = false): Promise<{ ok: true; booking: Booking; visits: number } | Fail> {
+/** The first payment, already taken at checkout (checkout-server.ts) */
+export type PaidCheckout = { intentId: string; amountPence: number; cardLabel?: string; consent: { at: string; text: string } };
+
+export async function createBookingFor(
+  customerId: string,
+  draft: BookingDraft,
+  byStaff = false,
+  opts: {
+    /** Card payments: the customer has paid the first visit at checkout */
+    paid?: PaidCheckout;
+    /** Only check everything and work out the price — nothing is saved */
+    dryRun?: boolean;
+  } = {},
+): Promise<{ ok: true; booking: Booking; visits: number } | Fail> {
   try {
     const [services, extras, locations, coupons, settingsRow, customer] = await Promise.all([all<Service>("services"), all<ServiceExtra>("extras"), all<Location>("locations"), all<Coupon>("coupons"), one<SiteSettings>("site_config", "settings"), one<Customer>("customers", customerId)]);
     const settings = { ...DEFAULT_SETTINGS, ...settingsRow };
@@ -65,7 +80,9 @@ export async function createBookingFor(customerId: string, draft: BookingDraft, 
     } as typeof o;
 
     if (!DATE.test(draft.date) || !TIME.test(draft.time)) return fail("Choose a date and time.");
-    const minNotice = byStaff ? 0 : POLICY.minNoticeHours;
+    // Card payments: customers pay the first visit at checkout. A paid checkout was checked moments ago, so only "still in the future" matters now.
+    if (stripeOn() && !byStaff && !opts.paid && !opts.dryRun) return fail("Please pay for your first cleaning to complete the booking.");
+    const minNotice = byStaff || opts.paid ? 0 : POLICY.minNoticeHours;
     const ahead = hoursUntil({ date: draft.date, time: draft.time });
     if (!(ahead > 0 && ahead >= minNotice)) return fail(byStaff ? "Choose a time in the future." : `Bookings must start at least ${minNotice} hours from now. Please choose a later time.`);
 
@@ -75,6 +92,14 @@ export async function createBookingFor(customerId: string, draft: BookingDraft, 
     if (draft.forWhom === "loved" && (!draft.recipient.name.trim() || !draft.recipient.phone.trim())) return fail("Add the name and phone of the person you're booking for.");
 
     const pricing = calculatePrice(service, options, settings, { code: draft.couponCode, coupons }, extras);
+
+    // Card payments: the first visit is paid now; later visits are charged to the saved card 24h before each one
+    const cards = stripeOn();
+    let card: Pick<CardInfo, "label"> | null = null;
+    if (cards && opts.paid) {
+      if (toPence(pricing.total) !== opts.paid.amountPence) return fail("The price changed while you were paying, so your payment will be refunded. Please book again.");
+      card = opts.paid.cardLabel ? { label: opts.paid.cardLabel } : null;
+    } else if (cards && byStaff) card = await savedCard(customerId);
 
     const ref = await uniqueRef();
     const repeat = options.frequency !== "once";
@@ -99,7 +124,15 @@ export async function createBookingFor(customerId: string, draft: BookingDraft, 
       notes: String(draft.notes ?? "").slice(0, 500),
       accessNotes: String(draft.accessNotes ?? "").slice(0, 500),
       parking: !!draft.parking,
-      paymentMethod: draft.payment || undefined,
+      paymentMethod: cards ? "card" : draft.payment || undefined,
+      ...(cards ? { billing: "stripe" as const, card: card?.label, cardMissing: card || opts.paid ? undefined : true } : {}),
+      ...(opts.paid
+        ? {
+            paymentStatus: "paid" as const,
+            payment: { amountPence: opts.paid.amountPence, chargedAt: new Date().toISOString(), provider: "stripe" as const, intentId: opts.paid.intentId, kind: "initial" as const, attempt: 0, tries: 0 },
+            consent: opts.paid.consent,
+          }
+        : {}),
       equipmentConfirmed: service.kind === "cleaning" ? true : undefined,
       pricing,
       status: "pending",
@@ -107,6 +140,7 @@ export async function createBookingFor(customerId: string, draft: BookingDraft, 
       series: repeat ? { id: seriesId!, index: 0, frequency: options.frequency } : undefined,
       createdAt: new Date().toISOString(),
     };
+    if (opts.dryRun) return { ok: true, booking, visits: 0 };
     await save("bookings", ref, booking);
 
     // Repeat booking: every visit is its own booking, so each one can be moved or cancelled on its own
@@ -132,6 +166,11 @@ export async function createBookingFor(customerId: string, draft: BookingDraft, 
     if (pricing.couponCode) {
       const c = coupons.find((x) => x.code === pricing.couponCode);
       if (c) await save("coupons", c.id, { ...c, uses: c.uses + 1 });
+    }
+    // Phone booking with a saved card: the first visit is paid straight away, like an online booking
+    if (byStaff && card) {
+      await chargeBooking(ref, { kind: "initial" });
+      return { ok: true, booking: (await one<Booking>("bookings", ref)) ?? booking, visits };
     }
     return { ok: true, booking, visits };
   } catch (e) {
@@ -160,6 +199,10 @@ async function moveVisit(row: { booking: Booking; updatedAt: string }, date: str
     rescheduledFrom: { date: b.date, time: b.time },
     rescheduleCount: (b.rescheduleCount ?? 0) + 1,
     lastRescheduleReason: why || undefined,
+    // An unpaid visit moved further away gets a fresh payment cycle: charged again 24h before the NEW time
+    ...(b.billing === "stripe" && isUnpaid(b.paymentStatus) && hoursUntil({ date, time }) > CHARGE_BEFORE_HOURS
+      ? { paymentStatus: "authorised" as const, payment: b.payment && { ...b.payment, tries: 0, failureReason: undefined, needsAction: undefined } }
+      : {}),
   };
   const released: Booking = { ...moved, proId: undefined, assignedAt: undefined };
 
@@ -215,6 +258,7 @@ export async function rescheduleFor(row: { booking: Booking; updatedAt: string }
   const ref = b.ref;
   try {
     if (b.status !== "pending" && b.status !== "confirmed") return fail(`This booking is ${b.status} and can't be rescheduled.`);
+    if (b.paymentStatus === "processing") return fail("We're taking the payment for this booking right now. Please try again in a minute.");
     if (!DATE.test(date) || !TIME.test(time) || !ALL_SLOTS.includes(time)) return fail("Choose a new date and time.");
     if (date === b.date && time === b.time) return fail("Choose a different date or time.");
     const why = String(reason ?? "")

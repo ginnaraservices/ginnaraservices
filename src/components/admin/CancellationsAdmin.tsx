@@ -17,6 +17,7 @@ import { PAYMENT_LABEL, paymentStatusOf } from "@/lib/admin";
 import { isUpcoming, POLICY_LINES } from "@/lib/policy";
 import { seriesLabel } from "@/lib/series";
 import { upsertLocal } from "@/lib/storage";
+import { stripeKey } from "@/lib/stripe-client";
 import { cn, formatDate, formatDateTime, gbp2, toISODate } from "@/lib/utils";
 
 const pence = (p: number) => gbp2(p / 100);
@@ -73,7 +74,11 @@ export function CancellationsAdmin() {
 
   return (
     <div className="space-y-6">
-      <DemoNote>Stripe isn&apos;t connected yet, so refunds are paid back manually: refund the customer, then mark the refund as completed here with the payment reference. Nothing is ever shown as refunded until you do.</DemoNote>
+      {stripeKey() ? (
+        <DemoNote>Refunds for card bookings go back to the customer&apos;s card through Stripe automatically. If Stripe can&apos;t do one it shows as Failed here — press Retry. Older bookings from before Stripe are still refunded by hand.</DemoNote>
+      ) : (
+        <DemoNote>Stripe isn&apos;t connected yet, so refunds are paid back manually: refund the customer, then mark the refund as completed here with the payment reference. Nothing is ever shown as refunded until you do.</DemoNote>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Cancellations" value={cancelled.length} icon={CalendarX} hint={`${cancelled.filter((b) => day(b) === today).length} today`} />
         <StatCard label="Refunds pending" value={pending.length} icon={Hourglass} tone="sun" hint={pence(pending.reduce((t, r) => t + r.amountPence, 0))} />
@@ -210,10 +215,14 @@ function RefundModal({ booking, record, onClose, onDone }: { booking: Booking; r
     if (!res.ok) return error("Couldn't update the refund", res.error);
     if (res.booking) upsertLocal("bookings", res.booking);
     onDone(res.refund);
-    success(status === "completed" ? "Refund marked as completed" : status === "failed" ? "Refund marked as failed" : "Refund set to retry", `${pence(record.amountPence)} · ${booking.ref}`);
+    if (status === "pending" && res.refund.provider === "stripe") {
+      if (res.refund.status === "failed") error("Stripe couldn't refund it again", res.refund.failureReason ?? "");
+      else success(res.refund.status === "completed" ? "Refunded through Stripe" : "Refund sent to Stripe", `${pence(record.amountPence)} · ${booking.ref}`);
+    } else success(status === "completed" ? "Refund marked as completed" : status === "failed" ? "Refund marked as failed" : "Refund set to retry", `${pence(record.amountPence)} · ${booking.ref}`);
     onClose();
   };
   const failed = record.status === "failed";
+  const viaStripe = record.provider === "stripe";
   return (
     <Modal open onClose={onClose} title={`Refund ${pence(record.amountPence)} · ${booking.ref}`} description={`${booking.customer.name} · ${booking.customer.email}`}>
       <dl className="mb-4 space-y-1 rounded-2xl bg-cream-2 p-4 text-sm">
@@ -235,7 +244,7 @@ function RefundModal({ booking, record, onClose, onDone }: { booking: Booking; r
       </dl>
       {failed ? (
         <>
-          <p className="mb-3 text-sm text-ink-soft">This refund failed. Fix the problem (e.g. ask the customer for new bank details), then retry it — or mark it completed if you&apos;ve already paid it back another way.</p>
+          <p className="mb-3 text-sm text-ink-soft">{viaStripe ? "Stripe couldn't refund this to the card. Retry sends it to Stripe again — or mark it completed if you've already paid it back another way." : "This refund failed. Fix the problem (e.g. ask the customer for new bank details), then retry it — or mark it completed if you've already paid it back another way."}</p>
           <Input label="Payment reference (only if already refunded)" name="rf-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. bank transfer ref" />
           <div className="mt-4 flex flex-wrap gap-2">
             <Button icon={<RotateCcw className="size-4" />} loading={busy === "pending"} disabled={!!busy} onClick={() => run("pending")}>
@@ -248,7 +257,7 @@ function RefundModal({ booking, record, onClose, onDone }: { booking: Booking; r
         </>
       ) : (
         <>
-          <p className="mb-3 text-sm text-ink-soft">Pay {pence(record.amountPence)} back to the customer (card refund or bank transfer), then mark it completed with the reference. If it can&apos;t be paid, mark it failed with the reason.</p>
+          <p className="mb-3 text-sm text-ink-soft">{viaStripe ? `Stripe is refunding ${pence(record.amountPence)} to the customer's card — this completes on its own. Only use these buttons if you settled it another way.` : `Pay ${pence(record.amountPence)} back to the customer (card refund or bank transfer), then mark it completed with the reference. If it can't be paid, mark it failed with the reason.`}</p>
           <Textarea label="Reference or failure reason" name="rf-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Refund reference — or why it failed" className="min-h-16" />
           <div className="mt-4 flex flex-wrap gap-2">
             <Button icon={<CheckCircle2 className="size-4" />} loading={busy === "completed"} disabled={!!busy || !note.trim()} onClick={() => run("completed")}>

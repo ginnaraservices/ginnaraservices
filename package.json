@@ -12,11 +12,14 @@
     "db:test-security": "tsx --env-file=.env.local scripts/test-security.ts",
     "qa": "tsx --env-file=.env.local scripts/qa.ts",
     "test:cancellation": "tsx --tsconfig scripts/tsconfig.test.json --env-file=.env.local scripts/test-cancellation.ts",
+    "test:payments": "tsx --tsconfig scripts/tsconfig.test.json --env-file=.env.local scripts/test-payments.ts",
     "test:accounts": "tsx --tsconfig scripts/tsconfig.test.json --env-file=.env.local scripts/test-accounts.ts",
     "email:samples": "tsx --tsconfig scripts/tsconfig.test.json --env-file=.env.local scripts/email-samples.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.5.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "framer-motion": "^14.12.0",
@@ -25,6 +28,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "^7.92.0",
+    "stripe": "^23.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -52,8 +52,19 @@ export const POLICY_LINES = [
   `Rescheduling is free up to ${POLICY.rescheduleHours} hours before the start time.`,
 ];
 
-/** Card is charged automatically this many hours before each clean (payment option B) */
+/** Card is charged automatically this many hours before each clean (the first visit is paid when booking) */
 export const CHARGE_BEFORE_HOURS = 24;
+/** A visit still unpaid this many hours before its start is cancelled (only that visit, never the whole plan) */
+export const PAY_CUTOFF_HOURS = 4;
+/** After a failed automatic charge, try again when this many hours are left (env PAYMENT_RETRY_HOURS="12,6") */
+export const retryHours = () =>
+  (process.env.PAYMENT_RETRY_HOURS ?? "12,6")
+    .split(",")
+    .map(Number)
+    .filter((h) => h > PAY_CUTOFF_HOURS && h < CHARGE_BEFORE_HOURS)
+    .sort((a, b) => b - a);
+/** Payment problems the customer can still fix (Pay now) */
+export const isUnpaid = (s?: PaymentStatus) => s === "failed" || s === "requires_action";
 
 /**
  * Refund % for a cancellation `hours` before the start:
@@ -111,8 +122,8 @@ export function settle(b: Booking, opts: { now?: number; fullRefund?: boolean } 
     return { ...base, refundPence, feePence, paymentAfter: "paid", outcome: refundPence > 0 ? "refund" : "no_refund" };
   }
   const feePence = pricePence - Math.round((pricePence * pct) / 100);
-  if (feePence === 0) return { ...base, refundPence: 0, feePence: 0, paymentAfter: status === "failed" ? "failed" : "voided", outcome: "free" };
-  if (status === "failed") return { ...base, refundPence: 0, feePence, feeUncollected: true, paymentAfter: "failed", outcome: "fee_uncollected" };
+  if (feePence === 0) return { ...base, refundPence: 0, feePence: 0, paymentAfter: "voided", outcome: "free" };
+  if (status === "failed" || status === "requires_action") return { ...base, refundPence: 0, feePence, feeUncollected: true, paymentAfter: "failed", outcome: "fee_uncollected" };
   return { ...base, refundPence: 0, feePence, chargeNowPence: feePence, paymentAfter: "paid", outcome: "fee_charged" };
 }
 
