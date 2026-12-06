@@ -18,7 +18,7 @@ export default function TermsPage() {
             <p>When you book a clean you request a service from an independent professional. Bookings are confirmed once a professional accepts them. Prices shown include our service and insurance fee.</p>
             <h2>3. Cancellations</h2>
             <ul>
-              <li>Your card is saved when you book and charged automatically 24 hours before each clean.</li>
+              <li>You pay for a one-time cleaning, or the first cleaning of a regular plan, when you book. Each later cleaning of a plan is charged automatically to your saved card 24 hours before it starts.</li>
               <li>Cancel more than 24 hours before the start time: free — you&apos;re not charged (or receive a full refund).</li>
               <li>Cancel from exactly 24 hours down to exactly 4 hours before the start time: 50% of the booking value is refunded (50% cancellation fee).</li>
               <li>Cancel less than 4 hours before the start time: no refund.</li>

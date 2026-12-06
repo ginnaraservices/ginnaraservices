@@ -84,7 +84,12 @@ export function AboutPage() {
         <div className="container-site">
           <SectionHeading title="The team behind Ginnara" intro="A small, cleaning-obsessed team in London (example profiles)." />
           <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
-            {[["Maya Collins", "Co-founder & CEO"], ["Theo Grant", "Co-founder & CTO"], ["Ama Boateng", "Head of Pro Success"], ["Leo Fischer", "Customer Experience"]].map(([n, r], i) => (
+            {[
+              ["Maya Collins", "Co-founder & CEO"],
+              ["Theo Grant", "Co-founder & CTO"],
+              ["Ama Boateng", "Head of Pro Success"],
+              ["Leo Fischer", "Customer Experience"],
+            ].map(([n, r], i) => (
               <div key={n} className="overflow-hidden rounded-3xl bg-white shadow-soft">
                 <div className="relative aspect-square">
                   <Photo src={AVATARS[[5, 6, 2, 1][i]]} alt="" fill sizes="300px" />
@@ -115,7 +120,7 @@ export function HowItWorksPage() {
             { icon: CalendarSearch, t: "Before your clean", d: "Get a confirmation instantly. Your pro is matched and you'll get a reminder the day before." },
             { icon: Clock, t: "On the day", d: "Your pro arrives on time with a checklist tailored to your booking and your notes." },
             { icon: Star, t: "Afterwards", d: "Rate your clean, tip if you wish and rebook your favourite pro in one tap." },
-            { icon: CreditCard, t: "Payment", d: "Nothing to pay when you book. Your card is charged 24 hours before each clean." },
+            { icon: CreditCard, t: "Payment", d: "Pay securely when you book. For regular plans, each later cleaning is charged automatically 24 hours before it starts." },
           ].map((s) => (
             <div key={s.t} className="rounded-3xl bg-white p-6 shadow-soft">
               <s.icon className="size-7 text-brand" />
@@ -151,11 +156,7 @@ export function FaqPage() {
       <section className="py-12 lg:py-16">
         <div className="container-site max-w-4xl">
           <PillTabs className="mb-8" value={cat} onChange={setCat} tabs={cats.map((c) => ({ value: c, label: c, count: c === "All" ? FAQS.length : FAQS.filter((f) => f.category === c).length }))} />
-          {list.length ? (
-            <Accordion key={cat + q} items={list.map((f) => ({ q: f.q, a: f.a }))} defaultOpen={q ? 0 : null} />
-          ) : (
-            <EmptyState icon={<HelpCircle className="size-6" />} title="No matching questions" description="Try another word, or ask our team directly." action={<LinkButton href="/contact">Contact us</LinkButton>} />
-          )}
+          {list.length ? <Accordion key={cat + q} items={list.map((f) => ({ q: f.q, a: f.a }))} defaultOpen={q ? 0 : null} /> : <EmptyState icon={<HelpCircle className="size-6" />} title="No matching questions" description="Try another word, or ask our team directly." action={<LinkButton href="/contact">Contact us</LinkButton>} />}
         </div>
       </section>
       <CtaBand title="Still have questions?" text="Our UK-based team replies within the hour, 7 days a week." href="/contact" />
@@ -184,7 +185,9 @@ export function ReviewsPage() {
           <div>
             <p className="font-display text-6xl font-extrabold">{avg.toFixed(1)}</p>
             <Stars value={avg} size={22} />
-            <p className="mt-1 text-sm text-ink-soft">{reviews.length} {reviews.some(isExampleReview) ? "example reviews" : "reviews"}</p>
+            <p className="mt-1 text-sm text-ink-soft">
+              {reviews.length} {reviews.some(isExampleReview) ? "example reviews" : "reviews"}
+            </p>
           </div>
           <div className="w-full max-w-xs space-y-1.5">
             {dist.map((d) => (
@@ -202,7 +205,16 @@ export function ReviewsPage() {
       <section className="py-12 lg:py-16">
         <div className="container-site">
           <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <PillTabs value={rating} onChange={setRating} tabs={[{ value: "all", label: "All ratings" }, { value: "5", label: "5 stars" }, { value: "4", label: "4 stars" }, { value: "3", label: "3 stars" }]} />
+            <PillTabs
+              value={rating}
+              onChange={setRating}
+              tabs={[
+                { value: "all", label: "All ratings" },
+                { value: "5", label: "5 stars" },
+                { value: "4", label: "4 stars" },
+                { value: "3", label: "3 stars" },
+              ]}
+            />
             <div className="flex flex-col gap-3 sm:flex-row">
               <select aria-label="Filter by service" value={service} onChange={(e) => setService(e.target.value)} className="h-11 rounded-full border-[1.5px] border-line bg-white px-4 text-sm font-semibold">
                 {services.map((s) => (
@@ -223,7 +235,20 @@ export function ReviewsPage() {
               ))}
             </div>
           ) : (
-            <EmptyState title="No reviews match these filters" action={<Button variant="outline" onClick={() => { setRating("all"); setService("All services"); }}>Clear filters</Button>} />
+            <EmptyState
+              title="No reviews match these filters"
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setRating("all");
+                    setService("All services");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              }
+            />
           )}
           {count < list.length && (
             <div className="mt-10 text-center">
@@ -263,7 +288,21 @@ export function BlogIndex() {
             </label>
           </div>
           {!featured ? (
-            <EmptyState icon={<BookOpen className="size-6" />} title="No articles found" action={<Button variant="outline" onClick={() => { setCat("All"); setQ(""); }}>Reset filters</Button>} />
+            <EmptyState
+              icon={<BookOpen className="size-6" />}
+              title="No articles found"
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setCat("All");
+                    setQ("");
+                  }}
+                >
+                  Reset filters
+                </Button>
+              }
+            />
           ) : (
             <>
               <Link href={`/blog/${featured.slug}`} className="group mb-10 grid overflow-hidden rounded-[36px] bg-cream lg:grid-cols-2">
@@ -365,14 +404,7 @@ export function ContactPage() {
                   <Honeypot value={hp} onChange={setHp} />
                   <Input label="Your name" autoComplete="name" error={formState.errors.name?.message} {...register("name")} />
                   <Input label="Email" type="email" autoComplete="email" error={formState.errors.email?.message} {...register("email")} />
-                  <Select
-                    label="Topic"
-                    wrapClassName="sm:col-span-2"
-                    placeholder="Choose a topic…"
-                    options={["An existing booking", "Pricing & quotes", "Business & partnerships", "Feedback", "Something else"].map((t) => ({ value: t, label: t }))}
-                    error={formState.errors.topic?.message}
-                    {...register("topic")}
-                  />
+                  <Select label="Topic" wrapClassName="sm:col-span-2" placeholder="Choose a topic…" options={["An existing booking", "Pricing & quotes", "Business & partnerships", "Feedback", "Something else"].map((t) => ({ value: t, label: t }))} error={formState.errors.topic?.message} {...register("topic")} />
                   <Textarea label="Message" wrapClassName="sm:col-span-2" rows={6} error={formState.errors.message?.message} {...register("message")} />
                   <div className="sm:col-span-2">
                     <Button type="submit" size="lg" loading={formState.isSubmitting} iconRight={<ArrowRight className="size-5" />}>
