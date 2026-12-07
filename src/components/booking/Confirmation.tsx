@@ -1,12 +1,14 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { CalendarPlus, CheckCircle2, Copy, Info, Printer, Search } from "lucide-react";
-import { Button, LinkButton } from "@/components/common/Button";
+import { CalendarPlus, CheckCircle2, Copy, Info, Search } from "lucide-react";
+import { LinkButton } from "@/components/common/Button";
 import { useToast } from "@/components/common/Toast";
 import { EmptyState, Spinner } from "@/components/common/ui";
 import { BookingDetails } from "./BookingDetails";
 import { useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
+import { londonTime } from "@/lib/policy";
+import { GAP_DAYS } from "@/lib/series";
 
 export function Confirmation({ bookingRef }: { bookingRef: string }) {
   const hydrated = useHydrated();
@@ -24,12 +26,42 @@ export function Confirmation({ bookingRef }: { bookingRef: string }) {
     );
   }
 
+  /** Calendar file: UK time converted to UTC, real end time, and the repeat rule for a regular plan */
   const icsHref = () => {
-    const [y, m, d] = booking.date.split("-");
-    const [hh, mm] = booking.time.split(":");
-    const start = `${y}${m}${d}T${hh}${mm}00`;
-    const endH = String(Number(hh) + Math.ceil(booking.options.hours)).padStart(2, "0");
-    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ginnara//EN", "BEGIN:VEVENT", `UID:${booking.ref}@ginnaraservices.co.uk`, `DTSTART:${start}`, `DTEND:${y}${m}${d}T${endH}${mm}00`, `SUMMARY:Ginnara ${booking.serviceName}`, `LOCATION:${booking.address.street}, ${booking.address.city} ${booking.address.postcode}`, `DESCRIPTION:Booking ref ${booking.ref}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const utc = (d: Date) =>
+      d
+        .toISOString()
+        .replace(/[-:]/g, "")
+        .replace(/\.\d{3}/, "");
+    const esc = (t: string) =>
+      t
+        .replace(/\\/g, "\\\\")
+        .replace(/[,;]/g, (c) => `\\${c}`)
+        .replace(/\n/g, "\\n");
+    const start = londonTime(booking.date, booking.time);
+    const end = new Date(start.getTime() + booking.options.hours * 3_600_000);
+    const every = booking.series && booking.series.frequency !== "once" ? GAP_DAYS[booking.series.frequency] / 7 : 0;
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Ginnara//EN",
+      "BEGIN:VEVENT",
+      `UID:${booking.series?.id ?? booking.ref}@ginnaraservices.co.uk`,
+      `DTSTAMP:${utc(new Date())}`,
+      `DTSTART:${utc(start)}`,
+      `DTEND:${utc(end)}`,
+      ...(every ? [`RRULE:FREQ=WEEKLY;INTERVAL=${every}`] : []),
+      `SUMMARY:${esc(`Ginnara ${booking.serviceName}`)}`,
+      `LOCATION:${esc(`${booking.address.street}, ${booking.address.city} ${booking.address.postcode}`)}`,
+      `DESCRIPTION:${esc(`Booking ref ${booking.ref}. Please have a vacuum cleaner and mop ready. Manage your booking: ${window.location.origin}/account`)}`,
+      "BEGIN:VALARM",
+      "TRIGGER:-P1D",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:Ginnara cleaning tomorrow",
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
     return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
   };
 
@@ -42,9 +74,7 @@ export function Confirmation({ bookingRef }: { bookingRef: string }) {
             <CheckCircle2 className="size-11" />
           </motion.span>
           <h1 className="relative mt-5 text-4xl font-extrabold sm:text-5xl">{booking.status === "cancelled" ? "Booking cancelled" : booking.proId ? "You're all booked!" : "Booking received!"}</h1>
-          <p className="relative mx-auto mt-3 max-w-xl text-lg text-white/90">
-            {booking.status === "cancelled" ? "This booking has been cancelled." : booking.proId ? "Your cleaner is confirmed. Keep your reference handy:" : "We'll confirm your cleaner within 12 hours — you'll see them in your account. Keep your reference handy:"}
-          </p>
+          <p className="relative mx-auto mt-3 max-w-xl text-lg text-white/90">{booking.status === "cancelled" ? "This booking has been cancelled." : booking.proId ? "Your cleaner is confirmed. Keep your reference handy:" : "We'll confirm your cleaner within 12 hours — you'll see them in your account. Keep your reference handy:"}</p>
           <button
             onClick={() => {
               navigator.clipboard?.writeText(booking.ref).then(
@@ -72,9 +102,6 @@ export function Confirmation({ bookingRef }: { bookingRef: string }) {
           <a href={icsHref()} download={`ginnara-${booking.ref}.ics`} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold shadow-soft hover:shadow-lift">
             <CalendarPlus className="size-4" /> Add to calendar
           </a>
-          <Button variant="light" icon={<Printer className="size-4" />} onClick={() => window.print()}>
-            Print
-          </Button>
           {customer ? (
             <LinkButton href={`/account?tab=bookings&booking=${booking.ref}`} variant="dark">
               View in my account
