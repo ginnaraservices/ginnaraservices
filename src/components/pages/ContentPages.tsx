@@ -529,7 +529,7 @@ export function HelpPage() {
   );
 }
 
-export function LegalNav({ active }: { active: "terms" | "privacy" }) {
+export function LegalNav({ active }: { active: "terms" | "privacy" | "cookies" }) {
   return (
     <div className="mb-8 flex gap-2">
       <LinkButton href="/terms" size="sm" variant={active === "terms" ? "dark" : "soft"}>
@@ -537,6 +537,9 @@ export function LegalNav({ active }: { active: "terms" | "privacy" }) {
       </LinkButton>
       <LinkButton href="/privacy" size="sm" variant={active === "privacy" ? "dark" : "soft"}>
         Privacy
+      </LinkButton>
+      <LinkButton href="/cookies" size="sm" variant={active === "cookies" ? "dark" : "soft"}>
+        Cookies
       </LinkButton>
     </div>
   );

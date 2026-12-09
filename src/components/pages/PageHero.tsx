@@ -19,5 +19,5 @@ export function PageHero({ eyebrow, title, intro, crumb, children, tone = "cream
 }
 
 export function Prose({ children }: { children: ReactNode }) {
-  return <div className="max-w-3xl space-y-5 text-[17px] leading-relaxed text-ink-soft [&_h2]:pt-4 [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-ink">{children}</div>;
+  return <div className="max-w-3xl space-y-5 text-[17px] leading-relaxed text-ink-soft [&_h2]:pt-4 [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-ink [&_a]:font-semibold [&_a]:text-ink [&_a]:underline [&_a]:underline-offset-2">{children}</div>;
 }

@@ -86,7 +86,7 @@ export function Footer() {
             {[
               ["/terms", "Terms"],
               ["/privacy", "Privacy"],
-              ["/privacy#cookies", "Cookies"],
+              ["/cookies", "Cookies"],
             ].map(([href, label]) => (
               <Link key={href} href={href} className="hover:text-white">
                 {label}
