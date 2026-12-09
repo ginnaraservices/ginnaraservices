@@ -87,7 +87,7 @@ export function BecomeAPro() {
   const perks = [
     { icon: CalendarClock, title: "Choose your hours", text: "Tell us which days you can work and we'll offer you jobs nearby." },
     { icon: PiggyBank, title: "£13/hr on average, paid weekly", text: "Transparent earnings, no joining fees and payouts every Friday." },
-    { icon: ShieldCheck, title: "Insured on every job", text: "Public liability and damage cover included at no cost to you." },
+    { icon: ShieldCheck, title: "Support on every job", text: "Our team is on hand if anything comes up before, during or after a clean." },
     { icon: Smartphone, title: "Jobs on WhatsApp", text: "We message you the date, time and address of each job." },
   ];
   const steps = [

@@ -83,7 +83,9 @@ function OpenCityPage({ city }: { city: City }) {
   const services = useActiveServices().filter((s) => s.kind !== "trade");
   const settings = useStore("settings");
   const reviews = useStore("reviews").filter((r) => r.published);
-  const pros = useStore("pros").filter((p) => p.status === "approved").slice(0, 4);
+  const pros = useStore("pros")
+    .filter((p) => p.status === "approved")
+    .slice(0, 4);
   const local = reviews.filter((r) => r.city === city.name);
   const shown = [...local, ...reviews.filter((r) => r.city !== city.name)].slice(0, 3);
   const highlighted = services.find((s) => s.slug === highlight);
@@ -92,7 +94,7 @@ function OpenCityPage({ city }: { city: City }) {
     { q: `How much does a cleaner cost in ${city.name}?`, a: `Cleaning in ${city.name} costs £17.50 per hour for regular cleaning and £20 per hour for a one-off clean. Deep cleaning is £22 per hour, Airbnb cleaning starts at £39 fixed, and move-in/move-out cleaning is quoted on WhatsApp by property size. You'll see your exact price before booking.` },
     { q: `Which areas of ${city.name} do you cover?`, a: `Our pros cover ${city.areas.join(", ")} and surrounding areas (postcodes ${city.postcodes.slice(0, 6).join(", ")}${city.postcodes.length > 6 ? "…" : ""}).` },
     { q: `How quickly can I get a cleaner in ${city.name}?`, a: `Most ${city.name} customers find a pro available from tomorrow. Same-day cleaning is often available if you book before 2pm.` },
-    { q: "Are your cleaners vetted and insured?", a: "Yes. Every pro passes ID, right-to-work, DBS and reference checks, and every booking is insured up to £5 million." },
+    { q: "Are your cleaners vetted?", a: "Yes. Every pro passes ID, right-to-work, DBS and reference checks before their first job." },
   ];
 
   return (
@@ -104,9 +106,7 @@ function OpenCityPage({ city }: { city: City }) {
         </div>
         <div className="container-site py-14 lg:py-24">
           <Breadcrumbs light items={[{ href: "/domestic-cleaning", label: "Cleaning" }, { label: city.name }]} />
-          <h1 className="mt-6 max-w-3xl text-[2.1rem] leading-[1.05] font-extrabold text-balance text-white sm:text-6xl">
-            {highlighted ? `${highlighted.name} in ${city.name}` : `Domestic cleaners in ${city.name}`}
-          </h1>
+          <h1 className="mt-6 max-w-3xl text-[2.1rem] leading-[1.05] font-extrabold text-balance text-white sm:text-6xl">{highlighted ? `${highlighted.name} in ${city.name}` : `Domestic cleaners in ${city.name}`}</h1>
           <p className="mt-4 max-w-xl text-lg text-white/90">{city.intro}</p>
           <div className="mt-6 flex flex-wrap gap-3 text-sm font-semibold text-white">
             <span className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 backdrop-blur">
@@ -118,7 +118,10 @@ function OpenCityPage({ city }: { city: City }) {
             <span className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 backdrop-blur">from £{city.hourlyFrom.toFixed(2)}/hr</span>
           </div>
           <PostcodeSearch defaultService={highlight} className="mt-8 max-w-3xl" />
-          <p className="mt-3 text-sm text-white/70">We cover {city.postcodes.slice(0, 8).join(", ")}{city.postcodes.length > 8 ? " and more" : ""} postcode areas</p>
+          <p className="mt-3 text-sm text-white/70">
+            We cover {city.postcodes.slice(0, 8).join(", ")}
+            {city.postcodes.length > 8 ? " and more" : ""} postcode areas
+          </p>
         </div>
       </section>
 
@@ -176,7 +179,9 @@ function OpenCityPage({ city }: { city: City }) {
                     <Photo src={p.avatar} alt={p.name} fill sizes="56px" />
                   </span>
                   <div>
-                    <p className="font-bold">{p.name.split(" ")[0]} {p.name.split(" ")[1]?.[0]}.</p>
+                    <p className="font-bold">
+                      {p.name.split(" ")[0]} {p.name.split(" ")[1]?.[0]}.
+                    </p>
                     <p className="flex items-center gap-1 text-xs text-muted">
                       <Stars value={p.rating} size={12} /> {p.rating.toFixed(2)} · {p.jobs} cleans
                     </p>

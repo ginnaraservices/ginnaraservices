@@ -24,7 +24,7 @@ export const FAQS: Faq[] = [
   { category: "Cleaners", q: "Are your cleaners vetted?", a: "Every Ginnara pro passes an identity check, right-to-work check, DBS background check, a skills interview and reference checks before taking their first booking." },
   { category: "Cleaners", q: "Do cleaners bring their own products?", a: "Pros normally use your products and equipment. You can add our supplies kit for £6 and your pro will bring eco-friendly products with them." },
   { category: "Cleaners", q: "Will I get the same cleaner each time?", a: "For regular cleaning, yes — we match you with a dedicated pro. If they're on holiday, we'll offer a replacement or let you skip that visit." },
-  { category: "Cleaners", q: "Are pros insured?", a: "Every booking includes public liability cover up to £5 million and accidental damage cover, so you're protected if anything goes wrong." },
+  { category: "Cleaners", q: "Are pros background-checked?", a: "Yes. Every pro passes ID, right-to-work, DBS and reference checks before their first job. If anything goes wrong during a clean, tell us within 48 hours and we'll put it right." },
   { category: "Account", q: "How do I see my upcoming bookings?", a: "Log in and open your account dashboard. You'll see upcoming and past bookings, can view details, cancel bookings and manage saved addresses." },
   { category: "Account", q: "I forgot my password", a: "Use the 'Forgot password' link on the login page. We'll email you a link to choose a new one." },
   { category: "Becoming a pro", q: "How do I become a Ginnara pro?", a: "Apply online in about five minutes. We'll review your application, arrange a short video interview and run your checks. Approved pros typically start within a week." },

@@ -33,7 +33,7 @@ export default function TermsPage() {
             <h2>6. Professionals</h2>
             <p>Professionals using Ginnara are self-employed. They are responsible for the quality of their work and must follow our community standards.</p>
             <h2>7. Liability</h2>
-            <p>Each booking is covered by public liability insurance up to £5 million (illustrative). Nothing in these terms limits liability that cannot be limited by law.</p>
+            <p>Nothing in these terms limits liability that cannot be limited by law.</p>
             <h2>8. Contact</h2>
             <p>Questions? Visit the Help centre or the Contact page.</p>
           </Prose>

@@ -80,7 +80,7 @@ export function WhyUs() {
 export function TrustSection() {
   const points = [
     { icon: UserCheck, title: "Every pro is vetted", text: "ID, right-to-work, DBS background and reference checks, plus an in-person skills interview. Only 1 in 8 applicants is accepted." },
-    { icon: ShieldCheck, title: "Insured up to £5m", text: "Public liability and accidental damage cover on every single booking, at no extra cost." },
+    { icon: ShieldCheck, title: "Secure card payments", text: "Pay safely with Stripe. Ginnara never sees or stores your full card number." },
     { icon: ThumbsUp, title: "Satisfaction guarantee", text: "Not happy? Tell us within 48 hours and we'll send a pro back to put it right, free of charge." },
     { icon: HeartHandshake, title: "Real humans on support", text: "Our UK-based team is on hand 7 days a week by chat, phone or email." },
   ];
