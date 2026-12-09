@@ -30,13 +30,14 @@ const SAFE_ID = /^[\w-]{1,80}$/;
 export const STALE_MS = 10 * 60_000;
 
 const brandName = (b: string) => (b === "amex" ? "Amex" : b === "mastercard" ? "Mastercard" : b === "visa" ? "Visa" : b.charAt(0).toUpperCase() + b.slice(1));
-export const cardOf = (pm: Stripe.PaymentMethod): CardInfo | null =>
-  pm.card ? { brand: pm.card.brand, last4: pm.card.last4, expMonth: pm.card.exp_month, expYear: pm.card.exp_year, label: `${brandName(pm.card.brand)} •••• ${pm.card.last4}` } : null;
+export const cardOf = (pm: Stripe.PaymentMethod): CardInfo | null => (pm.card ? { brand: pm.card.brand, last4: pm.card.last4, expMonth: pm.card.exp_month, expYear: pm.card.exp_year, label: `${brandName(pm.card.brand)} •••• ${pm.card.last4}` } : null);
 export const idOf = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : x?.id);
 
 export async function notify(title: string, body: string, type: "booking" | "payment" = "payment") {
   const id = uid("ntf");
-  await db().from("notifications").insert({ id, data: { id, type, title, body, createdAt: new Date().toISOString(), read: false, section: type === "payment" ? "payments" : "bookings" } });
+  await db()
+    .from("notifications")
+    .insert({ id, data: { id, type, title, body, createdAt: new Date().toISOString(), read: false, section: type === "payment" ? "payments" : "bookings" } });
 }
 
 /* ---------------- Payment records (payments / payment_attempts tables) ---------------- */
@@ -113,7 +114,11 @@ async function customerRow(id: string) {
 
 async function setCustomerFields(id: string, fields: Partial<Customer>) {
   const row = await customerRow(id);
-  if (row) await db().from("customers").update({ data: { ...row, ...fields } }).eq("id", id);
+  if (row)
+    await db()
+      .from("customers")
+      .update({ data: { ...row, ...fields } })
+      .eq("id", id);
 }
 
 /** The Stripe customer of a Ginnara customer — only if Stripe says it belongs to them. `create` makes one if missing. */
@@ -189,12 +194,20 @@ async function labelUpcoming(customerId: string, label: string) {
   for (const r of data ?? []) {
     const b = r.data as Booking;
     if (b.billing !== "stripe" || (b.card === label && !b.cardMissing)) continue;
-    await db().from("bookings").update({ data: { ...b, card: label, cardMissing: undefined } }).eq("id", b.ref).eq("updated_at", r.updated_at);
+    await db()
+      .from("bookings")
+      .update({ data: { ...b, card: label, cardMissing: undefined } })
+      .eq("id", b.ref)
+      .eq("updated_at", r.updated_at);
   }
   const { data: plans } = await db().from("booking_series").select("id, data").eq("customer_id", customerId).eq("active", true);
   for (const p of plans ?? []) {
     const s = p.data as { template: Booking };
-    if (s.template?.billing === "stripe") await db().from("booking_series").update({ data: { ...s, template: { ...s.template, card: label, cardMissing: undefined } } }).eq("id", p.id);
+    if (s.template?.billing === "stripe")
+      await db()
+        .from("booking_series")
+        .update({ data: { ...s, template: { ...s.template, card: label, cardMissing: undefined } } })
+        .eq("id", p.id);
   }
 }
 
@@ -241,15 +254,7 @@ type Failure = { reason: string; code?: string; needsAction: boolean; intentId?:
 export function failure(e: unknown): Failure {
   const err = e as { type?: string; code?: string; decline_code?: string; message?: string; payment_intent?: { id: string } };
   const needsAction = err.code === "authentication_required";
-  const reason = needsAction
-    ? "Your bank asked you to confirm this payment"
-    : err.decline_code === "insufficient_funds"
-      ? "Card declined: not enough funds"
-      : err.code === "expired_card"
-        ? "Card expired"
-        : err.type === "StripeCardError"
-          ? `Card declined${err.message ? `: ${clean(err.message)}` : ""}`
-          : (err.message && clean(err.message)) || "The payment couldn't be taken";
+  const reason = needsAction ? "Your bank asked you to confirm this payment" : err.decline_code === "insufficient_funds" ? "Card declined: not enough funds" : err.code === "expired_card" ? "Card expired" : err.type === "StripeCardError" ? `Card declined${err.message ? `: ${clean(err.message)}` : ""}` : (err.message && clean(err.message)) || "The payment couldn't be taken";
   return { reason: reason.slice(0, 200), code: err.decline_code ?? err.code, needsAction, intentId: err.payment_intent?.id };
 }
 
@@ -326,11 +331,7 @@ export async function chargeBooking(ref: string, opts: { retry?: boolean; kind?:
   await recordAttempt({ booking_ref: ref, customer_id: b.customerId, kind: "charge", attempt_no: attempt, stripe_payment_intent_id: f.intentId, status: f.needsAction ? "requires_action" : "failed", failure_code: f.code, failure_message: f.reason, requires_action: f.needsAction });
   const status: PaymentStatus = f.needsAction ? "requires_action" : "failed";
   const wasActionNeeded = b.paymentStatus === "requires_action";
-  const saved = await savePayment(
-    ref,
-    (x) => (x.paymentStatus === "processing" ? { paymentStatus: status, payment: { amountPence, provider: "stripe", attempt, tries, kind, intentId: f.intentId, failureReason: f.reason, needsAction: f.needsAction || undefined } } : null),
-    { amount_pence: amountPence, provider: "stripe", failed: true, reason: f.reason, attempt },
-  );
+  const saved = await savePayment(ref, (x) => (x.paymentStatus === "processing" ? { paymentStatus: status, payment: { amountPence, provider: "stripe", attempt, tries, kind, intentId: f.intentId, failureReason: f.reason, needsAction: f.needsAction || undefined } } : null), { amount_pence: amountPence, provider: "stripe", failed: true, reason: f.reason, attempt });
   // Tell the customer once per payment cycle (and again if the bank now wants them to confirm)
   if (tries === 1 || (f.needsAction && !wasActionNeeded)) {
     await notify("Payment failed", `${b.customer.name}'s card couldn't be charged for ${ref} (${b.date} ${b.time}): ${f.reason}. We've emailed them to pay.`);
@@ -423,7 +424,20 @@ export async function markPaid(pi: Stripe.PaymentIntent) {
   }
   if (doubled) {
     await notify("Check a payment", `${ref} was paid twice (Stripe payment ${pi.id}). Refund one of them in Stripe.`);
-    later(() => toAdmin((br) => adminAttention(`double:${pi.id}`, `Booking ${ref} may have been paid twice`, [["Stripe payment", pi.id], ["Amount", `£${(pi.amount / 100).toFixed(2)}`]], br, "payments")));
+    later(() =>
+      toAdmin((br) =>
+        adminAttention(
+          `double:${pi.id}`,
+          `Booking ${ref} may have been paid twice`,
+          [
+            ["Stripe payment", pi.id],
+            ["Amount", `£${(pi.amount / 100).toFixed(2)}`],
+          ],
+          br,
+          "payments",
+        ),
+      ),
+    );
   }
   return (await readBooking(ref))?.booking ?? b;
 }
@@ -443,10 +457,7 @@ export async function stripeFee(ref: string) {
     const pm = cus && defaultCard(cus);
     if (!cus || !pm) f = { reason: "No card saved", code: "no_card", needsAction: false };
     else {
-      pi = await stripe().paymentIntents.create(
-        { amount, currency: "gbp", customer: cus.id, payment_method: pm, allowed_payment_method_types: ["card"], off_session: true, confirm: true, description: `Cancellation fee · ${ref}`, metadata: { booking_ref: ref, kind: "fee", customer_id: b.customerId } },
-        { idempotencyKey: `fee-${ref}` },
-      );
+      pi = await stripe().paymentIntents.create({ amount, currency: "gbp", customer: cus.id, payment_method: pm, allowed_payment_method_types: ["card"], off_session: true, confirm: true, description: `Cancellation fee · ${ref}`, metadata: { booking_ref: ref, kind: "fee", customer_id: b.customerId } }, { idempotencyKey: `fee-${ref}` });
       if (pi.status !== "succeeded") f = { reason: `Payment ${pi.status.replace(/_/g, " ")}`, code: pi.status, needsAction: pi.status === "requires_action", intentId: pi.id };
       await ledger({ booking_ref: ref, customer_id: b.customerId, series_id: b.series?.id ?? null, kind: "fee", status: f ? (f.needsAction ? "requires_action" : "failed") : "succeeded", amount_pence: amount, stripe_payment_intent_id: pi.id, stripe_customer_id: cus.id, stripe_payment_method_id: pm, paid_at: f ? null : new Date().toISOString() });
     }
@@ -458,11 +469,13 @@ export async function stripeFee(ref: string) {
     return savePayment(ref, (x) => (x.paymentStatus !== "processing" ? null : { paymentStatus: "paid", payment: { ...x.payment!, intentId: intent.id, chargedAt: new Date().toISOString() } }), { amount_pence: amount, provider: "stripe", intent: intent.id, fee: true });
   }
   const fail = f!;
-  const saved = await savePayment(
-    ref,
-    (x) => (x.paymentStatus !== "processing" ? null : { paymentStatus: "failed", payment: { ...x.payment!, intentId: fail.intentId, failureReason: fail.reason, needsAction: fail.needsAction || undefined }, cancellation: x.cancellation ? { ...x.cancellation, feeUncollected: true } : x.cancellation }),
-    { amount_pence: amount, provider: "stripe", failed: true, fee: true, reason: fail.reason },
-  );
+  const saved = await savePayment(ref, (x) => (x.paymentStatus !== "processing" ? null : { paymentStatus: "failed", payment: { ...x.payment!, intentId: fail.intentId, failureReason: fail.reason, needsAction: fail.needsAction || undefined }, cancellation: x.cancellation ? { ...x.cancellation, feeUncollected: true } : x.cancellation }), {
+    amount_pence: amount,
+    provider: "stripe",
+    failed: true,
+    fee: true,
+    reason: fail.reason,
+  });
   await notify("Cancellation fee not collected", `${b.customer.name}'s card couldn't be charged the £${(amount / 100).toFixed(2)} cancellation fee for ${ref}: ${fail.reason}.`);
   if (saved) emailPaymentFailed(saved, fail.reason);
   return saved;
@@ -553,13 +566,16 @@ export async function handleStripeEvent(event: Stripe.Event) {
       break;
     case "payment_intent.payment_failed":
     case "payment_intent.requires_action": {
-      // Off-session failures are already saved when charging; this finishes a charge that was interrupted while "processing"
+      // Off-session failures are saved by the charge itself (which also emails the customer). This only finishes a charge
+      // that was interrupted while "processing" — a charge still running is left alone, or its result and email would be lost.
       const pi = event.data.object;
       const ref = pi.metadata?.booking_ref;
-      const action = event.type === "payment_intent.requires_action";
-      const reason = action ? "Your bank asked you to confirm this payment" : clean(pi.last_payment_error?.message ?? "The payment couldn't be taken");
+      const lpe = pi.last_payment_error;
+      const action = event.type === "payment_intent.requires_action" || lpe?.code === "authentication_required" || lpe?.decline_code === "authentication_required";
+      const reason = action ? "Your bank asked you to confirm this payment" : clean(lpe?.message ?? "The payment couldn't be taken");
       if (ref && pi.metadata.kind === "visit" && pi.metadata.pay_now !== "1") {
-        await savePayment(ref, (x) => (x.paymentStatus === "processing" ? { paymentStatus: action ? "requires_action" : "failed", payment: { ...x.payment!, intentId: pi.id, failureReason: reason, needsAction: action || undefined } } : null), { failed: true, intent: pi.id, reason });
+        const stuck = (x: Booking) => x.paymentStatus === "processing" && Date.now() - Date.parse(x.payment?.claimedAt ?? "") > STALE_MS;
+        await savePayment(ref, (x) => (stuck(x) ? { paymentStatus: action ? "requires_action" : "failed", payment: { ...x.payment!, intentId: pi.id, failureReason: reason, needsAction: action || undefined } } : null), { failed: true, intent: pi.id, reason });
       }
       if (ref) await ledgerStatus(pi.id, action ? "requires_action" : "failed", { failure_code: pi.last_payment_error?.decline_code ?? pi.last_payment_error?.code ?? null, failure_message: reason });
       break;
