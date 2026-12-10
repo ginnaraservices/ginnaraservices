@@ -274,7 +274,7 @@ export function BookingFlow() {
         </div>
       </header>
 
-      <main className={cn("mx-auto px-5 pt-8 sm:px-8 sm:pt-12", step === "review" ? "max-w-6xl" : "max-w-2xl")}>
+      <main className={cn("mx-auto px-5 sm:px-8", step === "date" ? "pt-5 sm:pt-6" : "pt-8 sm:pt-12", step === "review" ? "max-w-6xl" : "max-w-2xl")}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={step} initial={{ opacity: 0, x: dir * 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -24 }} transition={{ duration: 0.2 }}>
             {/* ---------------- ADDRESS ---------------- */}
@@ -461,7 +461,7 @@ export function BookingFlow() {
                 <StepTitle>{freq === "once" ? "Date of your cleaning" : "Date of first appointment"}</StepTitle>
                 <BookingCalendar value={draft.date} highlights={highlights} sameDay={service.sameDay} onChange={(iso) => { update({ date: iso }); setError(""); }} />
                 {draft.date && (
-                  <p className="mt-7 text-center text-[17px] leading-relaxed">
+                  <p className="mt-4 text-center text-[16px] leading-snug">
                     {freq === "once" ? (
                       <>
                         Your cleaning is on <strong>{fromISODate(draft.date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</strong>.
@@ -477,7 +477,7 @@ export function BookingFlow() {
                     Appointment dates can be edited later.
                   </p>
                 )}
-                <p className="mt-4 text-center text-sm text-ink-soft">Bookings can be made from 24 hours ahead. Pick the day that suits you — we&apos;ll confirm your cleaner within 12 hours.</p>
+                <p className="mt-2 text-center text-[13px] leading-snug text-ink-soft">Bookings can be made from 24 hours ahead. Pick the day that suits you — we&apos;ll confirm your cleaner within 12 hours.</p>
               </>
             )}
 

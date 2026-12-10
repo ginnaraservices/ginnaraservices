@@ -151,24 +151,24 @@ export function BookingCalendar({ value, onChange, highlights = [] }: { value: s
   const lastHighlight = highlights[highlights.length - 1];
 
   return (
-    <div className="rounded-3xl bg-[#f4f4f6] px-3 py-6 sm:px-6">
-      <div className="mb-6 flex items-center justify-between px-2">
-        <button type="button" aria-label="Previous month" disabled={cursor <= minMonth} onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))} className="grid size-11 place-items-center rounded-full border-2 border-ink disabled:opacity-25">
+    <div className="rounded-3xl bg-[#f4f4f6] px-3 py-4 sm:px-6">
+      <div className="mb-3 flex items-center justify-between px-2">
+        <button type="button" aria-label="Previous month" disabled={cursor <= minMonth} onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))} className="grid size-10 place-items-center rounded-full border-2 border-ink disabled:opacity-25">
           <ChevronLeft className="size-5" />
         </button>
         <p className="text-[17px] font-bold">{cursor.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</p>
-        <button type="button" aria-label="Next month" disabled={cursor >= maxMonth} onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))} className="grid size-11 place-items-center rounded-full border-2 border-ink disabled:opacity-25">
+        <button type="button" aria-label="Next month" disabled={cursor >= maxMonth} onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))} className="grid size-10 place-items-center rounded-full border-2 border-ink disabled:opacity-25">
           <ChevronRight className="size-5" />
         </button>
       </div>
       <div className="grid grid-cols-7 text-center text-[15px] font-bold sm:text-base">
         {WEEKDAYS.map((d) => (
-          <span key={d} className="pb-3">
+          <span key={d} className="pb-1.5">
             {d}
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-y-1.5">
+      <div className="grid grid-cols-7 gap-y-1">
         {cells.map(({ iso, inMonth }) => {
           const state = dateAvailability(iso);
           const selectable = inMonth && state === "available";
@@ -184,7 +184,7 @@ export function BookingCalendar({ value, onChange, highlights = [] }: { value: s
                 aria-pressed={isSelected}
                 aria-label={fromISODate(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) }
                 className={cn(
-                  "grid size-11 place-items-center rounded-full text-[17px] transition sm:size-12",
+                  "grid size-10 place-items-center rounded-full text-[16px] transition sm:size-11",
                   isSelected && "bg-brand text-white",
                   isHighlight && !faded && "bg-brand text-white",
                   faded && "bg-brand/40 text-white",
