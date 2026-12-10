@@ -115,6 +115,11 @@ export function BookingFlow() {
     saveDraft(draft, step);
   }, [draft, step]);
 
+  // The ?service=&postcode= link only starts a booking. Drop it from the address bar so a refresh resumes the saved draft instead of starting over.
+  useEffect(() => {
+    if (window.location.search) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, []);
+
   const price = useMemo(() => (service && draft.options ? calculatePrice(service, draft.options, settings, { code: draft.couponCode, coupons }) : null), [service, draft.options, draft.couponCode, settings, coupons]);
   const perHour = service && draft.options ? rateFor(service, draft.options.frequency) * (1 - (service.allowsFrequency && !service.oneOffRate ? frequencyDiscountPct(draft.options.frequency, settings) : 0) / 100) + (draft.options.supplies ? settings.suppliesPerHour : 0) : service?.hourlyRate;
   // Fixed-price services (Airbnb) show the package total instead of an hourly rate
