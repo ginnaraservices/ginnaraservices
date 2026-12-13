@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { AdminRole, AdminUser } from "@/types";
 import { Button } from "@/components/common/Button";
 import { Input, Select } from "@/components/common/Field";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { ConfirmDialog, Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
 import { Badge } from "@/components/common/ui";
@@ -213,7 +214,7 @@ function AdminModal({ initial, onClose }: { initial?: AdminUser; onClose: () => 
         <Input label="Full name" error={formState.errors.name?.message} {...register("name")} />
         <Input label="Email" type="email" disabled={!!initial} error={formState.errors.email?.message} {...register("email")} />
         <Select label="Role" options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} error={formState.errors.role?.message} {...register("role")} />
-        <Input label={initial ? "New password (optional)" : "Starting password"} type="password" autoComplete="new-password" error={formState.errors.password?.message} hint={initial ? "Leave blank to keep their current password" : "Share it with them securely; they can change it in Settings"} {...register("password")} />
+        <PasswordInput label={initial ? "New password (optional)" : "Starting password"} autoComplete="new-password" error={formState.errors.password?.message} hint={initial ? "Leave blank to keep their current password" : "Share it with them securely; they can change it in Settings"} {...register("password")} />
         <button type="submit" className="hidden" />
       </form>
     </Modal>

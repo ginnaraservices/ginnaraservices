@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/common/Button";
-import { Input } from "@/components/common/Field";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { useToast } from "@/components/common/Toast";
 import { Panel } from "@/components/dashboard/DashboardShell";
 import { useSession, useStore } from "@/hooks/useStore";
@@ -49,10 +49,10 @@ export function SettingsAdmin() {
               success("Password updated");
             })}
           >
-            <Input label="Current password" type="password" autoComplete="current-password" error={pw.formState.errors.current?.message} {...pw.register("current")} />
+            <PasswordInput label="Current password" autoComplete="current-password" error={pw.formState.errors.current?.message} {...pw.register("current")} />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="New password" type="password" autoComplete="new-password" error={pw.formState.errors.password?.message} {...pw.register("password")} />
-              <Input label="Confirm" type="password" autoComplete="new-password" error={pw.formState.errors.confirm?.message} {...pw.register("confirm")} />
+              <PasswordInput label="New password" autoComplete="new-password" error={pw.formState.errors.password?.message} {...pw.register("password")} />
+              <PasswordInput label="Confirm" autoComplete="new-password" error={pw.formState.errors.confirm?.message} {...pw.register("confirm")} />
             </div>
             <div>
               <Button type="submit" variant="dark">

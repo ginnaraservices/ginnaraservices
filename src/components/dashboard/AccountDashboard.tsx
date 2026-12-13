@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { Address, Booking } from "@/types";
 import { Button, LinkButton } from "@/components/common/Button";
 import { Input, Textarea, Toggle } from "@/components/common/Field";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { ConfirmDialog, Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
 import { Badge, EmptyState, PillTabs, Spinner, StatusBadge } from "@/components/common/ui";
@@ -769,9 +770,9 @@ function SettingsTab() {
           <p className="text-sm text-ink-soft sm:col-span-3">
             Signed in with Google? You don&apos;t need a password. To set one, use <a href="/forgot-password" className="font-semibold underline underline-offset-2">Reset password</a>.
           </p>
-          <Input label="Current" type="password" autoComplete="current-password" error={pw.formState.errors.current?.message} {...pw.register("current")} />
-          <Input label="New" type="password" autoComplete="new-password" error={pw.formState.errors.password?.message} {...pw.register("password")} />
-          <Input label="Confirm" type="password" autoComplete="new-password" error={pw.formState.errors.confirm?.message} {...pw.register("confirm")} />
+          <PasswordInput label="Current" autoComplete="current-password" error={pw.formState.errors.current?.message} {...pw.register("current")} />
+          <PasswordInput label="New" autoComplete="new-password" error={pw.formState.errors.password?.message} {...pw.register("password")} />
+          <PasswordInput label="Confirm" autoComplete="new-password" error={pw.formState.errors.confirm?.message} {...pw.register("confirm")} />
           <div className="sm:col-span-3">
             <Button type="submit" variant="dark" loading={pw.formState.isSubmitting}>
               Update password

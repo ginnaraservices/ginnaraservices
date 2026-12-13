@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/common/Button";
 import { Input } from "@/components/common/Field";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { useToast } from "@/components/common/Toast";
 import { Photo } from "@/components/common/ui";
 import { IMG } from "@/data/images";
@@ -116,8 +117,8 @@ export function ForgotPasswordForm() {
           })}
           className="space-y-5"
         >
-          <Input label="New password" type="password" autoComplete="new-password" error={resetForm.formState.errors.password?.message} {...resetForm.register("password")} />
-          <Input label="Confirm password" type="password" autoComplete="new-password" error={resetForm.formState.errors.confirm?.message} {...resetForm.register("confirm")} />
+          <PasswordInput label="New password" autoComplete="new-password" error={resetForm.formState.errors.password?.message} {...resetForm.register("password")} />
+          <PasswordInput label="Confirm password" autoComplete="new-password" error={resetForm.formState.errors.confirm?.message} {...resetForm.register("confirm")} />
           <Button type="submit" size="lg" className="w-full" loading={resetForm.formState.isSubmitting}>
             Update password
           </Button>

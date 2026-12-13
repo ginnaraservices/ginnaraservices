@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/common/Button";
 import { Input } from "@/components/common/Field";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { useToast } from "@/components/common/Toast";
 import { PillTabs, Spinner } from "@/components/common/ui";
 import { DashboardShell, type NavItem } from "@/components/dashboard/DashboardShell";
@@ -153,7 +154,7 @@ function AdminLogin() {
           })}
         >
           <Input label="Email" type="email" leading={<Mail className="size-4" />} error={formState.errors.email?.message} {...register("email")} />
-          <Input label="Password" type="password" leading={<Lock className="size-4" />} error={formState.errors.password?.message} {...register("password")} />
+          <PasswordInput label="Password" leading={<Lock className="size-4" />} error={formState.errors.password?.message} {...register("password")} />
           {err && <p className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">{err}</p>}
           <Button type="submit" size="lg" className="w-full" loading={formState.isSubmitting}>
             Sign in

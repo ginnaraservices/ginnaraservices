@@ -1,14 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/common/Button";
 import { Checkbox, FieldWrap, Input } from "@/components/common/Field";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { Honeypot } from "@/components/common/Honeypot";
 import { useToast } from "@/components/common/Toast";
 import { AuthLayout } from "@/components/forms/AuthForms";
@@ -23,21 +23,6 @@ import { emailField, loginSchema, passwordField, phoneField, type LoginValues } 
 
 /* ---------------- Shared bits ---------------- */
 const textLink = "font-semibold text-ink underline underline-offset-4 hover:text-brand";
-
-function PasswordInput(props: ComponentProps<typeof Input>) {
-  const [show, setShow] = useState(false);
-  return (
-    <Input
-      {...props}
-      type={show ? "text" : "password"}
-      trailing={
-        <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="grid size-9 place-items-center rounded-full text-muted hover:bg-cream hover:text-ink">
-          {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
-        </button>
-      }
-    />
-  );
-}
 
 function FormError({ children }: { children: ReactNode }) {
   return (

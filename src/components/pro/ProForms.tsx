@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Button, LinkButton } from "@/components/common/Button";
 import { Checkbox, FieldWrap, Input, Select, Textarea } from "@/components/common/Field";
+import { PasswordInput } from "@/components/common/PasswordInput";
 import { useToast } from "@/components/common/Toast";
 import { DemoNote } from "@/components/common/ui";
 import { AuthLayout } from "@/components/forms/AuthForms";
@@ -215,7 +216,7 @@ export function ProLoginForm() {
         })}
       >
         <Input label="Email" type="email" autoComplete="email" leading={<Mail className="size-4" />} error={formState.errors.email?.message} {...register("email")} />
-        <Input label="Password" type="password" autoComplete="current-password" leading={<Lock className="size-4" />} error={formState.errors.password?.message} {...register("password")} />
+        <PasswordInput label="Password" autoComplete="current-password" leading={<Lock className="size-4" />} error={formState.errors.password?.message} {...register("password")} />
         {err && (
           <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
             {err}
