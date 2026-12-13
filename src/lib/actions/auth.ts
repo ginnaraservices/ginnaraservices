@@ -9,7 +9,6 @@ import { z } from "zod";
 import { clientIp, HOUR, isBot, withinLimit } from "@/lib/spam";
 import type { AdminRole, AdminUser, Customer, Pro } from "@/types";
 import { currentUser, supabaseAdmin, STAFF_ROLES } from "@/lib/supabase/server";
-import { AVATARS } from "@/data/images";
 import { uid } from "@/lib/utils";
 import { phoneField } from "@/lib/validation";
 
@@ -132,7 +131,9 @@ export async function registerProAction(input: z.input<typeof proInput>): Promis
   const { data: existing } = await supabaseAdmin().from("pros").select("id").eq("data->>email", v.email).limit(1);
   if (existing?.length) return fail("We already have an application from this email. We'll contact you if you're shortlisted.");
   const id = randomUUID(); // a login with this same id can be added later
-  const avatar = v.avatar && (v.avatar.startsWith("data:image/") || v.avatar.startsWith("https://")) ? v.avatar : AVATARS[Math.floor(Math.random() * AVATARS.length)];
+  // A real photo is required: customers see it when choosing a cleaner
+  const avatar = v.avatar && /^data:image\/(png|jpeg|webp);base64,/.test(v.avatar) ? v.avatar : "";
+  if (!avatar) return fail("Please upload a profile photo.");
   const pro: Omit<Pro, "password"> = {
     id,
     name: v.name,

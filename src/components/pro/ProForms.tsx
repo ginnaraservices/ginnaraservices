@@ -5,7 +5,7 @@ import { Honeypot } from "@/components/common/Honeypot";
 import { Camera, Check, Lock, Mail, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Button, LinkButton } from "@/components/common/Button";
 import { Checkbox, FieldWrap, Input, Select, Textarea } from "@/components/common/Field";
@@ -45,13 +45,13 @@ export function ChipMulti({ options, value, onChange }: { options: { value: stri
   );
 }
 
-export function AvatarUpload({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function AvatarUpload({ value, onChange, required, error: missing }: { value: string; onChange: (v: string) => void; required?: boolean; error?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   return (
-    <FieldWrap label="Profile photo" hint="JPG or PNG, max 1MB. A clear, friendly photo helps customers choose you." error={error}>
+    <FieldWrap label={required ? "Profile photo *" : "Profile photo"} hint={`JPG or PNG, max 1MB. ${required ? "Required: a" : "A"} clear, friendly photo of your face helps customers choose you.`} error={error || missing}>
       <div className="flex items-center gap-4">
-        <button type="button" onClick={() => input.current?.click()} className="relative grid size-24 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-dashed border-line bg-cream-2 text-muted hover:border-ink" aria-label="Upload profile photo">
+        <button type="button" onClick={() => input.current?.click()} className={cn("relative grid size-24 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-dashed bg-cream-2 text-muted hover:border-ink", missing && !value ? "border-danger" : "border-line")} aria-label="Upload profile photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {value ? <img src={value} alt="Profile preview" className="size-full object-cover" /> : <Camera className="size-7" />}
         </button>
@@ -92,6 +92,7 @@ export function ProRegisterForm() {
   const services = useActiveServices();
   const [done, setDone] = useState(false);
   const [avatar, setAvatar] = useState("");
+  const [avatarErr, setAvatarErr] = useState("");
   const [err, setErr] = useState("");
   const { register, handleSubmit, formState, control } = useForm<ProRegisterValues>({
     resolver: zodResolver(proRegisterSchema),
@@ -99,13 +100,26 @@ export function ProRegisterForm() {
     defaultValues: { services: [], availability: ["Mon", "Tue", "Wed", "Thu", "Fri"], experience: "", rightToWork: false },
   });
 
-  const onSubmit = handleSubmit(async (v) => {
+  const photoMissing = () => {
+    if (avatar) return false;
+    setAvatarErr("Please upload a profile photo.");
+    document.getElementById("pro-photo")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return true;
+  };
+
+  const submitValid = handleSubmit(async (v) => {
     setErr("");
+    if (photoMissing()) return;
     const res = await registerPro({ name: v.name, email: v.email, phone: v.phone, postcode: normalisePostcode(v.postcode), services: v.services, experience: v.experience, qualifications: v.qualifications, availability: v.availability, bio: v.bio, avatar, website: hp });
     if (!res.ok) return setErr(res.error);
     setDone(true);
     window.scrollTo({ top: 0 });
   });
+  // Flag a missing photo together with the other fields, not only after they're all fixed
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    photoMissing();
+    return submitValid(e);
+  };
 
   if (done) {
     return (
@@ -137,8 +151,16 @@ export function ProRegisterForm() {
           <section className={section}>
             <h2 className="mb-5 text-xl font-extrabold">1. About you</h2>
             <div className="grid gap-5 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <AvatarUpload value={avatar} onChange={setAvatar} />
+              <div id="pro-photo" className="sm:col-span-2">
+                <AvatarUpload
+                  required
+                  value={avatar}
+                  error={avatar ? "" : avatarErr}
+                  onChange={(v) => {
+                    setAvatar(v);
+                    if (v) setAvatarErr("");
+                  }}
+                />
               </div>
               <Input label="Full name" autoComplete="name" wrapClassName="sm:col-span-2" error={formState.errors.name?.message} {...register("name")} />
               <Input label="Email" type="email" autoComplete="email" error={formState.errors.email?.message} {...register("email")} />
