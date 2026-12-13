@@ -12,6 +12,8 @@ export type Email = {
   html: string;
   text: string;
   bookingRef?: string;
+  /** Extra email headers, e.g. List-Unsubscribe on marketing emails */
+  headers?: Record<string, string>;
 };
 
 export type SendResult = "sent" | "duplicate" | "disabled" | "skipped" | "failed";
@@ -62,7 +64,7 @@ export async function sendEmail(e: Email): Promise<SendResult> {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": createHash("sha256").update(e.key).digest("hex") },
-      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [e.to], reply_to: process.env.EMAIL_REPLY_TO || undefined, subject: e.subject, html: e.html, text: e.text }),
+      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [e.to], reply_to: process.env.EMAIL_REPLY_TO || undefined, subject: e.subject, html: e.html, text: e.text, headers: e.headers }),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
     if (!res.ok) {

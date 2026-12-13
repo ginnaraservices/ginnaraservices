@@ -6,14 +6,17 @@ import { customerTimes, partnerChecks } from "@/lib/assign";
 import { applyChange, proBookings, readBooking, readPro } from "@/lib/booking-change";
 import { uid } from "@/lib/utils";
 import { emailBookingCreated, emailCancelled, emailCleanerConfirmed, emailPlanCancelled, emailRefundCompleted, emailRefundFailed, later, sendTomorrowReminders, siteUrl, toAdmin } from "@/lib/email/notify";
-import { adminInbox, disabledKinds, emailConfigured, setDisabledKinds } from "@/lib/email/send";
+import { adminInbox, disabledKinds, emailConfigured, sendEmail, setDisabledKinds } from "@/lib/email/send";
+import { brand } from "@/lib/email/notify";
+import { offerEmail } from "@/lib/email/templates";
+import { oneClickUrl, unsubscribeUrl } from "@/lib/email/unsubscribe";
 import { EMAIL_KINDS, type EmailLogEntry } from "@/lib/email/kinds";
 import type { BookingSeries, RefundRecord } from "@/types";
 import { FREQ_NAME } from "@/lib/series";
 import { randomUUID } from "node:crypto";
 import { PARTNER_PANEL } from "@/lib/features";
 import { z } from "zod";
-import type { Customer, Pro } from "@/types";
+import type { Coupon, Customer, Pro } from "@/types";
 import { createLogin, deletePerson, sendInvite, tableOf, type PersonKind } from "@/lib/people-server";
 import { AVATARS } from "@/data/images";
 import { cancelOne, cancelPlan, cancelUnpaid, chargeDue, completeFinished, listRefunds, notifyAdmins, previewOne, previewPlan, setRefundStatus, type Actor, type Preview } from "@/lib/cancellation-server";
@@ -405,6 +408,48 @@ export async function adminSendRemindersAction() {
   if (!(await ownerOrManager())) return { ok: false as const, error: "Only the owner or a manager can send reminders." };
   const r = await sendTomorrowReminders();
   return { ok: true as const, ...r };
+}
+
+/* ---------------- Offer emails ---------------- */
+
+/** Active customers who ticked "Offers and news" */
+async function offerAudience(): Promise<Customer[]> {
+  const { data, error } = await supabaseAdmin().from("customers").select("data").eq("data->>marketing", "true");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => r.data as Customer).filter((c) => c.marketing === true && c.status !== "suspended" && !!c.email?.includes("@"));
+}
+
+/** How many customers an offer email would go to (for the confirm box) */
+export async function adminOfferAudienceAction() {
+  if (!(await ownerOrManager())) return { ok: false as const, error: "Only the owner or a manager can email offers." };
+  return { ok: true as const, count: (await offerAudience()).length, configured: emailConfigured(), off: (await disabledKinds()).includes("offer") };
+}
+
+/**
+ * Emails one discount code to every customer who agreed to offers. Each customer gets a given code
+ * at most once (the email key includes the code's id), so pressing Send again only reaches new subscribers.
+ */
+export async function adminSendOfferAction(couponId: string) {
+  const admin = await ownerOrManager();
+  if (!admin) return { ok: false as const, error: "Only the owner or a manager can email offers." };
+  if (!emailConfigured()) return { ok: false as const, error: "Email isn't set up on the server." };
+  if ((await disabledKinds()).includes("offer")) return { ok: false as const, error: "Offer emails are switched off in Settings → Emails." };
+  const { data } = await supabaseAdmin().from("coupons").select("data").eq("id", couponId).maybeSingle();
+  const coupon = data?.data as Coupon | undefined;
+  if (!coupon) return { ok: false as const, error: "This code isn't saved yet. Please wait a moment and try again." };
+  if (!coupon.active) return { ok: false as const, error: `${coupon.code} is switched off. Turn it on before emailing it.` };
+  const people = await offerAudience();
+  const br = await brand();
+  const tally = { sent: 0, already: 0, failed: 0 };
+  for (const c of people) {
+    const r = await sendEmail(offerEmail(c, coupon, br, unsubscribeUrl(br.site, c.id), oneClickUrl(br.site, c.id)));
+    if (r === "sent") tally.sent++;
+    else if (r === "duplicate") tally.already++;
+    else if (r === "failed") tally.failed++;
+    if (r === "sent" || r === "failed") await new Promise((done) => setTimeout(done, 550)); // stay under Resend's rate limit
+  }
+  await record(admin, `Emailed offer to ${tally.sent} customer${tally.sent === 1 ? "" : "s"}`, coupon.code, "Coupons");
+  return { ok: true as const, total: people.length, ...tally };
 }
 
 /* ---------------- Adding and deleting people ---------------- */

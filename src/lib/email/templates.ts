@@ -1,5 +1,5 @@
 import "server-only";
-import type { Booking, BookingSeries, Pro } from "@/types";
+import type { Booking, BookingSeries, Coupon, Pro } from "@/types";
 import { FREQ_NAME } from "@/lib/series";
 import { formatDate } from "@/lib/utils";
 import type { Email } from "./send";
@@ -441,6 +441,29 @@ export function accountInvite(email: string, name: string, link: string, kind: "
     ),
     text: textOf(["Set up your Ginnara account", `Choose a password: ${link}`, "", `The link expires in 1 hour. Get a new one at ${brand.site}/forgot-password`]),
   };
+}
+
+/* ---------------- offers (marketing) ---------------- */
+
+/** A discount code, sent only to customers who ticked "Offers and news". Always carries an unsubscribe link. */
+export function offerEmail(c: { id: string; name: string; email: string }, coupon: Coupon, brand: Brand, unsubscribe: string, oneClick: string): Email {
+  const off = coupon.type === "percent" ? `${coupon.value}% off` : `${money(coupon.value)} off`;
+  const min = coupon.minSpend > 0 ? `Valid on bookings of ${money(coupon.minSpend)} or more.` : "";
+  const book = `${brand.site}/booking`;
+  const html = layout(
+    brand,
+    `${off} your next clean`,
+    `${h1(`${esc(off)} your next clean`)}
+${p(`Hi ${esc(first(c.name))},`)}
+${p(esc(coupon.description))}
+<p style="margin:18px 0;text-align:center;"><span style="display:inline-block;padding:12px 22px;border:2px dashed ${BRAND};border-radius:14px;font-size:24px;font-weight:800;letter-spacing:2px;color:${INK};">${esc(coupon.code)}</span></p>
+${p(`Enter the code on the last step of your booking.${min ? ` ${esc(min)}` : ""}`)}
+${button(book, "Book a clean")}
+<p style="margin:18px 0 0;font-size:12px;color:${SOFT};">You're getting this because you chose to hear about Ginnara offers. <a href="${esc(unsubscribe)}" style="color:${SOFT};">Unsubscribe</a></p>`,
+    `Use ${coupon.code} for ${off}`,
+  );
+  const text = textOf([`Hi ${first(c.name)},`, "", coupon.description, "", `Your code: ${coupon.code} (${off})`, "Enter it on the last step of your booking.", min, "", `Book: ${book}`, "", `Unsubscribe: ${unsubscribe}`]);
+  return { key: `offer:${coupon.id}:${c.id}`, kind: "offer", to: c.email, subject: `${off} your next clean with Ginnara`, html, text, headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } };
 }
 
 /* ---------------- admin emails ---------------- */

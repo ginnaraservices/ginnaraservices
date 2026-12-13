@@ -9,6 +9,7 @@ export const EMAIL_KINDS = [
   { kind: "payment_failed", audience: "customer", label: "Payment failed", hint: "When the card can't be charged — Pay now link and the 4h deadline" },
   { kind: "payment_cancelled", audience: "customer", label: "Cancelled — not paid", hint: "A visit still unpaid 4h before is cancelled (only that visit)" },
   { kind: "reminder", audience: "customer", label: "Reminder the day before", hint: "Includes the vacuum & mop reminder" },
+  { kind: "offer", audience: "customer", label: "Offers to subscribers", hint: "A discount code you email from Prices → Discount codes — only to customers who ticked Offers and news" },
   { kind: "admin_new_booking", audience: "admin", label: "New booking", hint: "To the admin inbox" },
   { kind: "admin_needs_partner", audience: "admin", label: "Booking needs a cleaner", hint: "After a reschedule releases the cleaner" },
   { kind: "admin_pro_application", audience: "admin", label: "New cleaner application", hint: "To the admin inbox" },
