@@ -4,6 +4,7 @@ import "./globals.css";
 import { ToastProvider } from "@/components/common/Toast";
 import { WhatsAppFloat } from "@/components/common/WhatsApp";
 import { AuthSync } from "@/components/common/AuthSync";
+import { SITE_URL } from "@/lib/site";
 
 // Fonts are bundled locally (no Google Fonts request at build/start)
 const body = localFont({ src: "./fonts/work-sans-latin-wght-normal.woff2", variable: "--font-body-src", weight: "100 900", display: "swap" });
@@ -18,6 +19,9 @@ const display = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  openGraph: { type: "website", siteName: "Ginnara Cleaning Service", locale: "en_GB" },
+  twitter: { card: "summary_large_image" },
   title: {
     default: "Ginnara Cleaning Service London — home & office cleaning",
     template: "%s | Ginnara Cleaning",
