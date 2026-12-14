@@ -34,9 +34,10 @@ export function Footer() {
     <footer className="bg-ink text-white">
       <div className="container-site pt-10 pb-24 sm:pb-8 lg:pt-12">
         <div className="grid gap-8 lg:grid-cols-[1.1fr_1.6fr] lg:gap-16">
-          <div className="flex items-start gap-5 sm:gap-8">
+          {/* Logo above the contact details on phones, beside them from tablet up, so nothing is wider than the screen */}
+          <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-8">
             <Logo light className="rounded-2xl bg-white px-3 py-2" imgClassName="h-12 sm:h-14 lg:h-16" />
-            <div className="space-y-2 text-sm text-white/70">
+            <div className="min-w-0 space-y-2 text-sm break-words text-white/70">
               <p className="mb-3 font-bold text-white">Home and office cleaning</p>
               <a href={`tel:${settings.supportPhone.replace(/\s/g, "")}`} className={`${contact} hover:text-white`}>
                 <Phone className="size-4 shrink-0" /> {settings.supportPhone}
