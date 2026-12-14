@@ -9,7 +9,8 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const post = BLOG_POSTS.find((p) => p.slug === slug);
-  return post ? { title: post.title, description: post.excerpt } : { title: "The mag" };
+  // The current posts are samples (same placeholder intro, invented author): kept out of Google until real articles replace them
+  return post ? { title: post.title, description: post.excerpt, alternates: { canonical: `/blog/${slug}` }, robots: { index: false, follow: true } } : { title: "The mag" };
 }
 
 export default async function BlogPostPage({ params }: PageProps<"/blog/[slug]">) {

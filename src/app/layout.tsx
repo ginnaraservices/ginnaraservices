@@ -5,6 +5,8 @@ import { ToastProvider } from "@/components/common/Toast";
 import { WhatsAppFloat } from "@/components/common/WhatsApp";
 import { AuthSync } from "@/components/common/AuthSync";
 import { SITE_URL } from "@/lib/site";
+import { JsonLd } from "@/components/common/JsonLd";
+import { siteSchema } from "@/lib/schema";
 
 // Fonts are bundled locally (no Google Fonts request at build/start)
 const body = localFont({ src: "./fonts/work-sans-latin-wght-normal.woff2", variable: "--font-body-src", weight: "100 900", display: "swap" });
@@ -27,7 +29,7 @@ export const metadata: Metadata = {
     template: "%s | Ginnara Cleaning",
   },
   icons: { icon: "/ginnara-logo.webp", apple: "/ginnara-logo.webp" },
-  description: "Book vetted, insured home cleaners in minutes. Residential, office, deep, move-in/move-out and special event cleaning across London.",
+  description: "Book trusted home and office cleaners in London online. Regular cleaning from £17.50/hr, deep cleaning, Airbnb, move-in/move-out and event cleaning.",
 };
 
 export const viewport: Viewport = {
@@ -39,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en-GB" className={`${body.variable} ${display.variable} antialiased`}>
       <body className="min-h-dvh">
         <ToastProvider>
+          <JsonLd data={siteSchema()} />
           <AuthSync />
           {children}
           <WhatsAppFloat />

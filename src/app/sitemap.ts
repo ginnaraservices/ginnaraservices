@@ -19,7 +19,6 @@ const PAGES: [path: string, priority: number, freq: "daily" | "weekly" | "monthl
   ["/help", 0.5, "monthly"],
   ["/contact", 0.5, "yearly"],
   ["/become-a-pro", 0.5, "monthly"],
-  ["/blog", 0.4, "weekly"],
   ["/terms", 0.2, "yearly"],
   ["/privacy", 0.2, "yearly"],
   ["/cookies", 0.2, "yearly"],

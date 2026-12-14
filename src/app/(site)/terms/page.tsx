@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { PageHero, Prose } from "@/components/pages/PageHero";
 import { LegalNav } from "@/components/pages/ContentPages";
 import { businessLine, LEGAL } from "@/data/legal";
 
-export const metadata: Metadata = { title: "Terms of service" };
+export const metadata: Metadata = pageMeta({ title: "Terms of service", description: "The terms for booking a Ginnara cleaning: how bookings, payments, rescheduling, cancellations and refunds work.", path: "/terms" });
 
 export default function TermsPage() {
   return (

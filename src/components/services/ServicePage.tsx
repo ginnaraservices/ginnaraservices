@@ -58,7 +58,7 @@ export function ServiceHero({ service }: { service: Service }) {
         <div>
           <Breadcrumbs items={[trade ? { label: "Home services" } : { href: "/domestic-cleaning", label: "Cleaning" }, { label: service.name }]} />
           <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} className="mt-5 text-[2.1rem] leading-[1.05] font-extrabold text-balance sm:text-6xl">
-            {trade ? `${service.name} in London` : `${service.name} near you`}
+            {`${service.name} in London`}
           </motion.h1>
           <ul className="mt-6 space-y-2.5 text-[17px]">
             <li className="flex items-center gap-3">

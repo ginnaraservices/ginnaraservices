@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { PageHero, Prose } from "@/components/pages/PageHero";
 import { LegalNav } from "@/components/pages/ContentPages";
 import { businessLine, LEGAL } from "@/data/legal";
 
-export const metadata: Metadata = { title: "Privacy policy" };
+export const metadata: Metadata = pageMeta({ title: "Privacy policy", description: "How Ginnara Cleaning Service collects, uses and protects your personal information, and your rights under UK data protection law.", path: "/privacy" });
 
 const SHARED: [string, string][] = [
   ["Your cleaner", "Your name, address, phone number and booking details (including your notes), so they can do the job."],

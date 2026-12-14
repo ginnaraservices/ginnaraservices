@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { PageHero, Prose } from "@/components/pages/PageHero";
 import { LegalNav } from "@/components/pages/ContentPages";
 import { LEGAL } from "@/data/legal";
 
-export const metadata: Metadata = { title: "Cookie policy" };
+export const metadata: Metadata = pageMeta({ title: "Cookie policy", description: "The cookies and browser storage the Ginnara website uses, why we use them and how to control them.", path: "/cookies" });
 
 /** Everything the site stores in your browser — all strictly necessary, so no consent banner is needed (PECR) */
 const COOKIES: { name: string; who: string; why: string; kept: string }[] = [

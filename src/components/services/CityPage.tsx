@@ -2,7 +2,7 @@
 
 import { ArrowRight, BadgeCheck, Clock, MapPin, Star, Users } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import type { City } from "@/types";
 import { LinkButton } from "@/components/common/Button";
 import { Accordion, Photo, SectionHeading, Stars } from "@/components/common/ui";
@@ -77,9 +77,11 @@ function OtherCities({ current }: { current: string }) {
   );
 }
 
+const noChanges = () => () => {};
+
 function OpenCityPage({ city }: { city: City }) {
-  const params = useSearchParams();
-  const highlight = params.get("service") ?? "";
+  // ?service= is read in the browser only, so the page itself is sent fully rendered (search engines see all of its text)
+  const highlight = useSyncExternalStore(noChanges, () => new URLSearchParams(window.location.search).get("service") ?? "", () => "");
   const services = useActiveServices().filter((s) => s.kind !== "trade");
   const settings = useStore("settings");
   const reviews = useStore("reviews").filter((r) => r.published);
