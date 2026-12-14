@@ -2,11 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-/** Official Ginnara Cleaning Service London logo (transparent PNG/WebP, 2000×1455) */
-export const LOGO_SRC = "/ginnara-logo.webp";
+/** Official Ginnara Services logo (transparent WebP, 1561×684) */
+export const LOGO_SRC = "/ginnara-services-logo.webp";
 
 export function LogoMark({ className, priority }: { className?: string; priority?: boolean }) {
-  return <Image src={LOGO_SRC} alt="Ginnara Cleaning Service London" width={2000} height={1455} priority={priority} className={cn("h-12 w-auto", className)} />;
+  return <Image src={LOGO_SRC} alt="Ginnara Cleaning Service London" width={1561} height={684} priority={priority} className={cn("h-12 w-auto", className)} />;
 }
 
 export function Logo({ className, imgClassName, href = "/" }: { className?: string; imgClassName?: string; light?: boolean; href?: string }) {

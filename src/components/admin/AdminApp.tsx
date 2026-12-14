@@ -306,8 +306,8 @@ export function AdminApp() {
       subtitle={SECTION_DESCRIPTIONS[active]}
       brand={
         <Link href="/admin#dashboard" onClick={() => setTab("dashboard")} className="flex items-center gap-3">
-          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white p-1">
-            <LogoMark className="h-11 w-auto" />
+          <span className="grid h-14 shrink-0 place-items-center rounded-2xl bg-white px-2">
+            <LogoMark className="h-10 w-auto" />
           </span>
           <span className="min-w-0">
             <span className="block font-display text-[17px] leading-tight font-extrabold text-white">Ginnara Admin</span>

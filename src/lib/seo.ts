@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/site";
 export const BUSINESS = {
   name: DEFAULT_SETTINGS.businessName, // "Ginnara Cleaning Service"
   url: SITE_URL,
-  logo: `${SITE_URL}/ginnara-logo.webp`,
+  logo: `${SITE_URL}/ginnara-services-logo.webp`,
   phone: DEFAULT_SETTINGS.supportPhone,
   email: DEFAULT_SETTINGS.supportEmail,
   area: "London",

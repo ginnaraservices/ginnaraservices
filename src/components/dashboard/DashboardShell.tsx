@@ -39,7 +39,7 @@ export function DashboardShell<K extends string>({ nav, active, onChange, title,
   const sidebar = (
     <div className={cn("flex h-full flex-col", dark ? "bg-ink text-white" : "bg-white")}>
       <div className={cn("flex items-center justify-between px-6", brand ? "py-4" : "h-20")}>
-        {brand ?? <Logo light={dark} href="/" imgClassName="h-14 lg:h-14" />}
+        {brand ?? <Logo light={dark} href="/" className={dark ? "rounded-2xl bg-white px-2 py-1" : undefined} imgClassName="h-12 lg:h-12" />}
         <button className="grid size-10 place-items-center rounded-full bg-white/10 lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)}>
           <X className="size-5" />
         </button>

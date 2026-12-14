@@ -28,7 +28,6 @@ export const metadata: Metadata = {
     default: "Ginnara Cleaning Service London — home & office cleaning",
     template: "%s | Ginnara Cleaning",
   },
-  icons: { icon: "/ginnara-logo.webp", apple: "/ginnara-logo.webp" },
   description: "Book trusted home and office cleaners in London online. Regular cleaning from £17.50/hr, deep cleaning, Airbnb, move-in/move-out and event cleaning.",
 };
 
