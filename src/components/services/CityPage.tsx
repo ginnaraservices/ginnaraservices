@@ -14,6 +14,7 @@ import { useActiveServices, useCities, useStore } from "@/hooks/useStore";
 import { bookingHref, serviceHref } from "@/lib/routes";
 import { isQuoteOnly, priceLabel, quoteMessage, whatsappHref } from "@/lib/services";
 import { cn } from "@/lib/utils";
+import { ProPhoto } from "@/components/common/ProPhoto";
 
 export function CityPage({ city }: { city: City }) {
   const cities = useCities();
@@ -178,7 +179,7 @@ function OpenCityPage({ city }: { city: City }) {
               {pros.map((p) => (
                 <div key={p.id} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-soft">
                   <span className="relative size-14 overflow-hidden rounded-full">
-                    <Photo src={p.avatar} alt={p.name} fill sizes="56px" />
+                    <ProPhoto pro={p} alt={p.name} sizes="56px" />
                   </span>
                   <div>
                     <p className="font-bold">

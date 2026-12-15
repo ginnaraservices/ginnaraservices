@@ -45,11 +45,11 @@ export function ChipMulti({ options, value, onChange }: { options: { value: stri
   );
 }
 
-export function AvatarUpload({ value, onChange, required, error: missing }: { value: string; onChange: (v: string) => void; required?: boolean; error?: string }) {
+export function AvatarUpload({ value, onChange, required, error: missing, hint }: { value: string; onChange: (v: string) => void; required?: boolean; error?: string; hint?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   return (
-    <FieldWrap label={required ? "Profile photo *" : "Profile photo"} hint={`JPG or PNG, max 1MB. ${required ? "Required: a" : "A"} clear, friendly photo of your face helps customers choose you.`} error={error || missing}>
+    <FieldWrap label={required ? "Profile photo *" : "Profile photo"} hint={hint ?? `JPG or PNG, max 1MB. ${required ? "Required: a" : "A"} clear, friendly photo of your face helps customers choose you.`} error={error || missing}>
       <div className="flex items-center gap-4">
         <button type="button" onClick={() => input.current?.click()} className={cn("relative grid size-24 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-dashed bg-cream-2 text-muted hover:border-ink", missing && !value ? "border-danger" : "border-line")} aria-label="Upload profile photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}

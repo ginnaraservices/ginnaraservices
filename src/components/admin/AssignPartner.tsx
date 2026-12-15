@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { Booking, Pro } from "@/types";
 import { Button, LinkButton } from "@/components/common/Button";
 import { useToast } from "@/components/common/Toast";
-import { Badge, Photo } from "@/components/common/ui";
+import { Badge } from "@/components/common/ui";
 import { BookingHistory } from "@/components/booking/BookingHistory";
 import { useStore } from "@/hooks/useStore";
 import { assignPartnerAction, unassignPartnerAction } from "@/lib/actions/admin";
@@ -15,6 +15,7 @@ import { seriesLabel } from "@/lib/series";
 import { whatsappHref } from "@/lib/services";
 import { upsertLocal } from "@/lib/storage";
 import { addDays, cn, formatDate, formatDateTime, fromISODate, toISODate } from "@/lib/utils";
+import { ProPhoto } from "@/components/common/ProPhoto";
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -152,7 +153,7 @@ export function AssignPartner({ booking }: { booking: Booking }) {
                       className={cn("flex min-w-0 flex-1 items-start gap-3 text-left", blocked && "cursor-not-allowed")}
                     >
                       <span className={cn("relative size-10 shrink-0 overflow-hidden rounded-full", blocked && "opacity-50 grayscale")}>
-                        <Photo src={pro.avatar} alt="" fill sizes="40px" />
+                        <ProPhoto pro={pro} sizes="40px" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2 font-semibold">

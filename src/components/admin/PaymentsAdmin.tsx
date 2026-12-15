@@ -8,7 +8,7 @@ import { Modal } from "@/components/common/Modal";
 import type { Booking, PaymentStatus } from "@/types";
 import { Button } from "@/components/common/Button";
 import { useToast } from "@/components/common/Toast";
-import { Badge, DemoNote, Photo, PillTabs } from "@/components/common/ui";
+import { Badge, DemoNote, PillTabs } from "@/components/common/ui";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Panel, StatCard } from "@/components/dashboard/DashboardShell";
 import { useStore } from "@/hooks/useStore";
@@ -17,6 +17,7 @@ import { PRO_SHARE } from "@/lib/pros";
 import { stripeKey } from "@/lib/stripe-client";
 import { patch } from "@/lib/storage";
 import { formatDate, formatDateTime, gbp2, toISODate } from "@/lib/utils";
+import { ProPhoto } from "@/components/common/ProPhoto";
 
 const pence = (p: number) => gbp2(p / 100);
 const TONE: Record<PaymentStatus, "success" | "warning" | "danger" | "neutral"> = { paid: "success", authorised: "warning", processing: "warning", failed: "danger", requires_action: "danger", expired: "neutral", partially_refunded: "danger", refunded: "danger", voided: "neutral" };
@@ -391,7 +392,7 @@ function Payouts() {
             render: (r) => (
               <span className="flex items-center gap-3">
                 <span className="relative size-9 shrink-0 overflow-hidden rounded-full">
-                  <Photo src={r.pro.avatar} alt="" fill sizes="36px" />
+                  <ProPhoto pro={r.pro} sizes="36px" className="text-xs" />
                 </span>
                 <span className="font-semibold">{r.pro.name}</span>
               </span>

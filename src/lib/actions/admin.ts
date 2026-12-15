@@ -18,7 +18,6 @@ import { PARTNER_PANEL } from "@/lib/features";
 import { z } from "zod";
 import type { Coupon, Customer, Pro } from "@/types";
 import { createLogin, deletePerson, sendInvite, tableOf, type PersonKind } from "@/lib/people-server";
-import { AVATARS } from "@/data/images";
 import { cancelOne, cancelPlan, cancelUnpaid, chargeDue, completeFinished, listRefunds, notifyAdmins, previewOne, previewPlan, setRefundStatus, type Actor, type Preview } from "@/lib/cancellation-server";
 import { createBookingFor, rescheduleFor } from "@/lib/booking-server";
 import type { BookingDraft } from "@/lib/bookings";
@@ -463,6 +462,8 @@ const newPro = z.object({
   experience: z.string().max(60),
   qualifications: z.string().max(1000),
   bio: z.string().max(1000),
+  // A real photo of the cleaner is required: no stock placeholder
+  avatar: z.string().max(1_500_000).regex(/^data:image\/(png|jpeg|webp);base64,/, "Please upload a photo of the cleaner."),
 });
 
 /** Create the login and profile together, then email a link to set their own password */
@@ -504,7 +505,6 @@ export async function adminAddProAction(input: z.input<typeof newPro>) {
     postcode: v.postcode.toUpperCase(),
     availability: ["Mon", "Tue", "Wed", "Thu", "Fri"],
     blockedDates: [],
-    avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
     rating: 0,
     jobs: 0,
     status: "approved",

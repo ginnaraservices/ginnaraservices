@@ -10,10 +10,10 @@ import { Button } from "@/components/common/Button";
 import { Input, Select, Textarea } from "@/components/common/Field";
 import { ConfirmDialog, Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
-import { Badge, Photo, PillTabs, Stars, StatusBadge } from "@/components/common/ui";
+import { Badge, PillTabs, Stars, StatusBadge } from "@/components/common/ui";
 import { DataTable, IconButton } from "@/components/dashboard/DataTable";
 import { Panel } from "@/components/dashboard/DashboardShell";
-import { EXPERIENCE } from "@/components/pro/ProForms";
+import { AvatarUpload, EXPERIENCE } from "@/components/pro/ProForms";
 import { useStore } from "@/hooks/useStore";
 import { logActivity } from "@/lib/admin";
 import { PRO_SHARE } from "@/lib/pros";
@@ -22,6 +22,7 @@ import { adminAddProAction, adminDeletePersonAction } from "@/lib/actions/admin"
 import { patch, removeWhere, upsertLocal } from "@/lib/storage";
 import { emailField, nameField, phoneField, postcodeField } from "@/lib/validation";
 import { cn, formatDate, formatDateTime, gbp2, toISODate } from "@/lib/utils";
+import { hasOwnPhoto, ProPhoto } from "@/components/common/ProPhoto";
 
 const proSchema = z.object({ name: nameField, email: emailField, phone: phoneField, postcode: postcodeField, experience: z.string().min(1, "Select experience"), qualifications: z.string().min(3, "Required"), bio: z.string().min(10, "At least 10 characters") });
 type ProForm = z.infer<typeof proSchema>;
@@ -65,7 +66,7 @@ export function ProsAdmin() {
             render: (p) => (
               <button onClick={() => setViewingId(p.id)} className="flex items-center gap-3 text-left">
                 <span className="relative size-9 shrink-0 overflow-hidden rounded-full">
-                  <Photo src={p.avatar} alt="" fill sizes="36px" />
+                  <ProPhoto pro={p} sizes="36px" className="text-xs" />
                 </span>
                 <span>
                   <span className="block font-semibold hover:underline">{p.name}</span>
@@ -155,8 +156,8 @@ function ProDetail({ pro, owed, onClose, onStatus }: { pro: Pro; owed: number; o
     >
       <div className="space-y-6">
         <div className="flex items-center gap-4">
-          <span className="relative size-20 overflow-hidden rounded-full">
-            <Photo src={pro.avatar} alt="" fill sizes="80px" />
+          <span className="relative size-20 shrink-0 overflow-hidden rounded-full">
+            <ProPhoto pro={pro} sizes="80px" className="text-2xl" />
           </span>
           <div>
             <p className="text-xl font-extrabold">{pro.name}</p>
@@ -168,6 +169,19 @@ function ProDetail({ pro, owed, onClose, onStatus }: { pro: Pro; owed: number; o
               {pro.rating > 0 && <Stars value={pro.rating} size={14} />}
             </div>
           </div>
+        </div>
+        <div className={cn("rounded-2xl border p-4", hasOwnPhoto(pro.avatar) ? "border-line" : "border-danger bg-danger/5")}>
+          {!hasOwnPhoto(pro.avatar) && <p className="mb-3 text-sm font-semibold text-danger">This cleaner has no photo yet. Customers see their initials until you add one.</p>}
+          <AvatarUpload
+            hint="JPG or PNG, max 1MB. Saved as soon as you choose it."
+            value={hasOwnPhoto(pro.avatar) ? pro.avatar : ""}
+            onChange={(v) => {
+              if (!v) return;
+              patch("pros", (p) => p.id === pro.id, { avatar: v });
+              logActivity("Cleaners", "Changed cleaner photo", pro.name);
+              success("Photo saved", `${pro.name}'s new photo is live.`);
+            }}
+          />
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
@@ -276,9 +290,12 @@ function ProModal({ onClose }: { onClose: () => void }) {
   const services = useStore("services");
   const { success, error, info } = useToast();
   const [svc, setSvc] = useState<string[]>([services[0]?.id ?? ""]);
+  const [avatar, setAvatar] = useState("");
+  const [avatarErr, setAvatarErr] = useState("");
   const { register, handleSubmit, formState } = useForm<ProForm>({ resolver: zodResolver(proSchema), defaultValues: { experience: "1-2 years" } });
-  const save = handleSubmit(async (v) => {
-    const res = await adminAddProAction({ ...v, services: svc });
+  const submit = handleSubmit(async (v) => {
+    if (!avatar) return setAvatarErr("Please upload a photo of the cleaner.");
+    const res = await adminAddProAction({ ...v, services: svc, avatar });
     if (!res.ok) return error("Couldn't add this cleaner", res.error);
     upsertLocal("pros", res.row);
     if (!PARTNER_PANEL) success("Cleaner added", "They can now be assigned to bookings.");
@@ -286,9 +303,26 @@ function ProModal({ onClose }: { onClose: () => void }) {
     else info("Cleaner added, but the email wasn't sent", "Ask them to use Reset password on the login page.");
     onClose();
   });
+  // Check the photo first so it's flagged together with any other missing fields
+  const save = (e?: React.BaseSyntheticEvent) => {
+    if (!avatar) setAvatarErr("Please upload a photo of the cleaner.");
+    return submit(e);
+  };
   return (
     <Modal open onClose={onClose} title="Add cleaner" size="lg" footer={<Button onClick={save} loading={formState.isSubmitting}>Add cleaner</Button>}>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={save} noValidate>
+        <div className="sm:col-span-2">
+          <AvatarUpload
+            required
+            hint="JPG or PNG, max 1MB. Required: a clear photo of the cleaner's face. Customers see it on their booking."
+            value={avatar}
+            error={avatarErr}
+            onChange={(v) => {
+              setAvatar(v);
+              if (v) setAvatarErr("");
+            }}
+          />
+        </div>
         <Input label="Full name" error={formState.errors.name?.message} {...register("name")} />
         <Input label="Email" type="email" error={formState.errors.email?.message} {...register("email")} />
         <Input label="Phone" error={formState.errors.phone?.message} {...register("phone")} />

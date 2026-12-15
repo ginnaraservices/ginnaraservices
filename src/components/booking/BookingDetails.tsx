@@ -9,6 +9,7 @@ import { useStore } from "@/hooks/useStore";
 import { endTime } from "@/lib/policy";
 import { seriesLabel } from "@/lib/series";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { ProPhoto } from "@/components/common/ProPhoto";
 
 export function BookingDetails({ booking, compact }: { booking: Booking; compact?: boolean }) {
   const services = useStore("services");
@@ -128,7 +129,7 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
           {pro ? (
             <div className="flex items-center gap-3">
               <span className="relative size-12 overflow-hidden rounded-full">
-                <Photo src={pro.avatar} alt={pro.name} fill sizes="48px" />
+                <ProPhoto pro={pro} alt={pro.name} sizes="48px" />
               </span>
               <div>
                 <p className="font-semibold">{pro.name}</p>

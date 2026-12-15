@@ -12,7 +12,7 @@ import { Button, LinkButton } from "@/components/common/Button";
 import { FieldWrap, Input, Select, Textarea } from "@/components/common/Field";
 import { Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
-import { DemoNote, EmptyState, Photo, PillTabs, Spinner, Stars, StatusBadge } from "@/components/common/ui";
+import { DemoNote, EmptyState, PillTabs, Spinner, Stars, StatusBadge } from "@/components/common/ui";
 import { BookingDetails } from "@/components/booking/BookingDetails";
 import { Calendar } from "@/components/booking/Calendar";
 import { BarChart, ProgressBar } from "@/components/dashboard/Charts";
@@ -25,6 +25,7 @@ import { hoursUntil } from "@/lib/bookings";
 import { patch } from "@/lib/storage";
 import { addDays, cn, formatDate, gbp, gbp2, hash, sleep, toISODate } from "@/lib/utils";
 import { nameField, phoneField, postcodeField } from "@/lib/validation";
+import { ProPhoto } from "@/components/common/ProPhoto";
 
 type Tab = "overview" | "schedule" | "availability" | "earnings" | "reviews" | "profile";
 
@@ -63,7 +64,7 @@ export function ProDashboard() {
         email: pro.email,
         avatar: (
           <span className="relative size-10 shrink-0 overflow-hidden rounded-full">
-            <Photo src={pro.avatar} alt="" fill sizes="40px" />
+            <ProPhoto pro={pro} sizes="40px" />
           </span>
         ),
       }}

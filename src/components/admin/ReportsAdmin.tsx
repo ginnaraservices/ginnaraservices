@@ -3,13 +3,14 @@
 import { CalendarCheck, Download, PoundSterling, Receipt, Repeat, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
-import { DemoNote, PillTabs, Photo } from "@/components/common/ui";
+import { DemoNote, PillTabs } from "@/components/common/ui";
 import { BarChart, ProgressBar } from "@/components/dashboard/Charts";
 import { Panel, StatCard } from "@/components/dashboard/DashboardShell";
 import { useStore } from "@/hooks/useStore";
 import { downloadCsv, logActivity } from "@/lib/admin";
 import { PRO_SHARE } from "@/lib/pros";
 import { addDays, fromISODate, gbp, gbp2, toISODate } from "@/lib/utils";
+import { ProPhoto } from "@/components/common/ProPhoto";
 
 type Range = "30" | "90" | "365" | "all";
 
@@ -134,7 +135,7 @@ export function ReportsAdmin() {
                 <li key={p.id} className="flex items-center gap-3 py-3 text-sm">
                   <span className="w-5 font-display text-lg font-extrabold text-muted">{i + 1}</span>
                   <span className="relative size-9 shrink-0 overflow-hidden rounded-full">
-                    <Photo src={p.avatar} alt="" fill sizes="36px" />
+                    <ProPhoto pro={p} sizes="36px" className="text-xs" />
                   </span>
                   <span className="flex-1 font-semibold">{p.name}</span>
                   <span className="text-ink-soft">
