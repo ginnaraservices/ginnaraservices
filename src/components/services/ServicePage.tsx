@@ -17,6 +17,7 @@ import { bookingHref } from "@/lib/routes";
 import { isQuoteOnly, priceLabel } from "@/lib/services";
 import { QuoteActions } from "@/components/common/WhatsApp";
 import { cn, gbp2, gbp } from "@/lib/utils";
+import { isShownReview } from "@/lib/reviews";
 
 export function Breadcrumbs({ items, light }: { items: { href?: string; label: string }[]; light?: boolean }) {
   return (
@@ -168,8 +169,8 @@ function PricingTable({ service }: { service: Service }) {
 export function ServiceBody({ service }: { service: Service }) {
   const reviews = useStore("reviews");
   const services = useStore("services");
-  const related = reviews.filter((r) => r.published && r.service === service.name);
-  const shown = (related.length >= 3 ? related : [...related, ...reviews.filter((r) => r.published && r.service !== service.name)]).slice(0, 3);
+  const related = reviews.filter((r) => isShownReview(r) && r.service === service.name);
+  const shown = (related.length >= 3 ? related : [...related, ...reviews.filter((r) => isShownReview(r) && r.service !== service.name)]).slice(0, 3);
 
   const storedFaqs = useStore("faqs");
   const packages = useStore("packages").filter((p) => p.active && p.serviceId === service.id);

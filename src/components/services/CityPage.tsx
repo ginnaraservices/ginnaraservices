@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowRight, BadgeCheck, Clock, MapPin, Star, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, Clock, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import type { City } from "@/types";
 import { LinkButton } from "@/components/common/Button";
-import { Accordion, Photo, SectionHeading, Stars } from "@/components/common/ui";
+import { Accordion, Photo, SectionHeading } from "@/components/common/ui";
 import { PostcodeSearch } from "./PostcodeSearch";
 import { ReviewCarousel } from "@/components/common/ReviewCarousel";
 import { Breadcrumbs } from "./ServicePage";
@@ -14,7 +14,7 @@ import { useActiveServices, useCities, useStore } from "@/hooks/useStore";
 import { bookingHref, serviceHref } from "@/lib/routes";
 import { isQuoteOnly, priceLabel, quoteMessage, whatsappHref } from "@/lib/services";
 import { cn } from "@/lib/utils";
-import { ProPhoto } from "@/components/common/ProPhoto";
+import { isShownReview } from "@/lib/reviews";
 
 export function CityPage({ city }: { city: City }) {
   const cities = useCities();
@@ -85,10 +85,7 @@ function OpenCityPage({ city }: { city: City }) {
   const highlight = useSyncExternalStore(noChanges, () => new URLSearchParams(window.location.search).get("service") ?? "", () => "");
   const services = useActiveServices().filter((s) => s.kind !== "trade");
   const settings = useStore("settings");
-  const reviews = useStore("reviews").filter((r) => r.published);
-  const pros = useStore("pros")
-    .filter((p) => p.status === "approved")
-    .slice(0, 4);
+  const reviews = useStore("reviews").filter(isShownReview);
   const local = reviews.filter((r) => r.city === city.name);
   const shown = [...local, ...reviews.filter((r) => r.city !== city.name)].slice(0, 3);
   const highlighted = services.find((s) => s.slug === highlight);
@@ -112,12 +109,6 @@ function OpenCityPage({ city }: { city: City }) {
           <h1 className="mt-6 max-w-3xl text-[2.1rem] leading-[1.05] font-extrabold text-balance text-white sm:text-6xl">{highlighted ? `${highlighted.name} in ${city.name}` : `Domestic cleaners in ${city.name}`}</h1>
           <p className="mt-4 max-w-xl text-lg text-white/90">{city.intro}</p>
           <div className="mt-6 flex flex-wrap gap-3 text-sm font-semibold text-white">
-            <span className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 backdrop-blur">
-              <Users className="size-4 text-sun" /> {city.pros.toLocaleString()} local pros
-            </span>
-            <span className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 backdrop-blur">
-              <Star className="size-4 fill-sun text-sun" /> {city.avgRating}/5 average
-            </span>
             <span className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 backdrop-blur">from £{city.hourlyFrom.toFixed(2)}/hr</span>
           </div>
           <PostcodeSearch defaultService={highlight} className="mt-8 max-w-3xl" />
@@ -174,25 +165,7 @@ function OpenCityPage({ city }: { city: City }) {
                 </span>
               ))}
             </div>
-            <h3 className="mt-10 mb-4 text-2xl font-extrabold">Top-rated local pros</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {pros.map((p) => (
-                <div key={p.id} className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-soft">
-                  <span className="relative size-14 overflow-hidden rounded-full">
-                    <ProPhoto pro={p} alt={p.name} sizes="56px" />
-                  </span>
-                  <div>
-                    <p className="font-bold">
-                      {p.name.split(" ")[0]} {p.name.split(" ")[1]?.[0]}.
-                    </p>
-                    <p className="flex items-center gap-1 text-xs text-muted">
-                      <Stars value={p.rating} size={12} /> {p.rating.toFixed(2)} · {p.jobs} cleans
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-muted">Example profiles. Our team assigns your cleaner after you book.</p>
+            <p className="mt-6 text-ink-soft">Our team assigns a vetted local cleaner to your booking and lets you know who is coming.</p>
           </div>
           <div>
             <SectionHeading title={`${city.name} FAQs`} className="!mb-6" />
@@ -201,12 +174,14 @@ function OpenCityPage({ city }: { city: City }) {
         </div>
       </section>
 
-      <section className="py-16 lg:py-20">
-        <div className="container-site">
-          <SectionHeading title={`Reviews from ${city.name} homes`} />
-          <ReviewCarousel reviews={shown} gridClassName="md:grid-cols-3" />
-        </div>
-      </section>
+      {shown.length > 0 && (
+        <section className="py-16 lg:py-20">
+          <div className="container-site">
+            <SectionHeading title={`Reviews from ${city.name} homes`} />
+            <ReviewCarousel reviews={shown} gridClassName="md:grid-cols-3" />
+          </div>
+        </section>
+      )}
 
       <div className="bg-cream-2">
         <HowItWorks id="steps" />

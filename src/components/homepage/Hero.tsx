@@ -1,6 +1,6 @@
 "use client";
 
-import { isExampleReview } from "@/lib/reviews";
+import { isShownReview } from "@/lib/reviews";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -54,9 +54,11 @@ export function Hero() {
 }
 
 export function ReviewStrip() {
-  const reviews = useStore("reviews").filter((r) => r.published && r.rating >= 4);
+  const reviews = useStore("reviews").filter((r) => isShownReview(r) && r.rating >= 4);
   const scroller = useRef<HTMLDivElement>(null);
   const scroll = (dir: number) => scroller.current?.scrollBy({ left: dir * 340, behavior: "smooth" });
+  // Hidden until real customer reviews are published in Admin
+  if (!reviews.length) return null;
 
   return (
     <section className="border-b border-line py-10">
@@ -65,7 +67,7 @@ export function ReviewStrip() {
           <span className="font-display text-3xl font-extrabold">Excellent</span>
           <TrustStars size={30} />
           <span className="text-sm text-ink-soft">
-            <span className="font-semibold text-ink underline">{reviews.some(isExampleReview) ? "Example reviews" : `Based on ${reviews.length} reviews`}</span>
+            <span className="font-semibold text-ink underline">{`Based on ${reviews.length} ${reviews.length === 1 ? "review" : "reviews"}`}</span>
           </span>
         </Link>
         <div className="flex min-w-0 flex-1 items-center gap-3">

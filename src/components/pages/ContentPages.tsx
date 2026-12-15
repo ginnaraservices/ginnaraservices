@@ -1,6 +1,6 @@
 "use client";
 
-import { isExampleReview } from "@/lib/reviews";
+import { isShownReview } from "@/lib/reviews";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Honeypot } from "@/components/common/Honeypot";
 import { sendContactAction } from "@/lib/actions/public";
@@ -17,7 +17,7 @@ import { ReviewCard } from "@/components/services/Cards";
 import { BookingDetails } from "@/components/booking/BookingDetails";
 import { CtaBand, HowItWorks, TrustSection, WhyUs } from "@/components/sections/InfoSections";
 import { PageHero } from "./PageHero";
-import { IMG, AVATARS } from "@/data/images";
+import { IMG } from "@/data/images";
 import { useStore } from "@/hooks/useStore";
 import { findBooking } from "@/lib/bookings";
 import { contactSchema, type ContactValues } from "@/lib/validation";
@@ -32,12 +32,6 @@ export function AboutPage() {
     { icon: Leaf, title: "Lighter footprint", text: "Local pros, short journeys and eco-friendly products on request." },
     { icon: Users, title: "Fair work", text: "Pros keep 80% of every booking, set their own hours and get paid weekly." },
   ];
-  const stats = [
-    ["100k+", "homes cleaned"],
-    ["3,100+", "vetted pros"],
-    ["4.9/5", "average rating"],
-    ["8", "UK cities"],
-  ];
   return (
     <>
       <PageHero crumb="About us" eyebrow="Our story" title="Giving people back the time to live" intro="Ginnara started with a simple idea: booking a great cleaner should be as easy as ordering a taxi, and the people doing the work deserve to be treated brilliantly." />
@@ -50,18 +44,7 @@ export function AboutPage() {
             <h2 className="text-4xl font-extrabold text-ink">Less scrubbing, more living</h2>
             <p>Founded in London, Ginnara now connects busy London households with trusted, independent cleaning professionals — with more cities coming soon.</p>
             <p>We handle the bits nobody enjoys — vetting, insurance, scheduling and payments — so customers get reliable, high-quality cleaning and pros get flexible, fairly paid work.</p>
-            <p className="text-sm text-muted">The figures on this page are examples.</p>
           </Reveal>
-        </div>
-      </section>
-      <section className="bg-ink py-16 text-white">
-        <div className="container-site grid grid-cols-2 gap-8 text-center md:grid-cols-4">
-          {stats.map(([n, l]) => (
-            <div key={l}>
-              <p className="font-display text-5xl font-extrabold text-sun">{n}</p>
-              <p className="mt-1 text-white/70">{l}</p>
-            </div>
-          ))}
         </div>
       </section>
       <section className="py-16 lg:py-24">
@@ -80,30 +63,7 @@ export function AboutPage() {
           </div>
         </div>
       </section>
-      <section className="bg-cream py-16 lg:py-24">
-        <div className="container-site">
-          <SectionHeading title="The team behind Ginnara" intro="A small, cleaning-obsessed team in London (example profiles)." />
-          <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
-            {[
-              ["Maya Collins", "Co-founder & CEO"],
-              ["Theo Grant", "Co-founder & CTO"],
-              ["Ama Boateng", "Head of Pro Success"],
-              ["Leo Fischer", "Customer Experience"],
-            ].map(([n, r], i) => (
-              <div key={n} className="overflow-hidden rounded-3xl bg-white shadow-soft">
-                <div className="relative aspect-square">
-                  <Photo src={AVATARS[[5, 6, 2, 1][i]]} alt="" fill sizes="300px" />
-                </div>
-                <div className="p-4">
-                  <p className="font-extrabold">{n}</p>
-                  <p className="text-sm text-muted">{r}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-      <CtaBand title="Join 100,000 happier homes" />
+      <CtaBand title="Ready for a cleaner home?" />
     </>
   );
 }
@@ -166,7 +126,7 @@ export function FaqPage() {
 
 /* ---------------- Reviews ---------------- */
 export function ReviewsPage() {
-  const reviews = useStore("reviews").filter((r) => r.published);
+  const reviews = useStore("reviews").filter(isShownReview);
   const [rating, setRating] = useState<"all" | "5" | "4" | "3">("all");
   const [service, setService] = useState("All services");
   const [sort, setSort] = useState("recent");
@@ -180,13 +140,13 @@ export function ReviewsPage() {
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, c: reviews.filter((r) => r.rating === n).length }));
   return (
     <>
-      <PageHero crumb="Reviews" title="Loved by homes across London" intro="These are example reviews. Real customer reviews will appear here.">
-        <div className="mt-8 flex flex-wrap items-center gap-8">
+      <PageHero crumb="Reviews" title="Loved by homes across London" intro={reviews.length ? "What Ginnara customers in London say about their cleans." : "Reviews from our customers will appear here after their first cleans."}>
+        {reviews.length > 0 && <div className="mt-8 flex flex-wrap items-center gap-8">
           <div>
             <p className="font-display text-6xl font-extrabold">{avg.toFixed(1)}</p>
             <Stars value={avg} size={22} />
             <p className="mt-1 text-sm text-ink-soft">
-              {reviews.length} {reviews.some(isExampleReview) ? "example reviews" : "reviews"}
+              {reviews.length} {reviews.length === 1 ? "review" : "reviews"}
             </p>
           </div>
           <div className="w-full max-w-xs space-y-1.5">
@@ -200,11 +160,11 @@ export function ReviewsPage() {
               </button>
             ))}
           </div>
-        </div>
+        </div>}
       </PageHero>
       <section className="py-12 lg:py-16">
         <div className="container-site">
-          <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          {reviews.length > 0 && <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <PillTabs
               value={rating}
               onChange={setRating}
@@ -227,8 +187,10 @@ export function ReviewsPage() {
                 <option value="lowest">Lowest rated</option>
               </select>
             </div>
-          </div>
-          {list.length ? (
+          </div>}
+          {!reviews.length ? (
+            <EmptyState title="No reviews yet" description="Our first customers' reviews will appear here." action={<LinkButton href="/booking">Book a clean</LinkButton>} />
+          ) : list.length ? (
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {list.slice(0, count).map((r) => (
                 <ReviewCard key={r.id} review={r} />

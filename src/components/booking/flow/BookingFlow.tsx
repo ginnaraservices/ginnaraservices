@@ -2,8 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { checkCoverageAction } from "@/lib/actions/postcode";
-import { isCovered } from "@/lib/validation";
-import { ArrowRight, Ban, ChevronLeft, ClipboardCheck, CreditCard, Headset, HeartHandshake, Loader2, MapPin, PawPrint, RefreshCw, Shirt, SprayCan, Sparkles } from "lucide-react";
+import { ArrowRight, Ban, ChevronLeft, ClipboardCheck, CreditCard, Headset, HeartHandshake, Loader2, PawPrint, RefreshCw, Shirt, SprayCan, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -26,7 +25,7 @@ import { useBookableServices, useCurrentCustomer, useStore } from "@/hooks/useSt
 import { calculatePrice, defaultOptions, frequencyDiscountPct, rateFor, recommendedHours } from "@/lib/pricing";
 import { priceLabel as servicePriceLabel } from "@/lib/services";
 import { clearDraft, createBooking, emptyDraft, formatHours, loadDraft, saveDraft, type BookingDraft } from "@/lib/bookings";
-import { DEMO_ADDRESSES, formatFull, parseAddress } from "@/lib/address";
+import { formatFull, parseAddress } from "@/lib/address";
 import { extraById } from "@/lib/extras";
 import { POLICY } from "@/lib/policy";
 import { IMG } from "@/data/images";
@@ -761,9 +760,6 @@ export function BookingFlow() {
 /* ---------------- Sub-components ---------------- */
 function AddressStep({ value, onChange, previous, error, onSubmit, onPickPrevious, checking }: { value: string; onChange: (v: string) => void; previous: string[]; error: string; onSubmit: () => void; onPickPrevious: (v: string) => void; checking?: boolean }) {
   const areas = useStore("locations").filter((l) => l.active).map((l) => l.name);
-  const [focused, setFocused] = useState(false);
-  const q = value.trim().toLowerCase();
-  const suggestions = q.length >= 2 ? DEMO_ADDRESSES.filter((a) => isCovered(a.match(/[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}/)?.[0] ?? "") && q.split(/[\s,]+/).filter(Boolean).every((tok) => a.toLowerCase().includes(tok))).slice(0, 5) : [];
   return (
     <>
       <StepTitle
@@ -788,25 +784,11 @@ function AddressStep({ value, onChange, previous, error, onSubmit, onPickPreviou
             <input
               value={value}
               onChange={(e) => onChange(e.target.value)}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setTimeout(() => setFocused(false), 150)}
               placeholder="221b, Baker Street, London, NW1 6XE"
               autoComplete="street-address"
               className="w-full bg-transparent text-[17px] placeholder:text-muted/60 focus:outline-none"
             />
           </label>
-          {focused && suggestions.length > 0 && (
-            <ul className="absolute inset-x-0 top-[calc(100%+8px)] z-20 overflow-hidden rounded-2xl border border-line bg-white p-1.5 shadow-lift">
-              {suggestions.map((s) => (
-                <li key={s}>
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(`${s}, United Kingdom`); setFocused(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-cream">
-                    <MapPin className="size-4 shrink-0 text-brand" /> <span className="text-[15px]">{s}</span>
-                  </button>
-                </li>
-              ))}
-              <li className="px-3 py-1.5 text-[11px] text-muted">Example addresses</li>
-            </ul>
-          )}
         </div>
         {error && <p role="alert" className="mt-3 text-[15px] font-medium text-danger">{error}</p>}
         {previous.length > 0 && (
