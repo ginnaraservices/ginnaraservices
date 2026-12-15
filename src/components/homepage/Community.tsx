@@ -7,13 +7,10 @@ import { Photo, Reveal } from "@/components/common/ui";
 import { IMG, AVATARS } from "@/data/images";
 import { useStore } from "@/hooks/useStore";
 import { ReviewCarousel } from "@/components/common/ReviewCarousel";
-import { isShownReview } from "@/lib/reviews";
 
 export function Testimonials() {
-  const reviews = useStore("reviews").filter(isShownReview);
+  const reviews = useStore("reviews").filter((r) => r.published);
   const [count, setCount] = useState(6);
-  // Hidden until real customer reviews are published in Admin
-  if (!reviews.length) return null;
   return (
     <section className="py-20 lg:py-28">
       <div className="container-site">
