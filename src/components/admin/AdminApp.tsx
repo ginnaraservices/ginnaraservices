@@ -305,13 +305,15 @@ export function AdminApp() {
       title=""
       subtitle={SECTION_DESCRIPTIONS[active]}
       brand={
-        <Link href="/admin#dashboard" onClick={() => setTab("dashboard")} className="flex items-center gap-3">
-          <span className="grid h-14 shrink-0 place-items-center rounded-2xl bg-white px-2">
-            <LogoMark className="h-10 w-auto" />
+        // The logo is wide, so it gets the full sidebar width with the "Admin panel" label underneath
+        <Link href="/admin#dashboard" onClick={() => setTab("dashboard")} aria-label="Ginnara admin — dashboard" className="block min-w-0 flex-1">
+          <span className="flex h-16 items-center justify-center rounded-2xl bg-white px-3">
+            <LogoMark className="h-12 w-auto max-w-full" />
           </span>
-          <span className="min-w-0">
-            <span className="block font-display text-[17px] leading-tight font-extrabold text-white">Ginnara Admin</span>
-            <span className="block text-xs text-white/60">Manage your business</span>
+          <span className="mt-2.5 flex items-center justify-center gap-2 text-[11px] font-bold tracking-[0.18em] text-white/60 uppercase">
+            <span className="h-px w-5 bg-white/20" />
+            Admin panel
+            <span className="h-px w-5 bg-white/20" />
           </span>
         </Link>
       }
