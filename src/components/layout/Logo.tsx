@@ -11,10 +11,11 @@ export function LogoMark({ className, priority, onDark }: { className?: string; 
   return <Image src={onDark ? LOGO_LIGHT_SRC : LOGO_SRC} alt="Ginnara Cleaning Service London" width={1561} height={684} priority={priority} className={cn("h-12 w-auto", className)} />;
 }
 
-export function Logo({ className, imgClassName, href = "/" }: { className?: string; imgClassName?: string; light?: boolean; href?: string }) {
+/** `light`: on a dark background, use the white-lettering logo */
+export function Logo({ className, imgClassName, light, href = "/" }: { className?: string; imgClassName?: string; light?: boolean; href?: string }) {
   return (
     <Link href={href} aria-label="Ginnara Cleaning Service — home" className={cn("inline-flex shrink-0 items-center", className)}>
-      <LogoMark priority className={cn("h-14 w-auto lg:h-[68px]", imgClassName)} />
+      <LogoMark priority onDark={light} className={cn("h-14 w-auto lg:h-[68px]", imgClassName)} />
     </Link>
   );
 }
