@@ -62,6 +62,12 @@ export const emailRescheduled = (b: Booking, from: { date: string; time: string 
     if (outcome === "removed") await toAdmin((br) => T.adminNeedsPartner(b, why || "Previous cleaner not free at the new time", br));
   });
 
+export const emailHoursChanged = (b: Booking, fromHours: number, fromTotal: number, outcome: "retained" | "removed" | "none", visits: number, money?: { extraPence: number; refundPence: number }) =>
+  later(async () => {
+    await toCustomer((br) => T.hoursChanged(b, fromHours, fromTotal, outcome, br, visits, money));
+    if (outcome === "removed") await toAdmin((br) => T.adminNeedsPartner(b, "Previous cleaner not free for the new length", br));
+  });
+
 /** One cancelled booking (one-off, or one cleaning of a plan — the plan continues) */
 export const emailCancelled = (b: Booking) =>
   later(async () => {

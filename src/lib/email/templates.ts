@@ -2,6 +2,7 @@ import "server-only";
 import type { Booking, BookingSeries, Coupon, Pro } from "@/types";
 import { FREQ_NAME } from "@/lib/series";
 import { formatDate } from "@/lib/utils";
+import { collectedPence } from "@/lib/policy";
 import type { Email } from "./send";
 
 /* ---------------- building blocks ---------------- */
@@ -22,6 +23,8 @@ export const esc = (s: unknown) =>
     .replace(/"/g, "&quot;");
 const money = (pounds: number) => `£${pounds.toFixed(2)}`;
 const pence = (p: number) => money(p / 100);
+/** Paid for this booking (incl. extra hours), before any cancellation refund */
+const paidPence = (b: Booking) => collectedPence(b) + (b.refundedParts ?? []).filter((p) => p.key.startsWith("refund-")).reduce((n, p) => n + p.amountPence, 0);
 const longDate = (iso: string) => formatDate(iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const first = (name: string) => (name || "there").trim().split(/\s+/)[0];
 const endTime = (b: Pick<Booking, "time" | "options">) => {
@@ -161,6 +164,37 @@ export function rescheduled(b: Booking, from: { date: string; time: string }, ou
   };
 }
 
+/** The booking's length (and so its price) was changed */
+export function hoursChanged(b: Booking, fromHours: number, fromTotal: number, outcome: "retained" | "removed" | "none", brand: Brand, visits = 1, paid?: { extraPence: number; refundPence: number }): Email {
+  const cleaner = outcome === "retained" ? "Your cleaner is free for the longer time and stays the same." : outcome === "removed" ? "Your previous cleaner isn't free for the new length, so we're assigning another vetted cleaner — we'll email you when they're confirmed." : "";
+  const money2 = (n: number) => money(n);
+  const pay = paid?.extraPence ? `We've charged ${pence(paid.extraPence)} for the extra time to your card. You only pay the difference — your earlier payment still counts.` : paid?.refundPence ? `We've refunded ${pence(paid.refundPence)} to your card for the shorter time. Refunds usually show on your statement within 5–10 working days.` : b.billing === "stripe" && b.paymentStatus !== "paid" ? "Nothing has been charged yet: the new price is taken from your card 24 hours before the cleaning." : "";
+  return {
+    key: `hours:${b.ref}:${b.hoursChangedAt ?? b.options.hours}`,
+    kind: "hours_changed",
+    to: b.customer.email,
+    bookingRef: b.ref,
+    subject: `Booking updated — now ${b.options.hours} hours`,
+    html: layout(
+      brand,
+      "Booking updated",
+      h1("Your booking length has changed") +
+        table([
+          ["Was", `<span style="text-decoration:line-through;color:${SOFT};font-weight:400;">${esc(String(fromHours))} hours · ${esc(money2(fromTotal))}</span>`],
+          ["Now", `${esc(String(b.options.hours))} hours · ${esc(money2(b.pricing.total))}`],
+        ]) +
+        (visits > 1 ? note(`This and your ${visits - 1} later cleaning(s) are now ${b.options.hours} hours each.`) : "") +
+        (pay ? p(esc(pay)) : "") +
+        (cleaner ? p(esc(cleaner)) : "") +
+        table(bookingRows(b)) +
+        button(bookingUrl(brand.site, b.ref), "View my booking") +
+        POLICY_HTML,
+      `Now ${b.options.hours} hours, ${money2(b.pricing.total)}.`,
+    ),
+    text: textOf([`Your booking ${b.ref} is now ${b.options.hours} hours (was ${fromHours}). New price: ${money2(b.pricing.total)} (was ${money2(fromTotal)}).`, visits > 1 && `${visits - 1} later cleaning(s) changed too.`, pay, cleaner, "", bookingText(b)]),
+  };
+}
+
 /** The 3 subjects from the policy brief, plus "No Charge" for early, uncharged cancellations */
 export function cancellationSubject(b: Booking) {
   const r = b.refund;
@@ -172,7 +206,7 @@ export function cancellationSubject(b: Booking) {
 export function cancelled(b: Booking, brand: Brand, planContinues?: { next?: Booking }): Email {
   const r = b.refund;
   const c = b.cancellation;
-  const paid = b.payment?.amountPence && b.paymentStatus !== "voided" ? pence(b.payment.amountPence) : "Not charged";
+  const paid = b.payment?.amountPence && b.paymentStatus !== "voided" ? pence(paidPence(b)) : "Not charged";
   const rows: [string, string][] = [
     ["Service", esc(b.serviceName)],
     ["Was scheduled", `${esc(longDate(b.date))} at ${esc(b.time)}`],
@@ -227,7 +261,7 @@ export function planCancelled(series: BookingSeries, visits: Booking[], brand: B
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
     .map(
       (b) =>
-        `<tr><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;">${esc(formatDate(b.date, { weekday: "short", day: "numeric", month: "short" }))} ${esc(b.time)}</td><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;">${b.payment?.amountPence && b.paymentStatus !== "voided" ? `Paid ${pence(b.payment.amountPence)}` : "Not charged"}</td><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;text-align:right;">${pence(b.refund?.amountPence ?? 0)}</td><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;text-align:right;">${pence(b.refund?.feePence ?? 0)}</td></tr>`,
+        `<tr><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;">${esc(formatDate(b.date, { weekday: "short", day: "numeric", month: "short" }))} ${esc(b.time)}</td><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;">${b.payment?.amountPence && b.paymentStatus !== "voided" ? `Paid ${pence(paidPence(b))}` : "Not charged"}</td><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;text-align:right;">${pence(b.refund?.amountPence ?? 0)}</td><td style="padding:8px 10px;border-top:1px solid ${LINE};font-size:13px;text-align:right;">${pence(b.refund?.feePence ?? 0)}</td></tr>`,
     )
     .join("");
   return {

@@ -6,7 +6,7 @@ import { Photo, StatusBadge } from "@/components/common/ui";
 import { PriceLines, freqLabel } from "./PriceSummary";
 import { extraById } from "@/lib/extras";
 import { useStore } from "@/hooks/useStore";
-import { endTime } from "@/lib/policy";
+import { collectedPence, endTime } from "@/lib/policy";
 import { seriesLabel } from "@/lib/series";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { ProPhoto } from "@/components/common/ProPhoto";
@@ -201,7 +201,7 @@ function CancellationInfo({ booking: b }: { booking: Booking }) {
     ["Was scheduled", `${formatDate(b.date)} at ${b.time}`],
     ["Notice given", c.hoursBefore >= 1 ? `${Math.floor(c.hoursBefore)} hours before` : `${Math.max(0, Math.round(c.hoursBefore * 60))} minutes before`],
     ["Booking amount", `£${b.pricing.total.toFixed(2)}`],
-    ["Payment", PAY_TEXT[b.paymentStatus ?? "authorised"] + (b.payment?.amountPence ? ` (${p(b.payment.amountPence)} collected)` : "")],
+    ["Payment", PAY_TEXT[b.paymentStatus ?? "authorised"] + (b.payment?.amountPence ? ` (${p(collectedPence(b))} collected${b.extraPayments?.length ? `, incl. ${p(b.extraPayments.reduce((n, x) => n + x.amountPence, 0))} for extra hours` : ""})` : "")],
     ["Refund", `${r?.pct ?? b.refundPct ?? 0}% · ${p(r?.amountPence)}`],
     ["Cancellation fee", `${p(r?.feePence)}${c.feeUncollected ? " (not collected)" : ""}`],
     ["Refund status", REFUND_TEXT[r?.status ?? "not_applicable"]],

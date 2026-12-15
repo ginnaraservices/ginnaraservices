@@ -9,7 +9,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Address, Booking } from "@/types";
 import { Button, LinkButton } from "@/components/common/Button";
-import { Input, Textarea, Toggle } from "@/components/common/Field";
+import { Input, Select, Textarea, Toggle } from "@/components/common/Field";
 import { PasswordInput } from "@/components/common/PasswordInput";
 import { ConfirmDialog, Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
@@ -17,12 +17,12 @@ import { Badge, EmptyState, PillTabs, Spinner, StatusBadge } from "@/components/
 import { BookingDetails } from "@/components/booking/BookingDetails";
 import { BookingHistory } from "@/components/booking/BookingHistory";
 import { CancelModal, cancelSummary, PlanCancelModal, RegularPlans } from "./Cancellation";
-import { topUpMySeriesAction } from "@/lib/actions/bookings";
+import { changeHoursAction, finishHoursAction, quoteHoursAction, topUpMySeriesAction } from "@/lib/actions/bookings";
 import { FREQ_NAME, seriesLabel } from "@/lib/series";
 import { londonTime } from "@/lib/policy";
 import { BookingCalendar, TimeGrid } from "@/components/booking/flow/ui";
 import { StatCard, Panel } from "./DashboardShell";
-import { amountDue, PaymentCardPanel, PaymentDue, PaymentHistory, PaymentLine } from "@/components/payments/Card";
+import { amountDue, PaymentCardPanel, PaymentDue, PaymentHistory, PaymentLine, payWithSavedCard } from "@/components/payments/Card";
 import { useCurrentCustomer, useHydrated, useStore } from "@/hooks/useStore";
 import { logoutCustomer, updatePassword, verifyPassword } from "@/lib/auth";
 import { deleteMyAccountAction } from "@/lib/actions/auth";
@@ -388,6 +388,28 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const allowed = canReschedule(booking);
+  // Hours: customers can keep or ADD hours (never fewer). A paid booking pays only the extra time.
+  const service = useStore("services").find((s) => s.id === booking.serviceId);
+  const canAddHours = !!service && !service.packages?.length && booking.options.hours < 12;
+  const [hours, setHours] = useState(booking.options.hours);
+  const [quote, setQuote] = useState<{ newTotal: number; payNowPence: number; paid: boolean; futureTotal?: number } | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const moreHours = hours !== booking.options.hours;
+  const hourChoices: number[] = [];
+  for (let h = booking.options.hours; h <= 12; h += 0.5) hourChoices.push(h);
+  const hrs = (h: number) => `${h} ${h === 1 ? "hour" : "hours"}`;
+  const askPrice = async (h: number, sc: "one" | "future") => {
+    setQuote(null);
+    setError("");
+    if (h === booking.options.hours) return;
+    setQuoting(true);
+    const q = await quoteHoursAction(booking.ref, h, repeat ? sc : "one").catch(() => ({ ok: false as const, error: "Please check your connection and try again." }));
+    setQuoting(false);
+    if (!q.ok) return setError(q.error);
+    setQuote(q);
+  };
+  // Picking the booking's own date and time again is not a move (just adding hours)
+  const moving = !!date && !!time && (date !== booking.date || time !== booking.time);
   const deadline = new Date(londonTime(booking.date, booking.time).getTime() - POLICY.rescheduleHours * 3600_000);
   const deadlineText = deadline.toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const phone = settings.whatsappNumber ?? settings.supportPhone;
@@ -419,12 +441,41 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
 
   const confirm = async () => {
     setSaving(true);
-    const r = await rescheduleBooking(booking.ref, date, time, reason, repeat ? scope : "one");
-    setSaving(false);
-    if (!r.ok) {
-      setReview(false);
-      return setError(r.error);
+    const sc = repeat ? scope : "one";
+    let moved: Awaited<ReturnType<typeof rescheduleBooking>> | null = null;
+    if (moving) {
+      moved = await rescheduleBooking(booking.ref, date, time, reason, sc);
+      if (!moved.ok) {
+        setSaving(false);
+        setReview(false);
+        return setError(moved.error);
+      }
     }
+    if (moreHours) {
+      let h = await changeHoursAction(booking.ref, hours, sc).catch(() => ({ ok: false as const, error: "Please check your connection and try again." }));
+      if (h.ok && "confirm" in h) {
+        // The bank wants the customer to approve the extra-time payment
+        try {
+          const id = await payWithSavedCard(h.clientSecret);
+          h = await finishHoursAction(booking.ref, id);
+        } catch (e) {
+          h = { ok: false as const, error: e instanceof Error ? e.message : "Your payment didn't go through." };
+        }
+      }
+      if (!h.ok) {
+        setSaving(false);
+        setReview(false);
+        return setError(moved ? `Your booking was moved, but the hours weren't changed: ${h.error}` : h.error);
+      }
+      if ("bookings" in h) h.bookings.forEach((b) => upsertLocal("bookings", b));
+      success(moving ? "Booking rescheduled and updated" : `Booking now ${hrs(hours)}`, h.extraPence ? `You paid ${gbp2(h.extraPence / 100)} for the extra time.` : `New price ${gbp2(h.booking.pricing.total)}.`);
+      if (h.partner === "removed") info("Finding your cleaner", "Your previous cleaner isn't free for the longer time. We'll assign another vetted cleaner and you'll see them here.");
+      setSaving(false);
+      return onClose();
+    }
+    setSaving(false);
+    const r = moved!;
+    if (!r.ok) return;
     success(repeat && scope === "future" ? "Repeat booking moved" : "Booking rescheduled", repeat && scope === "future" ? `${r.moved} visits now on ${weekday(date)}s at ${time}, starting ${formatDate(date)}.` : `${formatDate(date)} at ${time}`);
     if (r.partner === "retained") info("Same cleaner", repeat && scope === "future" ? "Your cleaner is free at the new times and stays the same." : "Your cleaner is free at the new time and stays the same.");
     else if (r.partner === "removed") info("Finding your cleaner", "Your previous cleaner isn't free at the new time. We'll assign another vetted cleaner and you'll see them here.");
@@ -435,7 +486,7 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
     <Modal
       open
       onClose={onClose}
-      title={review ? "Confirm new time" : "Reschedule booking"}
+      title={review ? "Confirm changes" : "Reschedule booking"}
       description={`Currently ${formatDate(booking.date)} at ${booking.time} · ${booking.ref}`}
       size="lg"
       footer={
@@ -445,7 +496,7 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
               Back
             </Button>
             <Button loading={saving} onClick={confirm}>
-              Confirm reschedule
+              {quote && quote.payNowPence > 0 ? `Pay ${gbp2(quote.payNowPence / 100)} and confirm` : "Confirm changes"}
             </Button>
           </>
         ) : (
@@ -453,7 +504,7 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
             <Button variant="ghost" onClick={onClose}>
               Keep current time
             </Button>
-            <Button disabled={!date || !time} onClick={() => setReview(true)}>
+            <Button disabled={!(moving || (moreHours && quote)) || quoting} onClick={() => setReview(true)}>
               Review change
             </Button>
           </>
@@ -472,15 +523,20 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
             </div>
             <div className="rounded-2xl bg-brand/10 px-4 py-3 ring-2 ring-brand">
               <p className="text-xs font-bold text-brand uppercase">New</p>
-              <p className="mt-1 font-semibold">{repeat && scope === "future" ? `${freq === "weekly" ? "Every" : freq === "every 2 weeks" ? "Every other" : "Every 4th"} ${weekday(date)} from ${formatDate(date, { day: "numeric", month: "long" })}` : long(date)}</p>
+              <p className="mt-1 font-semibold">{!moving ? long(booking.date) : repeat && scope === "future" ? `${freq === "weekly" ? "Every" : freq === "every 2 weeks" ? "Every other" : "Every 4th"} ${weekday(date)} from ${formatDate(date, { day: "numeric", month: "long" })}` : long(date)}</p>
               <p>
-                {time} · {booking.options.hours}h
+                {moving ? time : booking.time} · <span className={cn(moreHours && "font-bold text-brand")}>{hours}h</span>
               </p>
             </div>
           </div>
           <ul className="space-y-1.5 text-sm text-ink-soft">
             <li className="flex gap-2">
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" /> Same service, address and price ({gbp2(booking.pricing.total)}).
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+              {moreHours && quote
+                ? quote.payNowPence > 0
+                  ? `New price ${gbp2(quote.newTotal)}. You've already paid ${gbp2(booking.pricing.total)}, so you only pay ${gbp2(quote.payNowPence / 100)} for the extra time now, with your saved card${booking.card ? ` (${booking.card})` : ""}.`
+                  : `New price ${gbp2(quote.newTotal)} (was ${gbp2(booking.pricing.total)}). Nothing is charged now — it's taken from your card 24 hours before the cleaning, as usual.`
+                : `Same service, address and price (${gbp2(booking.pricing.total)}).`}
             </li>
             <li className="flex gap-2">
               <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
@@ -489,7 +545,8 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
             {repeat && (
               <li className="flex gap-2">
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-                {scope === "future" ? `This visit and all later visits move; your ${freq} cleaning continues from the new day and time.` : `Only this visit moves; your other ${freq} visits stay as they are.`}
+                {scope === "future" ? `This visit and all later visits ${moving ? "move" : "change"}; your ${freq} cleaning continues ${moving ? "from the new day and time" : `at ${hrs(hours)}`}.` : `Only this visit ${moving ? "moves" : "changes"}; your other ${freq} visits stay as they are.`}
+                {scope === "future" && moreHours && quote?.futureTotal !== undefined && ` Later visits will be ${gbp2(quote.futureTotal)} each.`}
               </li>
             )}
           </ul>
@@ -498,21 +555,45 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
       ) : (
         <>
           <p className="mb-5 rounded-2xl bg-cream-2 px-4 py-3 text-sm text-ink-soft">
-            Free to reschedule until <strong className="text-ink">{deadlineText}</strong> ({POLICY.rescheduleHours} hours before your current start). Pick any time at least {POLICY.minNoticeHours} hours from now. Your price stays the same.
+            Free to reschedule until <strong className="text-ink">{deadlineText}</strong> ({POLICY.rescheduleHours} hours before your current start). Pick any time at least {POLICY.minNoticeHours} hours from now. Moving is free; if you add hours, you only pay for the extra time.
           </p>
           {repeat && (
             <>
               <p className="mb-3 font-extrabold">What do you want to move?</p>
               <ScopeChoice
                 value={scope}
-                onChange={setScope}
+                onChange={(v) => { setScope(v); askPrice(hours, v); }}
                 one={{ title: "Only this visit", text: `Move just ${formatDate(booking.date, { weekday: "short", day: "numeric", month: "short" })}. Your other visits stay the same.` }}
                 future={{ title: "This and all future visits", text: `Change the day or time of your ${freq} cleaning from this visit onwards.` }}
               />
               <div className="mb-6" />
             </>
           )}
-          <p className="mb-3 font-extrabold">{repeat ? (scope === "future" ? "1. Choose the new first date" : "1. Choose a new date for this visit") : "1. Choose a new date"}</p>
+          {canAddHours && (
+            <div className="mb-6">
+              <p className="mb-3 font-extrabold">Need more time?</p>
+              <Select
+                name="reschedule-hours"
+                aria-label="Hours"
+                value={String(hours)}
+                options={hourChoices.map((h) => ({ value: String(h), label: h === booking.options.hours ? `Keep ${hrs(h)}` : `${hrs(h)} (+${h - booking.options.hours}h)` }))}
+                onChange={(e) => {
+                  const h = Number(e.target.value);
+                  setHours(h);
+                  askPrice(h, scope);
+                }}
+              />
+              {quoting && <p className="mt-2 text-sm text-muted">Working out the price…</p>}
+              {moreHours && quote && (
+                <p className="mt-2 rounded-2xl bg-brand/5 px-4 py-3 text-sm">
+                  New price <strong>{gbp2(quote.newTotal)}</strong> <span className="text-ink-soft">(was {gbp2(booking.pricing.total)})</span>
+                  {quote.payNowPence > 0 ? <> · you pay only <strong>{gbp2(quote.payNowPence / 100)}</strong> for the extra time.</> : <> · charged 24 hours before, as usual.</>}
+                </p>
+              )}
+              <p className="mt-2 text-xs text-muted">To shorten a booking, please contact us.</p>
+            </div>
+          )}
+          <p className="mb-3 font-extrabold">{repeat ? (scope === "future" ? "1. Choose the new first date" : "1. Choose a new date for this visit") : "1. Choose a new date"}{canAddHours && <span className="font-normal text-muted"> — or keep the same date and just add hours</span>}</p>
           <BookingCalendar value={date} onChange={(d) => { setDate(d); setTime(""); setError(""); }} />
           {date && (
             <>

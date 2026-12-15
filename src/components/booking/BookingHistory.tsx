@@ -36,7 +36,12 @@ export function BookingHistory({ bookingRef, version, pros, audience = "customer
           const Icon = e.kind === "rescheduled" ? CalendarClock : e.kind === "cancelled" ? CalendarX : e.kind === "charged" || e.kind === "refund_updated" ? PoundSterling : e.kind === "unassigned" ? UserMinus : UserCheck;
           let title = "";
           let detail = "";
-          if (e.kind === "rescheduled") {
+          const hrs = e.kind === "rescheduled" && (e.details as { change?: string } | undefined)?.change === "hours" ? (e.details as { hours_from: number; hours_to: number; old_total: number; new_total: number }) : null;
+          if (hrs) {
+            title = audience === "admin" ? `Hours changed by ${e.actorName ?? "customer"}` : e.actorRole && e.actorRole !== "customer" ? "Hours changed by Ginnara" : "You changed the hours";
+            detail = `${hrs.hours_from}h → ${hrs.hours_to}h · £${Number(hrs.old_total).toFixed(2)} → £${Number(hrs.new_total).toFixed(2)}`;
+            if (e.partnerOutcome === "removed") detail += audience === "admin" ? ` · ${name(e.prevProId)} released` : " · we're finding a cleaner for the new length";
+          } else if (e.kind === "rescheduled") {
             title = audience === "admin" ? `Rescheduled by ${e.actorName ?? "customer"}` : e.actorRole && e.actorRole !== "customer" ? "Rescheduled by Ginnara" : "You rescheduled";
             if (audience === "admin") {
               detail = e.partnerOutcome === "retained" ? `${name(e.prevProId)} kept — free at the new time` : e.partnerOutcome === "removed" ? `${name(e.prevProId)} released — booking sent to “Needs a cleaner”` : "No cleaner was assigned yet";
@@ -63,7 +68,7 @@ export function BookingHistory({ bookingRef, version, pros, audience = "customer
               </span>
               <span className="min-w-0">
                 <span className="block font-semibold">{title}</span>
-                {e.kind === "rescheduled" && (
+                {e.kind === "rescheduled" && !hrs && (
                   <span className="flex flex-wrap items-center gap-1 text-ink-soft">
                     <span className="line-through decoration-muted">{when(e.prevDate, e.prevTime)}</span>
                     <ArrowRight className="size-3.5" />

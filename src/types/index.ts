@@ -160,6 +160,13 @@ export interface Booking {
   series?: { id: string; index: number; frequency: Frequency };
   /** How many times the customer has moved this booking, and their last reason */
   rescheduleCount?: number;
+  /** Length changed after booking (Change hours) */
+  hoursChangedAt?: string;
+  hoursChangedFrom?: number;
+  /** Extra card payments on top of `payment` — e.g. the customer added hours and paid only the extra time */
+  extraPayments?: { intentId: string; amountPence: number; chargedAt: string; note?: string }[];
+  /** Money given back from this booking's card payments, per payment (hours reduced, cancellation refund) */
+  refundedParts?: { key: string; intentId: string; amountPence: number; refundId: string; at: string }[];
   lastRescheduleReason?: string;
   /** Customer confirmed they'll provide a vacuum cleaner and mop */
   equipmentConfirmed?: boolean;

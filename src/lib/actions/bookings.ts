@@ -11,6 +11,7 @@ import { cancelOne, cancelPlan, cancelUnpaid, chargeDue, completeFinished, notif
 import { emailBookingCreated, emailCancelled, emailPlanCancelled } from "@/lib/email/notify";
 import { FREQ_NAME } from "@/lib/series";
 import { topUpAll } from "@/lib/series-server";
+import { finishTopUp, quoteHours, startCustomerHours, type HoursChanged, type HoursQuote, type HoursStart } from "@/lib/hours-server";
 
 type Fail = { ok: false; error: string };
 const fail = (error: string): Fail => ({ ok: false, error });
@@ -169,6 +170,50 @@ export async function rescheduleBookingAction(ref: string, date: string, time: s
     if ((b.status === "pending" || b.status === "confirmed") && !canReschedule(b)) return fail(`Bookings can only be rescheduled more than ${POLICY.rescheduleHours} hours before the start time. Please contact support.`);
     if (!slotBookable(date, time)) return fail(`The new time must be at least ${POLICY.minNoticeHours} hours from now and within the next ${BOOKING_WINDOW_DAYS} days.`);
     return await rescheduleFor(row, date, time, reason, scope, { id: user.id, role: "customer", name: b.customer.name });
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+  }
+}
+
+/** Customer adds hours to a booking (never fewer), more than 24 hours before it starts. */
+async function customerRow(ref: string) {
+  const user = await currentUser();
+  if (!user) return fail("Please sign in again.");
+  const row = await readBooking(ref);
+  if (!row) return fail("Booking not found.");
+  const b = row.booking;
+  if (b.customerId !== user.id) return fail(OTHER_ACCOUNT);
+  if ((b.status === "pending" || b.status === "confirmed") && !canReschedule(b)) return fail(`Hours can only be changed online more than ${POLICY.rescheduleHours} hours before the start time. Please contact us.`);
+  return { ok: true as const, row, actor: { id: user.id, role: "customer", name: b.customer.name, staff: false } };
+}
+
+export async function quoteHoursAction(ref: string, hours: number, scope: "one" | "future" = "one"): Promise<HoursQuote | Fail> {
+  try {
+    const c = await customerRow(ref);
+    if (!c.ok) return c;
+    return await quoteHours(c.row, Number(hours), scope, c.actor);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+  }
+}
+
+/** Add hours. A paid booking pays only the extra time now; `confirm` means the bank wants the customer to approve it in the browser. */
+export async function changeHoursAction(ref: string, hours: number, scope: "one" | "future" = "one"): Promise<HoursStart | Fail> {
+  try {
+    const c = await customerRow(ref);
+    if (!c.ok) return c;
+    return await startCustomerHours(c.row, Number(hours), scope, c.actor);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+  }
+}
+
+/** After the customer approved the extra-time payment with their bank */
+export async function finishHoursAction(ref: string, intentId: string): Promise<HoursChanged | Fail> {
+  try {
+    const user = await currentUser();
+    if (!user) return fail("Please sign in again.");
+    return await finishTopUp(ref, user.id, intentId);
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Something went wrong. Please try again.");
   }

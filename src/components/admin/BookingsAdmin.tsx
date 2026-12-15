@@ -19,6 +19,7 @@ import { AssignPartner } from "./AssignPartner";
 import { BookingPayment } from "./BookingPayment";
 import { AdminCancelModal } from "./CancellationsAdmin";
 import { MoveBooking } from "./MoveBooking";
+import { ChangeHours } from "@/components/booking/ChangeHours";
 import { NewBooking } from "./NewBooking";
 import { endTime, isUrgent, needsPartner, rescheduledNeedsPartner } from "@/lib/assign";
 import { isUpcoming, POLICY } from "@/lib/policy";
@@ -168,6 +169,7 @@ export function BookingsAdmin({ focus }: { focus?: BookingFocus }) {
   const [viewingRef, setViewingRef] = useState<string | null>(focus?.ref ?? null);
   const [creating, setCreating] = useState(!!focus?.create);
   const [moving, setMoving] = useState<Booking | null>(null);
+  const [resizing, setResizing] = useState<Booking | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
 
   const rows = bookings
@@ -334,7 +336,7 @@ export function BookingsAdmin({ focus }: { focus?: BookingFocus }) {
               <Button variant="ghost" className="text-danger" onClick={() => setCancelTarget(viewing)}>
                 {isUpcoming(viewing) ? "Cancel booking" : "Cancel and refund"}
               </Button>
-              {(viewing.status === "pending" || viewing.status === "confirmed") && <Button onClick={() => setMoving(viewing)}>Change date or time</Button>}
+              {(viewing.status === "pending" || viewing.status === "confirmed") && <><Button variant="outline" onClick={() => setResizing(viewing)}>Change hours</Button><Button onClick={() => setMoving(viewing)}>Change date or time</Button></>}
             </>
           )
         }
@@ -362,6 +364,7 @@ export function BookingsAdmin({ focus }: { focus?: BookingFocus }) {
         />
       )}
       {moving && <MoveBooking booking={moving} onClose={() => setMoving(null)} />}
+      {resizing && <ChangeHours admin booking={resizing} onClose={() => setResizing(null)} />}
       {cancelTarget && <AdminCancelModal booking={cancelTarget} onClose={() => setCancelTarget(null)} />}
     </Panel>
   );

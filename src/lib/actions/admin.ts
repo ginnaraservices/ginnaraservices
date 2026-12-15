@@ -24,6 +24,7 @@ import type { BookingDraft } from "@/lib/bookings";
 import { hoursUntil, isUnpaid, isUpcoming } from "@/lib/policy";
 import { readSeries, seriesVisits, topUpAll, updateActiveSeries } from "@/lib/series-server";
 import { chargeBooking, stripeRefund } from "@/lib/payments-server";
+import { changeHoursFor, quoteHours } from "@/lib/hours-server";
 
 type Result = { ok: true; booking: Booking; warnings: string[]; others?: Booking[]; skipped?: string[] } | { ok: false; error: string };
 
@@ -193,6 +194,29 @@ export async function adminRescheduleAction(ref: string, date: string, time: str
     if (!(hoursUntil({ date, time }) > 0)) return { ok: false as const, error: "Choose a time in the future." };
     const res = await rescheduleFor(row, date, time, reason, scope, { id: admin.id, role: admin.role, name: admin.name });
     if (res.ok) await record(admin, `Moved booking from ${row.booking.date} ${row.booking.time} to ${date} ${time}${res.moved > 1 ? ` (${res.moved} visits)` : ""}`, ref);
+    return res;
+  } catch (e) {
+    return { ok: false as const, error: e instanceof Error ? e.message : "Something went wrong." };
+  }
+}
+
+/** Staff change a booking's hours (more or fewer), any time before it starts */
+export async function adminQuoteHoursAction(ref: string, hours: number, scope: "one" | "future" = "one") {
+  const admin = await staff();
+  if (!admin) return { ok: false as const, error: "Only admins can change bookings." };
+  const row = await readBooking(ref);
+  if (!row) return { ok: false as const, error: "Booking not found." };
+  return quoteHours(row, Number(hours), scope, { id: admin.id, role: admin.role, name: admin.name, staff: true });
+}
+
+export async function adminChangeHoursAction(ref: string, hours: number, scope: "one" | "future" = "one") {
+  try {
+    const admin = await staff();
+    if (!admin) return { ok: false as const, error: "Only admins can change bookings." };
+    const row = await readBooking(ref);
+    if (!row) return { ok: false as const, error: "Booking not found." };
+    const res = await changeHoursFor(row, Number(hours), scope, { id: admin.id, role: admin.role, name: admin.name, staff: true });
+    if (res.ok) await record(admin, `Changed hours ${row.booking.options.hours}h → ${hours}h${res.changed > 1 ? ` (${res.changed} visits)` : ""}`, ref);
     return res;
   } catch (e) {
     return { ok: false as const, error: e instanceof Error ? e.message : "Something went wrong." };

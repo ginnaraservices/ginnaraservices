@@ -481,6 +481,61 @@ export async function stripeFee(ref: string) {
   return saved;
 }
 
+/* ---------------- Refunds across several payments ---------------- */
+
+/** The card payments of a booking that money can be given back from: newest first (extra payments, then the main one) */
+export function cardParts(b: Booking) {
+  const parts: { intentId: string; amountPence: number }[] = [];
+  if (b.payment?.provider === "stripe" && b.payment.intentId && b.paymentStatus !== "voided") parts.push({ intentId: b.payment.intentId, amountPence: b.payment.amountPence });
+  for (const x of b.extraPayments ?? []) parts.push({ intentId: x.intentId, amountPence: x.amountPence });
+  return parts.reverse();
+}
+
+/** Save one refund on the booking, so it's never given twice (other fields may change meanwhile) */
+async function recordRefundPart(ref: string, part: NonNullable<Booking["refundedParts"]>[number]) {
+  for (let i = 0; i < 6; i++) {
+    const row = await readBooking(ref);
+    if (!row) return;
+    if (row.booking.refundedParts?.some((p) => p.refundId === part.refundId)) return;
+    const next = { ...row.booking, refundedParts: [...(row.booking.refundedParts ?? []), part] };
+    const { data } = await db().from("bookings").update({ data: next }).eq("id", ref).eq("updated_at", row.updatedAt).select("id");
+    if (data?.length) return;
+  }
+  console.warn("[payments] couldn't record refund part", ref, part.refundId);
+}
+
+/**
+ * Give back `amountPence` of a booking's card payments, spread over its payments (newest first).
+ * `key` names this refund: running it again only refunds what is still missing for that key.
+ * Returns the Stripe refunds made, and whether any is still pending at the bank.
+ */
+export async function refundAcross(ref: string, amountPence: number, key: string, meta: Record<string, string> = {}, attempt = 0): Promise<{ ok: true; ids: string[]; pending: string[] } | { ok: false; error: string }> {
+  const ids: string[] = [];
+  const pending: string[] = [];
+  for (let guard = 0; guard < 10; guard++) {
+    const b = (await readBooking(ref))?.booking;
+    if (!b) return { ok: false, error: "Booking not found." };
+    const done = (b.refundedParts ?? []).filter((p) => p.key === key).reduce((n, p) => n + p.amountPence, 0);
+    const missing = amountPence - done;
+    if (missing <= 0) return { ok: true, ids, pending };
+    const back = (id: string) => (b.refundedParts ?? []).filter((p) => p.intentId === id).reduce((n, p) => n + p.amountPence, 0);
+    const part = cardParts(b).find((p) => p.amountPence - back(p.intentId) > 0);
+    if (!part) return { ok: false, error: `Only ${(done / 100).toFixed(2)} of ${(amountPence / 100).toFixed(2)} could be refunded: nothing else was paid by card.` };
+    const amount = Math.min(missing, part.amountPence - back(part.intentId));
+    try {
+      const re = await stripe().refunds.create({ payment_intent: part.intentId, amount, metadata: { booking_ref: ref, key, ...meta } }, { idempotencyKey: `${key}-${part.intentId}-${done}-${attempt}` });
+      if (re.status === "failed" || re.status === "canceled") throw new Error(`Refund ${re.status}${re.failure_reason ? `: ${re.failure_reason.replace(/_/g, " ")}` : ""}`);
+      await recordRefundPart(ref, { key, intentId: part.intentId, amountPence: amount, refundId: re.id, at: new Date().toISOString() });
+      await ledgerStatus(part.intentId, back(part.intentId) + amount >= part.amountPence ? "refunded" : "partially_refunded");
+      ids.push(re.id);
+      if (re.status !== "succeeded") pending.push(re.id);
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? clean(e.message) : "Stripe refused the refund" };
+    }
+  }
+  return { ok: false, error: "The refund couldn't be finished. Please check it in Stripe." };
+}
+
 type RefundRow = { id: string; booking_ref: string; amount_pence: number; original_pence: number; status: string; attempts: number; provider: string };
 
 async function settleRefund(id: string, status: "completed" | "failed", note: string) {
@@ -501,29 +556,25 @@ async function settleRefund(id: string, status: "completed" | "failed", note: st
 export async function stripeRefund(ref: string): Promise<"completed" | "pending" | "failed" | "skipped"> {
   const row = await readBooking(ref);
   const b = row?.booking;
-  const intent = b?.payment?.provider === "stripe" ? b.payment.intentId : undefined;
-  if (!b || !intent) return "skipped";
+  if (!b || !cardParts(b).length) return "skipped";
   const { data } = await db().from("refunds").select("id, booking_ref, amount_pence, original_pence, status, attempts, provider").eq("booking_ref", ref).maybeSingle();
   const r = data as RefundRow | null;
   if (!r || r.status === "completed" || r.amount_pence <= 0) return "skipped";
-  try {
-    const re = await stripe().refunds.create({ payment_intent: intent, amount: r.amount_pence, metadata: { refund_id: r.id, booking_ref: ref } }, { idempotencyKey: `refund-${r.id}-${r.attempts}` });
-    if (re.status === "succeeded") {
-      await settleRefund(r.id, "completed", re.id);
-      await ledgerStatus(intent, r.amount_pence >= r.original_pence ? "refunded" : "partially_refunded");
-      const after = (await readBooking(ref))?.booking ?? b;
-      emailRefundCompleted(after, r.id, r.amount_pence, re.id);
-      return "completed";
-    }
-    if (re.status === "failed" || re.status === "canceled") throw new Error(`Refund ${re.status}${re.failure_reason ? `: ${re.failure_reason.replace(/_/g, " ")}` : ""}`);
-    await db().from("refunds").update({ provider_refund_id: re.id, provider: "stripe" }).eq("id", r.id);
-    return "pending";
-  } catch (e) {
-    const reason = e instanceof Error ? clean(e.message) : "Stripe refused the refund";
-    await settleRefund(r.id, "failed", reason);
-    emailRefundFailed(b, r.id, r.amount_pence, reason, r.attempts);
+  const out = await refundAcross(ref, r.amount_pence, `refund-${r.id}`, { refund_id: r.id }, r.attempts);
+  if (!out.ok) {
+    await settleRefund(r.id, "failed", out.error);
+    emailRefundFailed(b, r.id, r.amount_pence, out.error, r.attempts);
     return "failed";
   }
+  if (out.pending.length) {
+    await db().from("refunds").update({ provider_refund_id: out.pending[0], provider: "stripe" }).eq("id", r.id);
+    return "pending";
+  }
+  const reference = out.ids.join(", ") || "refunded";
+  await settleRefund(r.id, "completed", reference);
+  const after = (await readBooking(ref))?.booking ?? b;
+  emailRefundCompleted(after, r.id, r.amount_pence, reference);
+  return "completed";
 }
 
 /**
@@ -562,7 +613,10 @@ export async function reconcile(ref: string): Promise<"paid" | "processing" | "u
 export async function handleStripeEvent(event: Stripe.Event) {
   switch (event.type) {
     case "payment_intent.succeeded":
-      await markPaid(event.data.object);
+      if (event.data.object.metadata?.kind === "hours_topup") {
+        const { applyTopUp } = await import("@/lib/hours-server");
+        await applyTopUp(event.data.object);
+      } else await markPaid(event.data.object);
       break;
     case "payment_intent.payment_failed":
     case "payment_intent.requires_action": {

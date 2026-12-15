@@ -3,6 +3,7 @@ export const EMAIL_KINDS = [
   { kind: "booking_received", audience: "customer", label: "Booking received", hint: "Right after a customer books" },
   { kind: "cleaner_confirmed", audience: "customer", label: "Cleaner confirmed", hint: "When you assign a cleaner" },
   { kind: "rescheduled", audience: "customer", label: "Booking rescheduled", hint: "When the customer moves a booking" },
+  { kind: "hours_changed", audience: "customer", label: "Hours changed", hint: "When a booking gets more (or fewer) hours, with the new price" },
   { kind: "cancelled", audience: "customer", label: "Booking cancelled", hint: "Full refund / partial refund / fee applied / no charge" },
   { kind: "plan_cancelled", audience: "customer", label: "Regular plan cancelled", hint: "With the refund breakdown per cleaning" },
   { kind: "refund_completed", audience: "customer", label: "Refund completed", hint: "When you mark a refund as refunded" },

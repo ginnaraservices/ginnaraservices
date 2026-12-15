@@ -107,13 +107,20 @@ export type Settlement = {
  * and a booking cancelled later was charged (refund 50% / 0%) — or, if the automatic charge hasn't run yet,
  * only the cancellation fee is charged.
  */
+/** Money actually collected for this booking: the main payment, plus extra payments (added hours), minus refunds already given */
+export function collectedPence(b: Booking) {
+  const extra = (b.extraPayments ?? []).reduce((n, p) => n + p.amountPence, 0);
+  const back = (b.refundedParts ?? []).reduce((n, p) => n + p.amountPence, 0);
+  return Math.max(0, (b.payment?.amountPence ?? 0) + extra - back);
+}
+
 export function settle(b: Booking, opts: { now?: number; fullRefund?: boolean } = {}): Settlement {
   const now = opts.now ?? Date.now();
   const hours = (londonTime(b.date, b.time).getTime() - now) / 3_600_000;
   const pct = opts.fullRefund ? 100 : refundPctFor(hours);
   const pricePence = toPence(b.pricing.total);
   const status = b.paymentStatus ?? "authorised";
-  const charged = status === "paid" ? Math.min(b.payment?.amountPence ?? pricePence, pricePence) : 0;
+  const charged = status === "paid" ? Math.min(b.payment ? collectedPence(b) : pricePence, pricePence) : 0;
   const base = { hours, pct, pricePence, chargedPence: charged, chargeNowPence: 0, feeUncollected: false };
 
   if (charged > 0) {
