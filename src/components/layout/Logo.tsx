@@ -4,9 +4,11 @@ import { cn } from "@/lib/utils";
 
 /** Official Ginnara Services logo (transparent WebP, 1561×684) */
 export const LOGO_SRC = "/ginnara-services-logo.webp";
+/** Same logo with white lettering, for dark backgrounds */
+export const LOGO_LIGHT_SRC = "/ginnara-services-logo-light.webp";
 
-export function LogoMark({ className, priority }: { className?: string; priority?: boolean }) {
-  return <Image src={LOGO_SRC} alt="Ginnara Cleaning Service London" width={1561} height={684} priority={priority} className={cn("h-12 w-auto", className)} />;
+export function LogoMark({ className, priority, onDark }: { className?: string; priority?: boolean; onDark?: boolean }) {
+  return <Image src={onDark ? LOGO_LIGHT_SRC : LOGO_SRC} alt="Ginnara Cleaning Service London" width={1561} height={684} priority={priority} className={cn("h-12 w-auto", className)} />;
 }
 
 export function Logo({ className, imgClassName, href = "/" }: { className?: string; imgClassName?: string; light?: boolean; href?: string }) {

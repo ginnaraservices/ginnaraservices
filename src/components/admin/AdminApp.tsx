@@ -307,8 +307,8 @@ export function AdminApp() {
       brand={
         // The logo is wide, so it gets the full sidebar width with the "Admin panel" label underneath
         <Link href="/admin#dashboard" onClick={() => setTab("dashboard")} aria-label="Ginnara admin — dashboard" className="block min-w-0 flex-1">
-          <span className="flex h-16 items-center justify-center rounded-2xl bg-white px-3">
-            <LogoMark className="h-12 w-auto max-w-full" />
+          <span className="flex items-center justify-center px-1">
+            <LogoMark onDark className="h-16 w-auto max-w-full" />
           </span>
           <span className="mt-2.5 flex items-center justify-center gap-2 text-[11px] font-bold tracking-[0.18em] text-white/60 uppercase">
             <span className="h-px w-5 bg-white/20" />
