@@ -11,14 +11,19 @@ export const EMAIL_KINDS = [
   { kind: "payment_cancelled", audience: "customer", label: "Cancelled — not paid", hint: "A visit still unpaid 4h before is cancelled (only that visit)" },
   { kind: "reminder", audience: "customer", label: "Reminder the day before", hint: "Includes the vacuum & mop reminder" },
   { kind: "offer", audience: "customer", label: "Offers to subscribers", hint: "A discount code you email from Prices → Discount codes — only to customers who ticked Offers and news" },
+  { kind: "pro_app_interview", audience: "pro", label: "Interview booked + reminder", hint: "When the applicant books their video interview, and a reminder the day before" },
+  { kind: "pro_app_info", audience: "pro", label: "More information needed", hint: "You asked the applicant for documents or details" },
+  { kind: "pro_app_approved", audience: "pro", label: "Application approved", hint: "You approved the applicant" },
+  { kind: "pro_app_rejected", audience: "pro", label: "Application rejected", hint: "You rejected the application" },
   { kind: "admin_new_booking", audience: "admin", label: "New booking", hint: "To the admin inbox" },
   { kind: "admin_needs_partner", audience: "admin", label: "Booking needs a cleaner", hint: "After a reschedule releases the cleaner" },
   { kind: "admin_pro_application", audience: "admin", label: "New cleaner application", hint: "To the admin inbox" },
+  { kind: "admin_interview", audience: "admin", label: "Cleaner interview booked", hint: "When an applicant books or moves their video interview" },
   { kind: "admin_contact", audience: "admin", label: "New contact message", hint: "To the admin inbox" },
   { kind: "admin_attention", audience: "admin", label: "Needs attention", hint: "Failed refunds, failed payments and plan problems" },
 ] as const;
 
-export type EmailKind = (typeof EMAIL_KINDS)[number]["kind"] | "password_reset" | "confirm_email" | "account_invite" | "test";
+export type EmailKind = (typeof EMAIL_KINDS)[number]["kind"] | "password_reset" | "confirm_email" | "applicant_code" | "account_invite" | "test";
 
 export type EmailLogEntry = {
   id: string;

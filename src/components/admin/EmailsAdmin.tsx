@@ -101,9 +101,9 @@ export function EmailsAdmin() {
         }
       >
         <div className="grid gap-6 lg:grid-cols-2">
-          {(["customer", "admin"] as const).map((aud) => (
+          {(["customer", "pro", "admin"] as const).map((aud) => (
             <div key={aud}>
-              <p className="mb-2 text-xs font-bold tracking-wide text-muted uppercase">{aud === "customer" ? "To customers" : "To the admin inbox"}</p>
+              <p className="mb-2 text-xs font-bold tracking-wide text-muted uppercase">{aud === "customer" ? "To customers" : aud === "pro" ? "To cleaner applicants" : "To the admin inbox"}</p>
               <ul className="divide-y divide-line rounded-2xl border border-line">
                 {EMAIL_KINDS.filter((k) => k.audience === aud).map((k) => {
                   const on = !data.disabled.includes(k.kind);

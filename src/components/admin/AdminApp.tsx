@@ -43,6 +43,7 @@ import { CancellationsAdmin } from "./CancellationsAdmin";
 import { PlansAdmin } from "./PlansAdmin";
 import { EmailsAdmin } from "./EmailsAdmin";
 import { useNotificationSound } from "./useNotificationSound";
+import { ApplicationsAdmin, ApplicationSetupAdmin } from "./ApplicationsAdmin";
 
 export type AdminTab = AdminSection;
 
@@ -54,6 +55,8 @@ const SECTION_DESCRIPTIONS: Record<AdminSection, string> = {
   plans: "Weekly and fortnightly cleaning plans",
   customers: "Customer accounts and history",
   pros: "Cleaners, approvals and payouts",
+  applications: "Become a Pro applications: documents, quiz and review",
+  appsetup: "Quiz questions, pass mark and required documents",
   services: "Services and categories shown on the website",
   locations: "Cities and postcode areas you cover",
   pricing: "Rates, extras, discounts and packages",
@@ -82,7 +85,7 @@ const MENU: { label: string; icon: NavItem<AdminSection>["icon"]; pages: { key: 
     ],
   },
   { label: "Customers", icon: Users, pages: [{ key: "customers", label: "Customers" }] },
-  { label: "Cleaners", icon: UserCog, pages: [{ key: "pros", label: "Cleaners" }] },
+  { label: "Cleaners", icon: UserCog, pages: [{ key: "pros", label: "Cleaners" }, { key: "applications", label: "Applications" }, { key: "appsetup", label: "Quiz & documents" }] },
   { label: "Enquiries", icon: Inbox, pages: [{ key: "enquiries", label: "Enquiries" }] },
   {
     label: "Payments",
@@ -345,6 +348,8 @@ export function AdminApp() {
       {active === "emails" && <EmailsAdmin />}
       {active === "customers" && <CustomersAdmin />}
       {active === "pros" && <ProsAdmin />}
+      {active === "applications" && <ApplicationsAdmin role={me.role} />}
+      {active === "appsetup" && <ApplicationSetupAdmin />}
       {active === "services" && <ServicesAdmin />}
       {active === "locations" && <LocationsAdmin />}
       {active === "pricing" && <PricingAdmin />}

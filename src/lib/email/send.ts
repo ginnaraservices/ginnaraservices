@@ -23,7 +23,7 @@ export const adminInbox = () => process.env.EMAIL_ADMIN || process.env.EMAIL_REP
 
 const SETTINGS_ID = "email_settings";
 /** Needed to sign in, so the admin can't switch these off */
-const ALWAYS_ON: EmailKind[] = ["password_reset", "confirm_email", "account_invite", "test"];
+const ALWAYS_ON: EmailKind[] = ["password_reset", "confirm_email", "applicant_code", "account_invite", "test"];
 
 /** Email types the admin switched off (password reset and tests can't be switched off) */
 export async function disabledKinds(): Promise<string[]> {

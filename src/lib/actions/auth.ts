@@ -1,13 +1,12 @@
 "use server";
 
-import { brand, emailProApplication, siteUrl } from "@/lib/email/notify";
+import { brand, siteUrl } from "@/lib/email/notify";
 import { sendEmail } from "@/lib/email/send";
 import { confirmEmail, passwordReset } from "@/lib/email/templates";
 import { deletePerson, hasProfile, unknownPassword } from "@/lib/people-server";
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { clientIp, HOUR, isBot, withinLimit } from "@/lib/spam";
-import type { AdminRole, AdminUser, Customer, Pro } from "@/types";
+import type { AdminRole, AdminUser, Customer } from "@/types";
 import { currentUser, supabaseAdmin, STAFF_ROLES } from "@/lib/supabase/server";
 import { uid } from "@/lib/utils";
 import { phoneField } from "@/lib/validation";
@@ -107,57 +106,7 @@ export async function deleteMyAccountAction(): Promise<Ok | Fail> {
 
 /* ---------------------------------------------------------------- cleaners */
 
-const proInput = z.object({
-  name: z.string().trim().min(2).max(80),
-  email,
-  phone: z.string().trim().min(6).max(30),
-  postcode: z.string().trim().min(5).max(10),
-  services: z.array(z.string()).min(1).max(20),
-  experience: z.string().max(60),
-  qualifications: z.string().max(1000),
-  availability: z.array(z.string()).max(7),
-  bio: z.string().max(1000),
-  avatar: z.string().max(1_500_000).optional(),
-  website: z.string().optional(), // honeypot
-});
-
-/** Cleaner application: a "pending" profile for the admin to review. No login (see PARTNER_PANEL). */
-export async function registerProAction(input: z.input<typeof proInput>): Promise<Ok | Fail> {
-  const parsed = proInput.safeParse(input);
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check your details.");
-  const v = parsed.data;
-  if (isBot(v.website)) return fail("We couldn't save your application. Please try again.");
-  if (!(await withinLimit(`apply:ip:${await clientIp()}`, 3, HOUR))) return fail("Too many applications from this connection. Please try again in an hour.");
-  const { data: existing } = await supabaseAdmin().from("pros").select("id").eq("data->>email", v.email).limit(1);
-  if (existing?.length) return fail("We already have an application from this email. We'll contact you if you're shortlisted.");
-  const id = randomUUID(); // a login with this same id can be added later
-  // A real photo is required: customers see it when choosing a cleaner
-  const avatar = v.avatar && /^data:image\/(png|jpeg|webp);base64,/.test(v.avatar) ? v.avatar : "";
-  if (!avatar) return fail("Please upload a profile photo.");
-  const pro: Omit<Pro, "password"> = {
-    id,
-    name: v.name,
-    email: v.email,
-    phone: v.phone,
-    postcode: v.postcode.toUpperCase(),
-    services: v.services,
-    experience: v.experience,
-    qualifications: v.qualifications,
-    availability: v.availability,
-    blockedDates: [],
-    avatar,
-    bio: v.bio,
-    rating: 0,
-    jobs: 0,
-    status: "pending",
-    createdAt: new Date().toISOString(),
-  };
-  const { error } = await supabaseAdmin().from("pros").insert({ id, data: pro });
-  if (error) return fail("We couldn't save your application. Please try again.");
-  await notify("pro", "New cleaner application", `${pro.name} applied to join (postcode ${pro.postcode}).`);
-  emailProApplication(pro);
-  return { ok: true };
-}
+// Cleaner applications now go through Become a Pro (details → documents → quiz): see actions/applications.ts
 
 /* ---------------------------------------------------------------- admin team */
 

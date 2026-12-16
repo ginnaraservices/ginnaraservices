@@ -574,3 +574,67 @@ export function adminContact(c: { id: string; name: string; email: string; phone
 export function adminAttention(key: string, title: string, details: [string, string][], brand: Brand, section = "cancellations"): Email {
   return adminEmail(`admin_attention:${key}`, "admin_attention", title, details, brand, "Something needs your attention.", `${brand.site}/admin#${section}`);
 }
+
+/* ---------------------------------------------------------------- cleaner applications */
+
+type AppMail = { id: string; email: string; name: string };
+const appUrl = (brand: Brand) => `${brand.site}/pro/register`;
+
+/** Sign-in code for cleaner applicants (no password: a new code each time) */
+export function applicantCode(email: string, code: string, brand: Brand): Email {
+  return {
+    key: `applicant_code:${email}:${Date.now()}`,
+    kind: "applicant_code",
+    to: email,
+    subject: "Your Ginnara application code",
+    html: layout(brand, "Your code", h1("Your application code") + p("Enter this code on the website to start or continue your application to clean with Ginnara. It works once and expires in 1 hour.") + `<p style="margin:20px 0;font-size:34px;font-weight:800;letter-spacing:8px;color:${BRAND};">${esc(code)}</p>` + note("Didn't ask for this? You can ignore this email."), "Enter this code to continue your application."),
+    text: textOf(["Your Ginnara application code", `Code: ${code}`, "It works once and expires in 1 hour."]),
+  };
+}
+
+function appMail(kind: Email["kind"], key: string, a: AppMail, subject: string, title: string, body: string, brand: Brand, extra = ""): Email {
+  return {
+    key: `${kind}:${a.id}:${key}`,
+    kind,
+    to: a.email,
+    subject,
+    html: layout(brand, title, h1(esc(title)) + p(`Hi ${esc(first(a.name))},`) + body + extra + button(appUrl(brand), "View my application"), title),
+    text: textOf([title, "", `Hi ${first(a.name)},`, body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), "", `View your application: ${appUrl(brand)}`]),
+  };
+}
+
+export const appInfoRequested = (a: AppMail, message: string, docs: string[], key: string, brand: Brand) =>
+  appMail("pro_app_info", key, a, "We need a little more information", "We need a little more information", p("Thanks for your application. Before we can finish reviewing it, please sign in and send us the following:") + note(esc(message).replace(/\n/g, "<br>")) + (docs.length ? p(`Documents to upload again: <strong>${docs.map(esc).join(", ")}</strong>`) : ""), brand);
+
+export const appApproved = (a: AppMail, brand: Brand) =>
+  appMail("pro_app_approved", "1", a, "Welcome to Ginnara — application approved", "Your application is approved", p("Great news: your application to clean with Ginnara has been approved. Our team will contact you shortly about your first jobs and next steps."), brand);
+
+export const appRejected = (a: AppMail, reason: string, brand: Brand) =>
+  appMail("pro_app_rejected", "1", a, "Your Ginnara application", "About your application", p("Thank you for your interest in working with Ginnara. After reviewing your application, we're unable to offer you a place at this time.") + (reason ? p(`<strong>Reason:</strong> ${esc(reason)}`) : ""), brand);
+
+/* ---------------- Video interview (cleaner applicants) ---------------- */
+
+const meetLine = (link: string) =>
+  link
+    ? p(`Join here at the time of your interview: <a href="${esc(link)}" style="color:#e85d2a;font-weight:700;">${esc(link)}</a>`)
+    : p("We'll email you the video call link before your interview.");
+
+export const appInterviewBooked = (a: AppMail, when: string, minutes: number, link: string, key: string, brand: Brand) =>
+  appMail(
+    "pro_app_interview",
+    `booked:${key}`,
+    a,
+    "Your Ginnara video interview is booked",
+    "Your video interview is booked",
+    p(`Thanks for sending your documents. Your online interview is on <strong>${esc(when)}</strong> (UK time) and takes about ${minutes} minutes.`) +
+      meetLine(link) +
+      note("Please join from a quiet place with your camera on, and have your photo ID with you.") +
+      p("Need a different time? You can change it once, up to 24 hours before, from your application page."),
+    brand,
+  );
+
+export const appInterviewReminder = (a: AppMail, when: string, link: string, key: string, brand: Brand) =>
+  appMail("pro_app_interview", `reminder:${key}`, a, "Reminder: your Ginnara interview", "Your interview is coming up", p(`This is a reminder of your online interview on <strong>${esc(when)}</strong> (UK time).`) + meetLine(link), brand);
+
+export const adminInterviewBooked = (a: AppMail, when: string, moved: boolean, key: string, brand: Brand) =>
+  adminEmail(`admin_interview:${a.id}:${key}`, "admin_interview", `${moved ? "Interview moved" : "Interview booked"} — ${a.name}`, [["Name", a.name], ["Email", a.email], ["When (UK time)", when]], brand, moved ? "A cleaner applicant moved their video interview." : "A cleaner applicant submitted their documents and booked a video interview.", `${brand.site}/admin#applications`);
