@@ -27,6 +27,7 @@ export function siteSchema() {
         "@type": "LocalBusiness",
         "@id": BUSINESS_ID,
         name: BUSINESS.name,
+        alternateName: "Ginnara Services",
         url: BUSINESS.url,
         logo: BUSINESS.logo,
         image: BUSINESS.logo,
@@ -37,7 +38,7 @@ export function siteSchema() {
         openingHoursSpecification: openingHours(),
         priceRange: "From £17.50 per hour",
       },
-      { "@type": "WebSite", "@id": SITE_ID, url: BUSINESS.url, name: BUSINESS.name, publisher: { "@id": BUSINESS_ID }, inLanguage: "en-GB" },
+      { "@type": "WebSite", "@id": SITE_ID, url: BUSINESS.url, name: BUSINESS.name, alternateName: "Ginnara Services", publisher: { "@id": BUSINESS_ID }, inLanguage: "en-GB" },
     ],
   };
 }

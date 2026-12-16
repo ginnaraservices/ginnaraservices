@@ -38,7 +38,7 @@ export function Footer() {
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-8">
             <Logo light imgClassName="h-16 sm:h-[72px] lg:h-20" />
             <div className="min-w-0 space-y-2 text-sm break-words text-white/70">
-              <p className="mb-3 font-bold text-white">Home and office cleaning</p>
+              <p className="mb-3 font-bold text-white">Ginnara Services — cleaning services in London</p>
               <a href={`tel:${settings.supportPhone.replace(/\s/g, "")}`} className={`${contact} hover:text-white`}>
                 <Phone className="size-4 shrink-0" /> {settings.supportPhone}
               </a>

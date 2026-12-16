@@ -8,7 +8,7 @@ import { CtaBand, FaqSection, HowItWorks, LocationsSection, TrustSection, WhyUs 
 export const metadata: Metadata = pageMeta({
   title: "Cleaning Services in London | Ginnara Cleaning Service",
   absoluteTitle: true,
-  description: "Book trusted home and office cleaners in London online. Regular cleaning from £17.50/hr, deep cleaning, Airbnb, move-in/move-out and event cleaning. See your price before you book.",
+  description: "Ginnara Services — trusted cleaning services in London. Book home and office cleaners online from £17.50/hr: regular, deep, Airbnb and move-out cleaning.",
   path: "/",
 });
 

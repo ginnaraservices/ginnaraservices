@@ -32,6 +32,14 @@ export function Hero() {
         <div className="absolute inset-0 bg-gradient-to-r from-ink/70 via-ink/30 to-transparent" />
       </div>
       <div className="container-site flex min-h-[580px] flex-col items-start pt-10 pb-10 text-left sm:min-h-[680px] sm:pt-14 lg:min-h-[640px] lg:justify-center lg:py-24">
+        <motion.p
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="mb-3 text-sm font-bold tracking-wide text-white [text-shadow:0_1px_10px_rgb(0_0_0/0.45)] sm:text-base"
+        >
+          Ginnara Cleaning Service · Cleaning services in London
+        </motion.p>
         <motion.h1
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
