@@ -15,8 +15,8 @@ import { getStripe } from "@/lib/stripe-client";
 import { upsertLocal } from "@/lib/storage";
 import { formatDate, formatDateTime, gbp2 } from "@/lib/utils";
 
-/** Apple Pay is on (shown only on Apple devices with Apple Pay set up). Google Pay and Link stay off. */
-const WALLETS = { applePay: "auto", googlePay: "never", link: "never" } as const;
+/** Apple Pay (Apple devices) and Google Pay (Android / Chrome) show only where the customer has them set up. Link stays off. */
+const WALLETS = { applePay: "auto", googlePay: "auto", link: "never" } as const;
 
 /** A repeat plan, so the Apple Pay sheet says e.g. "£52.50 every 7 days" and the saved payment keeps working */
 export type RepeatInfo = { label: string; amountPence: number; every: "weekly" | "fortnightly" | "monthly" };
