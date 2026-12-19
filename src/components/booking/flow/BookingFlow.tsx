@@ -612,7 +612,11 @@ export function BookingFlow() {
                           </PaymentOption>
                         )}
                         <PaymentOption selected={!myCard.card || !useSaved} onSelect={() => { setUseSaved(false); setError(""); }} icon={<CreditCard className="size-7 fill-ink text-white" />} label={myCard.card ? "Use a different card" : "Card"} brands>
-                          <CheckoutCardForm ref={payForm} amountPence={Math.round((price?.total ?? 0) * 100)} />
+                          <CheckoutCardForm
+                            ref={payForm}
+                            amountPence={Math.round((price?.total ?? 0) * 100)}
+                            repeat={repeatPlan && price && draft.options && draft.options.frequency !== "once" ? { label: `Ginnara ${service?.name ?? "cleaning"}`, amountPence: Math.round(price.total * 100), every: draft.options.frequency } : undefined}
+                          />
                         </PaymentOption>
                       </>
                     )}

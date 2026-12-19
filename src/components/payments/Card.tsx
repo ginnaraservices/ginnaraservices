@@ -15,6 +15,24 @@ import { getStripe } from "@/lib/stripe-client";
 import { upsertLocal } from "@/lib/storage";
 import { formatDate, formatDateTime, gbp2 } from "@/lib/utils";
 
+/** Apple Pay is on (shown only on Apple devices with Apple Pay set up). Google Pay and Link stay off. */
+const WALLETS = { applePay: "auto", googlePay: "never", link: "never" } as const;
+
+/** A repeat plan, so the Apple Pay sheet says e.g. "£52.50 every 7 days" and the saved payment keeps working */
+export type RepeatInfo = { label: string; amountPence: number; every: "weekly" | "fortnightly" | "monthly" };
+function applePayRepeat(r?: RepeatInfo) {
+  if (!r || typeof window === "undefined") return undefined;
+  const unit = r.every === "monthly" ? ("month" as const) : ("day" as const);
+  const count = r.every === "monthly" ? 1 : r.every === "fortnightly" ? 14 : 7;
+  return {
+    recurringPaymentRequest: {
+      paymentDescription: r.label,
+      managementURL: `${window.location.origin}/account`,
+      regularBilling: { label: r.label, amount: r.amountPence, recurringPaymentIntervalUnit: unit, recurringPaymentIntervalCount: count },
+    },
+  };
+}
+
 const appearance: StripeElementsOptions["appearance"] = {
   theme: "stripe",
   variables: { colorPrimary: "#f2602b", colorText: "#2a2725", borderRadius: "14px", fontFamily: "inherit", fontSizeBase: "16px" },
@@ -91,7 +109,7 @@ function CardFields({ ref }: { ref?: Ref<CardFormHandle> }) {
   );
   return (
     <div>
-      <PaymentElement options={{ layout: "tabs", wallets: { applePay: "never", googlePay: "never", link: "never" }, defaultValues: { billingDetails: { address: { country: "GB" } } } }} />
+      <PaymentElement options={{ layout: "tabs", wallets: WALLETS, defaultValues: { billingDetails: { address: { country: "GB" } } } }} />
       <p className="mt-3 flex items-center gap-2 text-xs text-muted">
         <Lock className="size-3.5" /> Secured by Stripe. Ginnara never sees or stores your full card number.
       </p>
@@ -290,7 +308,7 @@ function PayNowFields({ booking, amountPence, onClose }: { booking: Booking; amo
   };
   return (
     <div>
-      <PaymentElement options={{ layout: "tabs", wallets: { applePay: "never", googlePay: "never", link: "never" }, defaultValues: { billingDetails: { address: { country: "GB" } } } }} />
+      <PaymentElement options={{ layout: "tabs", wallets: WALLETS, defaultValues: { billingDetails: { address: { country: "GB" } } } }} />
       {error && (
         <p role="alert" className="mt-4 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
           {error}
@@ -318,17 +336,17 @@ export type CheckoutPayHandle = {
 };
 
 /** Card form for paying at checkout. The card is saved for later cleanings (setup_future_usage). */
-export function CheckoutCardForm({ ref, amountPence }: { ref?: Ref<CheckoutPayHandle>; amountPence: number }) {
+export function CheckoutCardForm({ ref, amountPence, repeat }: { ref?: Ref<CheckoutPayHandle>; amountPence: number; repeat?: RepeatInfo }) {
   const stripe = getStripe();
   if (!stripe) return <p className="text-sm text-danger">Card payments aren&apos;t available right now.</p>;
   return (
     <Elements stripe={stripe} options={{ mode: "payment", amount: Math.max(30, amountPence), currency: "gbp", allowedPaymentMethodTypes: ["card"], setupFutureUsage: "off_session", appearance }}>
-      <CheckoutFields ref={ref} />
+      <CheckoutFields ref={ref} repeat={repeat} />
     </Elements>
   );
 }
 
-function CheckoutFields({ ref }: { ref?: Ref<CheckoutPayHandle> }) {
+function CheckoutFields({ ref, repeat }: { ref?: Ref<CheckoutPayHandle>; repeat?: RepeatInfo }) {
   const stripe = useStripe();
   const elements = useElements();
   useImperativeHandle(
@@ -354,7 +372,7 @@ function CheckoutFields({ ref }: { ref?: Ref<CheckoutPayHandle> }) {
   );
   return (
     <div>
-      <PaymentElement options={{ layout: "tabs", wallets: { applePay: "never", googlePay: "never", link: "never" }, defaultValues: { billingDetails: { address: { country: "GB" } } } }} />
+      <PaymentElement options={{ layout: "tabs", wallets: WALLETS, applePay: applePayRepeat(repeat), defaultValues: { billingDetails: { address: { country: "GB" } } } }} />
       <p className="mt-3 flex items-center gap-2 text-xs text-muted">
         <Lock className="size-3.5" /> Secured by Stripe. Ginnara never sees or stores your full card number.
       </p>
