@@ -34,10 +34,13 @@ export function PriceLines({ price, className }: { price: PriceBreakdown; classN
           <span className="font-semibold">−{gbp2(price.frequencyDiscount)}</span>
         </div>
       )}
-      <div className={row}>
-        <span className="text-ink-soft">Service & insurance fee</span>
-        <span className="font-semibold">{gbp2(price.serviceFee)}</span>
-      </div>
+      {/* Only older bookings, made before the fee was removed, still show it */}
+      {price.serviceFee > 0 && (
+        <div className={row}>
+          <span className="text-ink-soft">Service & insurance fee</span>
+          <span className="font-semibold">{gbp2(price.serviceFee)}</span>
+        </div>
+      )}
       {price.couponDiscount > 0 && (
         <div className={cn(row, "text-success")}>
           <span className="flex items-center gap-1.5">

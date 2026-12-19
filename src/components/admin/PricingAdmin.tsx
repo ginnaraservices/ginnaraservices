@@ -223,7 +223,6 @@ const feeSchema = z.object({
   weeklyDiscount: z.coerce.number().min(0).max(50),
   fortnightlyDiscount: z.coerce.number().min(0).max(50),
   monthlyDiscount: z.coerce.number().min(0).max(50),
-  serviceFee: z.coerce.number().min(0).max(20),
   suppliesPerHour: z.coerce.number().min(0).max(10),
 });
 type FeeForm = z.input<typeof feeSchema>;
@@ -233,7 +232,7 @@ function Discounts() {
   const { success } = useToast();
   const { register, handleSubmit, formState, reset } = useForm<FeeForm>({ resolver: zodResolver(feeSchema), defaultValues: settings });
   return (
-    <Panel title="Recurring discounts & fees">
+    <Panel title="Recurring discounts & cleaning products">
       <form
         noValidate
         className="grid max-w-3xl gap-5 sm:grid-cols-3"
@@ -241,14 +240,13 @@ function Discounts() {
           const v = feeSchema.parse(raw);
           write("settings", { ...settings, ...v });
           reset(v);
-          logActivity("Pricing", `Updated discounts & fees (weekly ${v.weeklyDiscount}%, fee ${gbp2(v.serviceFee)})`);
+          logActivity("Pricing", `Updated discounts & cleaning products (weekly ${v.weeklyDiscount}%, products ${gbp2(v.suppliesPerHour)}/hr)`);
           success("Pricing saved", "New prices apply to new bookings immediately.");
         })}
       >
         <Input label="Weekly discount (%)" type="number" error={formState.errors.weeklyDiscount?.message} {...register("weeklyDiscount")} />
         <Input label="Fortnightly discount (%)" type="number" error={formState.errors.fortnightlyDiscount?.message} {...register("fortnightlyDiscount")} />
         <Input label="Monthly discount (%)" type="number" error={formState.errors.monthlyDiscount?.message} {...register("monthlyDiscount")} />
-        <Input label="Service & insurance fee (£ per booking)" type="number" step="0.1" error={formState.errors.serviceFee?.message} {...register("serviceFee")} />
         <Input label="Cleaning products (£ per hour)" type="number" step="0.5" error={formState.errors.suppliesPerHour?.message} {...register("suppliesPerHour")} />
         <div className="flex items-end sm:col-span-3">
           <Button type="submit" disabled={!formState.isDirty}>

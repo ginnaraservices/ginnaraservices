@@ -57,7 +57,8 @@ export function calculatePrice(
   // Services with a separate one-off rate already price regular visits lower, so no extra frequency discount
   const pct = service.allowsFrequency && !service.oneOffRate && !pkg ? frequencyDiscountPct(options.frequency, settings) : 0;
   const frequencyDiscount = round2((base * pct) / 100);
-  const serviceFee = settings.serviceFee;
+  // No service & insurance fee any more: always £0, whatever an old saved setting says
+  const serviceFee = 0;
   const subtotal = round2(base + extrasTotal + suppliesFee - frequencyDiscount + serviceFee);
 
   let couponDiscount = 0;

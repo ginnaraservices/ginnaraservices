@@ -38,7 +38,7 @@ export default function TermsPage() {
 
             <h2>4. Prices and payment</h2>
             <ul>
-              <li>Prices are in pounds sterling (£) and include our service fee. The total is shown before you pay.</li>
+              <li>Prices are in pounds sterling (£). The total is shown before you pay, with no extra fees added.</li>
               <li>
                 <strong>One-time cleaning:</strong> you pay the full price when you book.
               </li>

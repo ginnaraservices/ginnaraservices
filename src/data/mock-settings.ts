@@ -2,7 +2,7 @@ import type { SiteSettings } from "@/types";
 
 export const DEFAULT_SETTINGS: SiteSettings = {
   whatsappNumber: "+44 7346 739006",
-  serviceFee: 2.5,
+  serviceFee: 0, // no longer charged (kept so older saved settings still load)
   weeklyDiscount: 10,
   fortnightlyDiscount: 5,
   monthlyDiscount: 0,
