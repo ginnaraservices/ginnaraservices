@@ -13,7 +13,7 @@ import { useStore } from "@/hooks/useStore";
 import { adminCancelPlanAction, adminPlanPreviewAction, adminSeriesAction } from "@/lib/actions/admin";
 import { PAYMENT_LABEL, paymentStatusOf } from "@/lib/admin";
 import { isUpcoming } from "@/lib/policy";
-import { FREQ_NAME } from "@/lib/series";
+import { planName } from "@/lib/series";
 import { upsertLocal } from "@/lib/storage";
 import { cn, formatDate, formatDateTime, gbp2 } from "@/lib/utils";
 
@@ -39,14 +39,21 @@ export function PlansAdmin() {
   }, [version]);
 
   if (!plans) return <Spinner label="Loading plans" />;
-  const shown = plans.filter((p) => (filter === "all" ? true : filter === "cancelled" ? !p.active : p.active && p.frequency === (filter === "active_weekly" ? "weekly" : "fortnightly")));
+  // 2–3 times a week: the linked day plans are one plan here (one row, all days' visits)
+  const weekday = (iso: string) => (new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const grouped = [...plans.reduce((m, x) => m.set(x.groupId ?? x.id, [...(m.get(x.groupId ?? x.id) ?? []), x]), new Map<string, BookingSeries[]>())].map(([key, days]) => {
+    const sorted = days.sort((a, b) => weekday(a.anchorDate) - weekday(b.anchorDate) || a.time.localeCompare(b.time));
+    const main = days.find((d) => d.id === key) ?? sorted[0];
+    return { ...main, active: days.some((d) => d.active), days: sorted };
+  });
+  const shown = grouped.filter((p) => (filter === "all" ? true : filter === "cancelled" ? !p.active : p.active && p.frequency === (filter === "active_weekly" ? "weekly" : "fortnightly")));
 
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Active weekly plans" value={plans.filter((p) => p.active && p.frequency === "weekly").length} icon={Repeat} tone="mint" />
-        <StatCard label="Active fortnightly plans" value={plans.filter((p) => p.active && p.frequency === "fortnightly").length} icon={Repeat} tone="sun" />
-        <StatCard label="Cancelled plans" value={plans.filter((p) => !p.active).length} icon={XCircle} tone="blush" />
+        <StatCard label="Active weekly plans" value={grouped.filter((p) => p.active && p.frequency === "weekly").length} icon={Repeat} tone="mint" />
+        <StatCard label="Active fortnightly plans" value={grouped.filter((p) => p.active && p.frequency === "fortnightly").length} icon={Repeat} tone="sun" />
+        <StatCard label="Cancelled plans" value={grouped.filter((p) => !p.active).length} icon={XCircle} tone="blush" />
       </div>
       <Panel>
         <PillTabs
@@ -54,10 +61,10 @@ export function PlansAdmin() {
           value={filter}
           onChange={setFilter}
           tabs={[
-            { value: "all", label: "All", count: plans.length },
-            { value: "active_weekly", label: "Active weekly", count: plans.filter((p) => p.active && p.frequency === "weekly").length },
-            { value: "active_fortnightly", label: "Active fortnightly", count: plans.filter((p) => p.active && p.frequency === "fortnightly").length },
-            { value: "cancelled", label: "Cancelled", count: plans.filter((p) => !p.active).length },
+            { value: "all", label: "All", count: grouped.length },
+            { value: "active_weekly", label: "Active weekly", count: grouped.filter((p) => p.active && p.frequency === "weekly").length },
+            { value: "active_fortnightly", label: "Active fortnightly", count: grouped.filter((p) => p.active && p.frequency === "fortnightly").length },
+            { value: "cancelled", label: "Cancelled", count: grouped.filter((p) => !p.active).length },
           ]}
         />
         {shown.length === 0 ? (
@@ -65,7 +72,7 @@ export function PlansAdmin() {
         ) : (
           <ul className="space-y-3">
             {shown.map((p) => {
-              const visits = bookings.filter((b) => b.series?.id === p.id).sort((a, b) => a.series!.index - b.series!.index);
+              const visits = bookings.filter((b) => p.days.some((d) => d.id === b.series?.id)).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
               const upcoming = visits.filter(isUpcoming);
               const single = visits.filter((b) => b.status === "cancelled" && b.cancellation?.type !== "plan").length;
               const byPlan = visits.filter((b) => b.status === "cancelled" && b.cancellation?.type === "plan").length;
@@ -76,11 +83,11 @@ export function PlansAdmin() {
                   <div className="flex flex-wrap items-start justify-between gap-3 p-4">
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-bold">
-                        {FREQ_NAME[p.frequency]} · {p.template.serviceName}
+                        {planName(p)} · {p.template.serviceName}
                         <Badge tone={p.active ? "success" : "neutral"}>{p.active ? "Active" : "Cancelled"}</Badge>
                       </p>
                       <p className="text-sm text-ink-soft">
-                        {p.template.customer.name} · {p.template.address.postcode} · {formatDate(p.anchorDate, { weekday: "long" })}s at {p.time} · {regular ? `regular cleaner ${regular.name}` : "no regular cleaner"}
+                        {p.template.customer.name} · {p.template.address.postcode} · {p.days.map((d) => `${formatDate(d.anchorDate, { weekday: "long" })}s at ${d.time}`).join(" and ")} · {regular ? `regular cleaner ${regular.name}` : "no regular cleaner"}
                       </p>
                       <p className="mt-1 text-xs text-muted">
                         {p.id} · started {formatDate(p.createdAt.slice(0, 10))} · {upcoming.length} upcoming · {visits.filter((b) => b.status === "completed").length} completed · {single} cancelled individually · {byPlan} cancelled with the plan
@@ -122,6 +129,7 @@ export function PlansAdmin() {
                             <tr key={b.ref}>
                               <td className="px-3 py-2">
                                 #{b.series!.index + 1}
+                                {p.days.length > 1 && <span className="text-xs text-muted"> {formatDate(b.date, { weekday: "short" })}</span>}
                                 <span className="block text-xs text-muted">{b.ref}</span>
                               </td>
                               <td className="px-3 py-2">
@@ -189,8 +197,8 @@ function AdminPlanCancelModal({ plan, onClose }: { plan: BookingSeries; onClose:
       open
       size="lg"
       onClose={busy ? () => undefined : onClose}
-      title={`Cancel ${plan.template.customer.name}'s ${FREQ_NAME[plan.frequency].toLowerCase()} plan?`}
-      description={`${plan.id} · ${plan.template.serviceName}`}
+      title={`Cancel ${plan.template.customer.name}'s ${planName(plan).toLowerCase()} plan?`}
+      description={`${plan.id} · ${plan.template.serviceName}${plan.groupId ? ` · all ${plan.perWeek} days of this plan are cancelled together` : ""}`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>

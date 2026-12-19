@@ -2,7 +2,7 @@ import "server-only";
 import type { Booking, BookingSeries, CancellationType, CancelledBy, PartnerNotice, RefundRecord } from "@/types";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { applyChange, readBooking } from "@/lib/booking-change";
-import { readSeries, seriesVisits } from "@/lib/series-server";
+import { groupOf, readSeries, seriesVisits } from "@/lib/series-server";
 import { CHARGE_BEFORE_HOURS, fromPence, hoursUntil, isUpcoming, PAY_CUTOFF_HOURS, retryHours, settle, toPence, type Settlement } from "@/lib/policy";
 import { addDays, toISODate, uid } from "@/lib/utils";
 import { chargeBooking, reconcile, STALE_MS, stripeFee, stripeRefund } from "@/lib/payments-server";
@@ -344,7 +344,8 @@ export async function previewPlan(seriesId: string, opts: { customerId?: string;
   const series = await readSeries(seriesId);
   if (!series) return fail("not_found", "Repeat plan not found.");
   if (opts.customerId && series.customerId !== opts.customerId) return fail("forbidden", OTHER_ACCOUNT);
-  const visits = (await seriesVisits(seriesId)).map((v) => v.booking);
+  // 2–3 times a week: all the linked day plans are shown and cancelled together
+  const visits = (await Promise.all((await groupOf(series)).map(async (x) => (await seriesVisits(x.id)).map((v) => v.booking)))).flat().sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const upcoming = visits.filter(isUpcoming);
   const rows = upcoming.map((b) => toPreview(b, settle(b, { fullRefund: opts.fullRefund })));
   return {
@@ -370,6 +371,25 @@ export async function cancelPlan(seriesId: string, actor: Actor, opts: { reason?
   const series = await readSeries(seriesId);
   if (!series) return fail("not_found", "Repeat plan not found.");
   if (opts.customerId && series.customerId !== opts.customerId) return fail("forbidden", OTHER_ACCOUNT);
+  if (!series.groupId) return cancelOnePlan(series, actor, opts);
+  // 2–3 times a week: stop every day's plan
+  let first: { series: BookingSeries } | null = null;
+  const cancelled: { booking: Booking; settlement: Settlement }[] = [];
+  const problems: string[] = [];
+  let wasActive = false;
+  for (const x of await groupOf(series)) {
+    const r = await cancelOnePlan(x, actor, opts);
+    if (!r.ok) return r;
+    if (x.id === series.id) first = r;
+    wasActive ||= r.wasActive;
+    cancelled.push(...r.cancelled);
+    problems.push(...r.problems);
+  }
+  return { ok: true as const, wasActive, series: first?.series ?? series, cancelled, problems };
+}
+
+async function cancelOnePlan(series: BookingSeries, actor: Actor, opts: { reason?: string; fullRefund?: boolean }) {
+  const seriesId = series.id;
   const reason = opts.reason?.trim().slice(0, 300) || undefined;
 
   // 1. Stop the plan first (only if still active), so no new visits are created meanwhile

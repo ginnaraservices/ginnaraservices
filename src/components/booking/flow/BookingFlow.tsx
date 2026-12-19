@@ -51,6 +51,8 @@ function durationHint(service: Service, hours: number) {
   return `Recommended for ${service.name.toLowerCase()} of ${home} (if you would like to include windows, please allow additional time).`;
 }
 
+const weekdayName = (iso: string) => fromISODate(iso).toLocaleDateString("en-GB", { weekday: "long" });
+
 const contactSchema = z.object({ name: nameField, email: emailField, phone: phoneField });
 const recipientSchema = z.object({ name: nameField, phone: phoneField });
 
@@ -90,6 +92,9 @@ export function BookingFlow() {
   const [basketOpen, setBasketOpen] = useState(false);
   const [askMore, setAskMore] = useState(false);
   const [multiSlot, setMultiSlot] = useState(draft.altTimes.length > 0);
+  // 2–3 times a week: one time for every day (default), or a different time per day (day tabs above one time grid)
+  const [sameTime, setSameTime] = useState(() => !draft.extraDays.some((d) => d.time && d.time !== draft.time));
+  const [activeDay, setActiveDay] = useState(0);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -100,6 +105,8 @@ export function BookingFlow() {
   const [consent, setConsent] = useState(false);
   const payForm = useRef<CheckoutPayHandle>(null);
   const repeatPlan = !!draft.options && draft.options.frequency !== "once";
+  /** Cleanings a week: 2 or 3 for the "2/3 times a week" plans, otherwise 1 */
+  const perWeek = draft.options?.frequency === "weekly" ? (draft.options.perWeek ?? 1) : 1;
   const [checkingAddress, setCheckingAddress] = useState(false);
   const [modal, setModal] = useState<"" | "cleaner">("");
 
@@ -152,7 +159,20 @@ export function BookingFlow() {
     if (step === "session" && !service) return setError("Choose a cleaning session to continue.");
     if (step !== "session" && !draft.address.postcode) return go("address");
     if (step === "date" && !draft.date) return setError(draft.options?.frequency === "once" ? "Choose the date of your cleaning." : "Choose the date of your first appointment.");
-    if (step === "time" && !draft.time) return setError("Choose at least one start time.");
+    if (step === "date" && perWeek > 1 && draft.extraDays.length !== perWeek - 1) return setError(`Choose ${perWeek - 1 === 1 ? "your second cleaning day" : `your other ${perWeek - 1} cleaning days`} of the week.`);
+    if (step === "time" && !draft.time) return setError(perWeek > 1 ? `Choose a start time for ${weekdayName(draft.date)}.` : "Choose at least one start time.");
+    if (step === "time" && perWeek > 1 && sameTime) {
+      // Same time for every day: make sure each day has it (days may have been changed since)
+      update({ extraDays: draft.extraDays.map((d) => ({ ...d, time: draft.time })) });
+      return goNext();
+    }
+    if (step === "time" && perWeek > 1) {
+      const missing = draft.extraDays.find((d) => !d.time);
+      if (missing) {
+        setActiveDay(draft.extraDays.indexOf(missing) + 1);
+        return setError(`Choose a start time for ${weekdayName(missing.date)}.`);
+      }
+    }
     if (step === "who") {
       if (customer && !customer.phone?.trim()) return router.push("/welcome?next=/booking"); // Google sign-ups: ask for the phone number first
       const errs: Record<string, string> = {};
@@ -234,21 +254,36 @@ export function BookingFlow() {
   const highlights = useMemo(() => {
     if (!draft.date || !draft.options || draft.options.frequency === "once") return [];
     const gap = draft.options.frequency === "weekly" ? 7 : draft.options.frequency === "fortnightly" ? 14 : 28;
-    return [1, 2, 3].map((n) => toISODate(addDays(fromISODate(draft.date), gap * n)));
-  }, [draft.date, draft.options]);
+    const firsts = [draft.date, ...(perWeek > 1 ? draft.extraDays.map((d) => d.date) : [])];
+    const days = firsts.flatMap((first, i) => [...(i ? [0] : []), 1, 2, 3].map((n) => toISODate(addDays(fromISODate(first), gap * n))));
+    return [...new Set(days)].sort();
+  }, [draft.date, draft.options, draft.extraDays, perWeek]);
 
+  /** 2–3 times a week: the other days of the first week, shown as day buttons */
+  const weekDays = useMemo(() => (draft.date ? [1, 2, 3, 4, 5, 6].map((n) => toISODate(addDays(fromISODate(draft.date), n))) : []), [draft.date]);
+  const toggleDay = (iso: string) => {
+    setError("");
+    const on = draft.extraDays.some((d) => d.date === iso);
+    if (on) return update({ extraDays: draft.extraDays.filter((d) => d.date !== iso) });
+    if (draft.extraDays.length >= perWeek - 1) return setError(`You've chosen ${perWeek} days already. Tap a chosen day to remove it first.`);
+    update({ extraDays: [...draft.extraDays, { date: iso, time: sameTime ? draft.time : "" }].sort((a, b) => a.date.localeCompare(b.date)) });
+  };
+
+  /** Set the first day's time; with "same time for all days" the other days follow it */
+  const setMain = (patch: Partial<BookingDraft>) =>
+    update({ ...patch, ...(perWeek > 1 && sameTime && patch.time !== undefined ? { extraDays: draft.extraDays.map((d) => ({ ...d, time: patch.time! })) } : {}) });
   const pickTime = (t: string) => {
     setError("");
     if (!draft.time) {
-      update({ time: t });
+      setMain({ time: t });
       if (!multiSlot) setAskMore(true);
       return;
     }
     if (t === draft.time) {
       const [first, ...rest] = [...draft.altTimes].sort();
-      return update({ time: first ?? "", altTimes: rest });
+      return setMain({ time: first ?? "", altTimes: rest });
     }
-    if (!multiSlot) return update({ time: t });
+    if (!multiSlot) return setMain({ time: t });
     update({ altTimes: draft.altTimes.includes(t) ? draft.altTimes.filter((x) => x !== t) : [...draft.altTimes, t] });
   };
 
@@ -370,10 +405,26 @@ export function BookingFlow() {
               <>
                 <StepTitle>How often do you want your sessions to happen?</StepTitle>
                 <div className="flex flex-col items-start gap-5">
-                  {(["once", "weekly", "fortnightly"] as const).map((f) => (
-                    <OptionTile key={f} selected={freq === f} onClick={() => setOptions({ frequency: f })} className="flex items-center gap-4 py-6">
-                      <span>{{ once: "Just once", weekly: "Once a week", fortnightly: "Once a fortnight" }[f]}</span>
-                      {f === "weekly" && <PopularTag />}
+                  {(
+                    [
+                      { f: "once", n: 1, label: "Just once" },
+                      { f: "weekly", n: 1, label: "Once a week" },
+                      { f: "weekly", n: 2, label: "2 times a week" },
+                      { f: "weekly", n: 3, label: "3 times a week" },
+                      { f: "fortnightly", n: 1, label: "Once a fortnight" },
+                    ] as const
+                  ).map(({ f, n, label }) => (
+                    <OptionTile
+                      key={label}
+                      selected={freq === f && perWeek === n}
+                      onClick={() => {
+                        setOptions({ frequency: f, perWeek: n > 1 ? (n as 2 | 3) : undefined });
+                        if (perWeek !== n) update({ extraDays: [] });
+                      }}
+                      className="flex items-center gap-4 py-6"
+                    >
+                      <span>{label}</span>
+                      {f === "weekly" && n === 1 && <PopularTag />}
                       {service.oneOffRate ? (
                         <span className={cn("text-sm font-semibold", f === "once" ? "text-ink-soft" : "text-success")}>{gbp2(rateFor(service, f))}/h</span>
                       ) : (
@@ -382,6 +433,11 @@ export function BookingFlow() {
                     </OptionTile>
                   ))}
                 </div>
+                {perWeek > 1 && (
+                  <InfoBox className="mt-7">
+                    You&apos;ll choose {perWeek} different days of the week, each with its own start time. Every cleaning is the same length and price, and each one is charged automatically 24 hours before it starts.
+                  </InfoBox>
+                )}
               </>
             )}
 
@@ -464,8 +520,41 @@ export function BookingFlow() {
             {step === "date" && service && (
               <>
                 <StepTitle>{freq === "once" ? "Date of your cleaning" : "Date of first appointment"}</StepTitle>
-                <BookingCalendar value={draft.date} highlights={highlights} sameDay={service.sameDay} onChange={(iso) => { update({ date: iso }); setError(""); }} />
-                {draft.date && (
+                <BookingCalendar value={draft.date} highlights={highlights} sameDay={service.sameDay} onChange={(iso) => { if (iso !== draft.date) update({ date: iso, extraDays: [] }); setError(""); }} />
+                {draft.date && perWeek > 1 && (
+                  <div className="mt-6">
+                    <p className="text-[17px] font-extrabold">
+                      Choose your other {perWeek - 1 === 1 ? "cleaning day" : `${perWeek - 1} cleaning days`} <span className="font-normal text-ink-soft">({draft.extraDays.length}/{perWeek - 1})</span>
+                    </p>
+                    <p className="mt-1 text-[15px] text-ink-soft">Your first cleaning is on {weekdayName(draft.date)}. Pick the other day{perWeek - 1 > 1 ? "s" : ""} in that week — they repeat every week too.</p>
+                    <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-6">
+                      {weekDays.map((iso) => {
+                        const on = draft.extraDays.some((d) => d.date === iso);
+                        const d = fromISODate(iso);
+                        return (
+                          <button
+                            type="button"
+                            key={iso}
+                            aria-pressed={on}
+                            onClick={() => toggleDay(iso)}
+                            className={cn("rounded-2xl border-2 px-2 py-3 text-center transition", on ? "border-brand bg-brand text-white" : "border-transparent bg-[#f4f4f6] hover:bg-[#ececf0]")}
+                          >
+                            <span className="block text-[15px] font-bold">{d.toLocaleDateString("en-GB", { weekday: "short" })}</span>
+                            <span className="block text-[13px]">{d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                {draft.date && perWeek > 1 && draft.extraDays.length === perWeek - 1 && (
+                  <p className="mt-4 text-center text-[16px] leading-snug">
+                    Every <strong>{[draft.date, ...draft.extraDays.map((d) => d.date)].map(weekdayName).join(" and ")}</strong>, starting {fromISODate(draft.date).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.
+                    <br />
+                    Appointment dates can be edited later.
+                  </p>
+                )}
+                {draft.date && perWeek === 1 && (
                   <p className="mt-4 text-center text-[16px] leading-snug">
                     {freq === "once" ? (
                       <>
@@ -490,12 +579,79 @@ export function BookingFlow() {
             {step === "time" && (
               <>
                 <StepTitle sub={<>Are you flexible? Select <strong className="text-ink">several slots</strong>.</>}>{freq === "once" ? "When do you want your cleaning to be?" : "When do you want your sessions to be?"}</StepTitle>
-                <TimeGrid date={draft.date} primary={draft.time} alts={draft.altTimes} onPick={pickTime} />
-                {draft.time && (
-                  <p className="mt-6 text-center text-[15px] text-ink-soft">
-                    Main slot <strong className="text-ink">{draft.time}</strong>
-                    {draft.altTimes.length > 0 && <> · also available at {[...draft.altTimes].sort().join(", ")}</>}
-                  </p>
+                {perWeek > 1 && (
+                  <div className="mb-5 rounded-2xl bg-[#f4f4f6] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                      <p className="text-[15px]">
+                        {sameTime ? (
+                          <>
+                            Same time every <strong>{[draft.date, ...draft.extraDays.map((d) => d.date)].map(weekdayName).join(" and ")}</strong>
+                          </>
+                        ) : (
+                          "Choose a time for each day"
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError("");
+                          if (sameTime) {
+                            setSameTime(false);
+                            setActiveDay(1);
+                          } else {
+                            setSameTime(true);
+                            setActiveDay(0);
+                            update({ extraDays: draft.extraDays.map((d) => ({ ...d, time: draft.time })) });
+                          }
+                        }}
+                        className="text-[15px] font-semibold text-brand underline underline-offset-2"
+                      >
+                        {sameTime ? "Use a different time for each day" : "Use the same time for all days"}
+                      </button>
+                    </div>
+                    {!sameTime && (
+                      <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Cleaning days">
+                        {[{ date: draft.date, time: draft.time }, ...draft.extraDays].map((d, i) => (
+                          <button
+                            type="button"
+                            role="tab"
+                            key={d.date}
+                            aria-selected={activeDay === i}
+                            onClick={() => setActiveDay(i)}
+                            className={cn("rounded-full border-2 px-4 py-2 text-[15px] transition", activeDay === i ? "border-brand bg-white font-bold" : "border-transparent bg-white/70 hover:bg-white")}
+                          >
+                            {fromISODate(d.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · <span className={d.time ? "text-brand" : "text-muted"}>{d.time || "choose"}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {perWeek > 1 && !sameTime && activeDay > 0 && draft.extraDays[activeDay - 1] ? (
+                  <TimeGrid
+                    date={draft.extraDays[activeDay - 1].date}
+                    primary={draft.extraDays[activeDay - 1].time}
+                    alts={[]}
+                    onPick={(t) => {
+                      setError("");
+                      const day = draft.extraDays[activeDay - 1];
+                      const extraDays = draft.extraDays.map((d) => (d.date === day.date ? { ...d, time: d.time === t ? "" : t } : d));
+                      update({ extraDays });
+                      // Next day still without a time: show it straight away
+                      const nextMissing = extraDays.findIndex((d, j) => j > activeDay - 1 && !d.time);
+                      if (day.time !== t && nextMissing >= 0) setActiveDay(nextMissing + 1);
+                    }}
+                  />
+                ) : (
+                  <>
+                    <TimeGrid date={draft.date} primary={draft.time} alts={draft.altTimes} onPick={pickTime} />
+                    {draft.time && (
+                      <p className="mt-6 text-center text-[15px] text-ink-soft">
+                        Main slot <strong className="text-ink">{draft.time}</strong>
+                        {draft.altTimes.length > 0 && <> · also available at {[...draft.altTimes].sort().join(", ")}</>}
+                      </p>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -615,7 +771,7 @@ export function BookingFlow() {
                           <CheckoutCardForm
                             ref={payForm}
                             amountPence={Math.round((price?.total ?? 0) * 100)}
-                            repeat={repeatPlan && price && draft.options && draft.options.frequency !== "once" ? { label: `Ginnara ${service?.name ?? "cleaning"}`, amountPence: Math.round(price.total * 100), every: draft.options.frequency } : undefined}
+                            repeat={repeatPlan && price && draft.options && draft.options.frequency !== "once" ? { label: `Ginnara ${service?.name ?? "cleaning"}${perWeek > 1 ? ` (${perWeek} times a week)` : ""}`, amountPence: Math.round(price.total * 100) * perWeek, every: draft.options.frequency } : undefined}
                           />
                         </PaymentOption>
                       </>
@@ -721,7 +877,10 @@ export function BookingFlow() {
             type="button"
             onClick={() => {
               setAskMore(false);
-              goNext();
+              // Different time per day: stay here and show the next day that still needs a time
+              const missing = perWeek > 1 && !sameTime ? draft.extraDays.findIndex((d) => !d.time) : -1;
+              if (missing >= 0) setActiveDay(missing + 1);
+              else goNext();
             }}
             className="h-16 rounded-full border-2 border-ink text-[17px] font-bold"
           >

@@ -18,7 +18,7 @@ import { BookingDetails } from "@/components/booking/BookingDetails";
 import { BookingHistory } from "@/components/booking/BookingHistory";
 import { CancelModal, cancelSummary, PlanCancelModal, RegularPlans } from "./Cancellation";
 import { changeHoursAction, finishHoursAction, quoteHoursAction, topUpMySeriesAction } from "@/lib/actions/bookings";
-import { FREQ_NAME, seriesLabel } from "@/lib/series";
+import { seriesLabel, planName } from "@/lib/series";
 import { londonTime } from "@/lib/policy";
 import { BookingCalendar, TimeGrid } from "@/components/booking/flow/ui";
 import { StatCard, Panel } from "./DashboardShell";
@@ -235,7 +235,7 @@ function Bookings({ initialRef }: { initialRef: string | null }) {
     past: mine.filter((b) => b.status === "completed" || (b.status !== "cancelled" && !isUpcoming(b))).sort((a, b) => b.date.localeCompare(a.date)),
     cancelled: mine.filter((b) => b.status === "cancelled").sort((a, b) => b.date.localeCompare(a.date)),
   };
-  const list = focus ? lists[filter].filter((b) => b.series?.id === focus.id) : lists[filter];
+  const list = focus ? lists[filter].filter((b) => (b.series?.groupId ?? b.series?.id) === focus.id) : lists[filter];
   const viewing = mine.find((b) => b.ref === viewRef);
   const cancelling = mine.find((b) => b.ref === cancelRef);
   const rescheduling = mine.find((b) => b.ref === rescheduleRef);
@@ -383,7 +383,7 @@ function RescheduleModal({ booking, onClose, onCancelInstead }: { booking: Booki
   const [scope, setScope] = useState<"one" | "future">("one");
   const [review, setReview] = useState(false);
   const repeat = !!booking.series && booking.series.frequency !== "once";
-  const freq = repeat ? FREQ_NAME[booking.series!.frequency as keyof typeof FREQ_NAME].toLowerCase() : "";
+  const freq = repeat ? planName(booking.series!).toLowerCase() : "";
   const weekday = (d: string) => formatDate(d, { weekday: "long" });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);

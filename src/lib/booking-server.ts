@@ -78,6 +78,9 @@ export async function createBookingFor(
       frequency: service.allowsFrequency ? o.frequency : "once",
       extras: o.extras.filter((id) => service.extras.includes(id)),
     } as typeof o;
+    // 2 or 3 times a week: weekly plans only
+    options.perWeek = options.frequency === "weekly" && (o.perWeek === 2 || o.perWeek === 3) ? o.perWeek : undefined;
+    if (!options.perWeek) delete options.perWeek;
 
     if (!DATE.test(draft.date) || !TIME.test(draft.time)) return fail("Choose a date and time.");
     // Card payments: customers pay the first visit at checkout. A paid checkout was checked moments ago, so only "still in the future" matters now.
@@ -85,6 +88,18 @@ export async function createBookingFor(
     const minNotice = byStaff || opts.paid ? 0 : POLICY.minNoticeHours;
     const ahead = hoursUntil({ date: draft.date, time: draft.time });
     if (!(ahead > 0 && ahead >= minNotice)) return fail(byStaff ? "Choose a time in the future." : `Bookings must start at least ${minNotice} hours from now. Please choose a later time.`);
+
+    // 2–3 times a week: the other days of the first week, each a different day after the first cleaning
+    const perWeek = options.perWeek ?? 1;
+    const extraDays = perWeek > 1 ? (Array.isArray(draft.extraDays) ? draft.extraDays : []) : [];
+    if (perWeek > 1) {
+      const gaps = extraDays.map((d) => (DATE.test(String(d?.date)) ? Math.round((Date.parse(`${d.date}T12:00:00Z`) - Date.parse(`${draft.date}T12:00:00Z`)) / 86_400_000) : NaN));
+      if (extraDays.length !== perWeek - 1 || new Set(gaps).size !== gaps.length || !gaps.every((g) => g >= 1 && g <= 6)) return fail(`Choose ${perWeek} different days in the same week for your cleanings.`);
+      for (const d of extraDays) {
+        if (!TIME.test(String(d.time)) || !ALL_SLOTS.includes(d.time)) return fail("Choose a start time for each of your cleaning days.");
+        if (hoursUntil({ date: d.date, time: d.time }) < minNotice) return fail(`Bookings must start at least ${minNotice} hours from now. Please choose a later time.`);
+      }
+    }
 
     const coverage = resolveCoverage(draft.address.postcode, locations, await lookupPostcode(draft.address.postcode));
     if (coverage.kind !== "covered") return fail(coverage.message);
@@ -104,6 +119,8 @@ export async function createBookingFor(
     const ref = await uniqueRef();
     const repeat = options.frequency !== "once";
     const seriesId = repeat ? `ser-${ref}` : undefined;
+    const dayName = (date: string, time: string) => `${new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} ${time}`;
+    const group = perWeek > 1 ? { groupId: seriesId!, perWeek } : {};
 
     const booking: Booking = {
       ref,
@@ -137,7 +154,7 @@ export async function createBookingFor(
       pricing,
       status: "pending",
       customerId,
-      series: repeat ? { id: seriesId!, index: 0, frequency: options.frequency } : undefined,
+      series: repeat ? { id: seriesId!, index: 0, frequency: options.frequency, ...group, ...(perWeek > 1 ? { days: [dayName(draft.date, draft.time), ...extraDays.map((d) => dayName(d.date, d.time))] } : {}) } : undefined,
       createdAt: new Date().toISOString(),
     };
     if (opts.dryRun) return { ok: true, booking, visits: 0 };
@@ -158,9 +175,24 @@ export async function createBookingFor(
         // Later visits pay the regular price — a discount code only applies to the first visit
         template: { ...toTemplate(booking), pricing: calculatePrice(service, options, settings, undefined, extras) },
         createdAt: booking.createdAt,
+        ...group,
       };
       await saveSeries(series);
       visits += (await topUpSeries(series)).length;
+      // 2–3 times a week: one more weekly plan per extra day, linked to the first. Their first cleanings are
+      // charged automatically 24h before, like every later cleaning (only the very first cleaning is paid now).
+      for (const [i, d] of extraDays.entries()) {
+        const sibling: BookingSeries = {
+          ...series,
+          id: `${seriesId}-${i + 2}`,
+          anchorDate: d.date,
+          anchorIndex: 0,
+          time: d.time,
+          lastIndex: -1,
+        };
+        await saveSeries(sibling);
+        visits += (await topUpSeries(sibling)).length;
+      }
     }
 
     if (pricing.couponCode) {

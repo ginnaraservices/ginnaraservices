@@ -12,7 +12,7 @@ import { Badge, Spinner } from "@/components/common/ui";
 import { useStore } from "@/hooks/useStore";
 import { cancelPreviewAction, mySeriesAction, planCancelPreviewAction } from "@/lib/actions/bookings";
 import { cancelBooking, cancelPlan, isUpcoming, POLICY, POLICY_LINES } from "@/lib/bookings";
-import { FREQ_NAME } from "@/lib/series";
+import { planName } from "@/lib/series";
 import { cn, formatDate, formatDateTime, gbp2 } from "@/lib/utils";
 
 export const pence = (p: number) => gbp2(p / 100);
@@ -89,7 +89,7 @@ export function CancelModal({ booking, onClose, onCancelPlan }: { booking: Booki
   const [problem, setProblem] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const plan = booking.series && booking.series.frequency !== "once" ? FREQ_NAME[booking.series.frequency].toLowerCase() : "";
+  const plan = booking.series && booking.series.frequency !== "once" ? planName(booking.series!).toLowerCase() : "";
 
   useEffect(() => {
     let live = true;
@@ -124,7 +124,7 @@ export function CancelModal({ booking, onClose, onCancelPlan }: { booking: Booki
       open
       onClose={busy ? () => undefined : onClose}
       title="Cancel your cleaning?"
-      description={`${booking.ref}${plan ? ` · ${FREQ_NAME[booking.series!.frequency as keyof typeof FREQ_NAME]} plan, visit ${booking.series!.index + 1}` : ""}`}
+      description={`${booking.ref}${plan ? ` · ${planName(booking.series!)} plan, visit ${booking.series!.index + 1}` : ""}`}
       size="md"
       footer={
         <>
@@ -208,7 +208,7 @@ export function PlanCancelModal({ seriesId, onClose, onDone }: { seriesId: strin
     };
   }, [seriesId]);
 
-  const freq = data ? FREQ_NAME[data.frequency].toLowerCase() : "repeat";
+  const freq = data ? planName(data).toLowerCase() : "repeat";
   const confirm = async () => {
     if (busy || !agree) return;
     setBusy(true);
@@ -329,48 +329,55 @@ export function RegularPlans({ mine, focus, onFocus, onCancelPlan, refresh = 0 }
   }, [version, refresh]);
 
   const shown = (plans ?? []).filter((p) => mine.some((b) => b.series?.id === p.id)).sort((a, b) => Number(b.active) - Number(a.active));
-  if (!shown.length) return null;
+  // 2–3 times a week: the linked day plans are shown together as one plan (key = group id)
+  const groups = [...shown.reduce((m, p) => m.set(p.groupId ?? p.id, [...(m.get(p.groupId ?? p.id) ?? []), p]), new Map<string, BookingSeries[]>())].map(([key, days]) => ({
+    key,
+    days: days.sort((a, b) => ((new Date(`${a.anchorDate}T12:00:00Z`).getUTCDay() + 6) % 7) - ((new Date(`${b.anchorDate}T12:00:00Z`).getUTCDay() + 6) % 7) || a.time.localeCompare(b.time)),
+  }));
+  if (!groups.length) return null;
 
   return (
     <section className="mb-6 space-y-3">
       <h3 className="flex items-center gap-2 font-extrabold">
         <Repeat className="size-4 text-brand" /> My regular cleaning
       </h3>
-      {shown.map((p) => {
-        const visits = mine.filter((b) => b.series?.id === p.id);
+      {groups.map(({ key, days }) => {
+        const p = days[0];
+        const active = days.some((d) => d.active);
+        const visits = mine.filter((b) => days.some((d) => d.id === b.series?.id));
         const upcoming = visits.filter(isUpcoming).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
         const next = upcoming[0];
         const partner = pros.find((x) => x.id === (next?.proId ?? p.proId));
-        const day = formatDate(p.anchorDate, { weekday: "long" });
-        const freq = FREQ_NAME[p.frequency];
+        const when = days.map((d) => `${formatDate(d.anchorDate, { weekday: "long" })} at ${d.time}`);
+        const freq = planName(p);
         return (
-          <div key={p.id} className={cn("rounded-2xl border p-4", p.active ? "border-line bg-white" : "border-dashed border-line bg-cream-2/60")}>
+          <div key={key} className={cn("rounded-2xl border p-4", active ? "border-line bg-white" : "border-dashed border-line bg-cream-2/60")}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="font-bold">
                   {freq} · {p.template.serviceName}
                 </p>
                 <p className="text-sm text-ink-soft">
-                  {p.frequency === "weekly" ? "Every" : p.frequency === "fortnightly" ? "Every other" : "Every 4th"} {day} at {p.time}
+                  {p.frequency === "weekly" ? "Every" : p.frequency === "fortnightly" ? "Every other" : "Every 4th"} {when.length > 1 ? `${when.slice(0, -1).join(", ")} and ${when[when.length - 1]}` : when[0]}
                   {partner ? ` · with ${partner.name}` : ""}
                 </p>
-                {p.active ? (
+                {active ? (
                   <p className="mt-1 text-xs text-muted">{next ? `Next: ${formatDate(next.date, { weekday: "short", day: "numeric", month: "short" })} at ${next.time} · ${upcoming.length} upcoming` : "No upcoming cleanings right now"}</p>
                 ) : (
                   <p className="mt-1 text-xs text-muted">Cancelled{p.endedAt ? ` on ${formatDateTime(p.endedAt)}` : ""}. No new cleanings are booked.</p>
                 )}
               </div>
-              <Badge tone={p.active ? "success" : "neutral"}>{p.active ? "Active" : "Cancelled"}</Badge>
+              <Badge tone={active ? "success" : "neutral"}>{active ? "Active" : "Cancelled"}</Badge>
             </div>
-            {p.active && (
+            {active && (
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" variant={focus === p.id ? "dark" : "soft"} onClick={() => onFocus(focus === p.id ? null : p.id)}>
-                  {focus === p.id ? "Show all bookings" : "Manage schedule"}
+                <Button size="sm" variant={focus === key ? "dark" : "soft"} onClick={() => onFocus(focus === key ? null : key)}>
+                  {focus === key ? "Show all bookings" : "Manage schedule"}
                 </Button>
-                <Button size="sm" variant="ghost" icon={<CalendarClock className="size-4" />} onClick={() => onFocus(p.id, "Choose the cleaning you want to reschedule below.")}>
+                <Button size="sm" variant="ghost" icon={<CalendarClock className="size-4" />} onClick={() => onFocus(key, "Choose the cleaning you want to reschedule below.")}>
                   Reschedule a cleaning
                 </Button>
-                <Button size="sm" variant="ghost" icon={<CalendarX className="size-4" />} onClick={() => onFocus(p.id, "Choose the cleaning you want to cancel below — only that one is cancelled.")}>
+                <Button size="sm" variant="ghost" icon={<CalendarX className="size-4" />} onClick={() => onFocus(key, "Choose the cleaning you want to cancel below — only that one is cancelled.")}>
                   Cancel a cleaning
                 </Button>
                 <Button size="sm" variant="ghost" className="ml-auto text-danger" icon={<XCircle className="size-4" />} onClick={() => onCancelPlan(p.id)}>

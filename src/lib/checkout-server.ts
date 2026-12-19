@@ -1,6 +1,6 @@
 import "server-only";
 import type Stripe from "stripe";
-import type { Booking, BookingSeries } from "@/types";
+import type { Booking } from "@/types";
 import type { BookingDraft } from "@/lib/bookings";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
@@ -10,7 +10,7 @@ import { cardOf, defaultCard, idOf, makeDefault, notify, STALE_MS, stripeCustome
 import { toPence } from "@/lib/policy";
 import { consentText } from "@/lib/payment-terms";
 import { emailBookingCreated } from "@/lib/email/notify";
-import { FREQ_NAME } from "@/lib/series";
+import { planName } from "@/lib/series";
 
 /*
  * Checkout: the customer pays the first visit (or the one-off clean) before the booking exists.
@@ -146,7 +146,7 @@ export async function finishCheckout(paymentId: string, customerId?: string): Pr
     await notifyAdmins(
       "New booking",
       booking.series
-        ? `${booking.customer.name} booked ${booking.serviceName} (${FREQ_NAME[booking.options.frequency as BookingSeries["frequency"]].toLowerCase()}) starting ${booking.date} at ${booking.time} (${booking.ref}) — first cleaning paid, ${created.visits} visits created, each needs a cleaner.`
+        ? `${booking.customer.name} booked ${booking.serviceName} (${planName(booking.options).toLowerCase()}) starting ${booking.date} at ${booking.time} (${booking.ref}) — first cleaning paid, ${created.visits} visits created, each needs a cleaner.`
         : `${booking.customer.name} booked and paid ${booking.serviceName} for ${booking.date} at ${booking.time} (${booking.ref}).`,
     );
     emailBookingCreated(booking, created.visits);

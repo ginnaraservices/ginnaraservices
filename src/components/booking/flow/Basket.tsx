@@ -19,6 +19,11 @@ export function appointmentLabel(draft: BookingDraft) {
   const weekday = d.toLocaleDateString("en-GB", { weekday: "long" });
   const at = draft.time ? ` at ${draft.time}` : "";
   const f = draft.options?.frequency ?? "once";
+  const perWeek = f === "weekly" ? (draft.options?.perWeek ?? 1) : 1;
+  if (perWeek > 1) {
+    const days = [draft, ...draft.extraDays].map((x) => (x.date ? `${fromISODate(x.date).toLocaleDateString("en-GB", { weekday: "long" })}${x.time ? ` ${x.time}` : ""}` : ""));
+    return `${perWeek} times a week: every ${days.filter(Boolean).join(", ")} — first appointment on ${day}${at}`;
+  }
   if (f === "weekly") return `First appointment on ${day}${at}, then every ${weekday}`;
   if (f === "fortnightly") return `First appointment on ${day}${at}, then every other ${weekday}`;
   if (f === "monthly") return `First appointment on ${day}${at}, then once a month`;
@@ -68,6 +73,7 @@ export function BasketRows({ draft, service, price, mode, onChange, onEdit }: Pr
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState("");
   const recurring = !!draft.options && draft.options.frequency !== "once";
+  const perWeek = draft.options?.frequency === "weekly" ? (draft.options.perWeek ?? 1) : 1;
   const editLink = (step: string, label = "Edit") =>
     onEdit && (
       <button type="button" onClick={() => onEdit(step)} className="mt-3 text-sm font-semibold text-brand underline underline-offset-2">
@@ -143,6 +149,11 @@ export function BasketRows({ draft, service, price, mode, onChange, onEdit }: Pr
                 {draft.options.pets ? " · pets at home" : ""}
               </p>
               <PriceLines price={price} />
+              {perWeek > 1 && (
+                <p className="mt-3 rounded-xl bg-cream-2 px-3 py-2 text-sm">
+                  {perWeek} cleanings a week × {gbp2(calculatePrice(service, draft.options, settings).total)} = <strong>{gbp2(calculatePrice(service, draft.options, settings).total * perWeek)} a week</strong>. You pay for the first cleaning now; each other cleaning is charged on its own, 24 hours before it starts.
+                </p>
+              )}
               {editLink("session", "Change service")}
             </div>
           ) : undefined
@@ -189,6 +200,12 @@ export function BasketRows({ draft, service, price, mode, onChange, onEdit }: Pr
           draft.date ? (
             <div className="text-[15px] text-ink-soft">
               <p>Main slot: {draft.time || "not chosen"}{draft.options ? ` (${formatHours(draft.options.hours)})` : ""}</p>
+              {perWeek > 1 &&
+                draft.extraDays.map((d) => (
+                  <p key={d.date}>
+                    {fromISODate(d.date).toLocaleDateString("en-GB", { weekday: "long" })}: {d.time || "time not chosen"}
+                  </p>
+                ))}
               {draft.altTimes.length > 0 && <p>Also available: {[...draft.altTimes].sort().join(", ")}</p>}
               {editLink("date", "Change date or time")}
             </div>

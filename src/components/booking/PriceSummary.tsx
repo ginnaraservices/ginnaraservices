@@ -90,7 +90,7 @@ export function PriceSummary({ service, options, price, address, date, time }: {
         )}
         {options && service.allowsFrequency && (
           <p className="flex items-center gap-2">
-            <Repeat className="size-4 shrink-0 text-brand" /> {freqLabel[options.frequency]}
+            <Repeat className="size-4 shrink-0 text-brand" /> {options.frequency === "weekly" && (options.perWeek ?? 1) > 1 ? `${options.perWeek} times a week` : freqLabel[options.frequency]}
           </p>
         )}
         {date && (

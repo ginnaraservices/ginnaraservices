@@ -59,7 +59,7 @@ export function BookingDetails({ booking, compact }: { booking: Booking; compact
           )}
           <p className={row}>
             <Repeat className={icon} />
-            {booking.series ? `${seriesLabel(booking)} — each visit can be moved or cancelled on its own` : freqLabel[o.frequency]}
+            {booking.series ? `${seriesLabel(booking)}${booking.series.days?.length ? ` (every ${booking.series.days.join(", ")})` : ""} — each visit can be moved or cancelled on its own` : freqLabel[o.frequency]}
           </p>
           <p className={row}>
             <Home className={icon} />

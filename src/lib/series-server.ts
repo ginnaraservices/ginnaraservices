@@ -68,7 +68,7 @@ export async function topUpSeries(series: BookingSeries): Promise<Booking[]> {
       time: series.time,
       status: "pending",
       customerId: series.customerId,
-      series: { id: series.id, index: idx, frequency: series.frequency },
+      series: { id: series.id, index: idx, frequency: series.frequency, ...(series.groupId ? { groupId: series.groupId, perWeek: series.perWeek } : {}) },
       createdAt: new Date().toISOString(),
     };
     if (pro && pro.status === "approved" && partnerChecks(pro, visit, series.time, jobs).hard.length === 0) {
@@ -84,6 +84,15 @@ export async function topUpSeries(series: BookingSeries): Promise<Booking[]> {
   }
   if (idx - 1 > series.lastIndex) await updateActiveSeries({ ...series, lastIndex: idx - 1 });
   return created;
+}
+
+/** The linked plans of a 2–3 times a week booking (one per day), or just this plan */
+export async function groupOf(series: BookingSeries): Promise<BookingSeries[]> {
+  if (!series.groupId) return [series];
+  const { data, error } = await supabaseAdmin().from("booking_series").select("data").eq("data->>groupId", series.groupId);
+  if (error) throw new Error(error.message);
+  const list = (data ?? []).map((r) => r.data as BookingSeries);
+  return list.length ? list.sort((a, b) => a.id.localeCompare(b.id)) : [series];
 }
 
 /** Top up every active series (optionally only one customer's) */

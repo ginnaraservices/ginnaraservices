@@ -1,6 +1,6 @@
 import "server-only";
 import type { Booking, BookingSeries, Coupon, Pro } from "@/types";
-import { FREQ_NAME } from "@/lib/series";
+import { planName } from "@/lib/series";
 import { formatDate } from "@/lib/utils";
 import { collectedPence } from "@/lib/policy";
 import type { Email } from "./send";
@@ -67,7 +67,7 @@ function bookingRows(b: Booking): [string, string][] {
     ["Price", esc(money(b.pricing.total))],
     ["Reference", esc(b.ref)],
   ];
-  if (b.series && b.series.frequency !== "once") rows.splice(1, 0, ["Plan", `${esc(FREQ_NAME[b.series.frequency])} · cleaning ${b.series.index + 1}`]);
+  if (b.series && b.series.frequency !== "once") rows.splice(1, 0, ["Plan", `${esc(planName(b.series!))} · cleaning ${b.series.index + 1}`]);
   return rows;
 }
 const bookingText = (b: Booking) => textOf([`Service: ${b.serviceName}`, `Date: ${longDate(b.date)}`, `Time: ${b.time}–${endTime(b)} (${b.options.hours}h)`, `Address: ${[b.address.street, b.address.postcode].filter(Boolean).join(", ")}`, `Price: ${money(b.pricing.total)}`, `Reference: ${b.ref}`]);
@@ -81,7 +81,8 @@ export function bookingReceived(b: Booking, brand: Brand, visits = 1): Email {
   const repeat = b.series && b.series.frequency !== "once";
   const day = formatDate(b.date, { weekday: "long" });
   const pay = paidNow(b, !!repeat);
-  const plan = repeat ? `Your ${FREQ_NAME[b.series!.frequency as keyof typeof FREQ_NAME].toLowerCase()} cleaning is set up: every ${b.series!.frequency === "fortnightly" ? "other " : ""}${day} at ${b.time}. We've booked your first ${visits} cleanings and add more automatically. You can move or cancel any single cleaning — or the whole plan — from your account.` : "";
+  const when = b.series?.days?.length ? b.series.days.map((d) => d.replace(" ", " at ")).join(", ") : `${b.series?.frequency === "fortnightly" ? "other " : ""}${day} at ${b.time}`;
+  const plan = repeat ? `Your ${planName(b.series!).toLowerCase()} cleaning is set up: every ${when}. We've booked your first ${visits} cleanings and add more automatically. You can move or cancel any single cleaning — or the whole plan — from your account.` : "";
   return {
     key: `booking_received:${b.ref}`,
     kind: "booking_received",
@@ -251,7 +252,7 @@ export function cancelled(b: Booking, brand: Brand, planContinues?: { next?: Boo
 }
 
 export function planCancelled(series: BookingSeries, visits: Booking[], brand: Brand, byAdmin?: { reason?: string }): Email {
-  const freq = FREQ_NAME[series.frequency].toLowerCase();
+  const freq = planName(series).toLowerCase();
   const to = visits[0]?.customer.email ?? series.template.customer.email;
   const name = visits[0]?.customer.name ?? series.template.customer.name;
   const refund = visits.reduce((t, b) => t + (b.refund?.amountPence ?? 0), 0);
@@ -520,7 +521,7 @@ export function adminNewBooking(b: Booking, brand: Brand, visits = 1): Email {
     `New booking ${b.ref} — assign a cleaner`,
     [
       ["Customer", `${b.customer.name} · ${b.customer.phone} · ${b.customer.email}`],
-      ["Service", `${b.serviceName}${b.series && b.series.frequency !== "once" ? ` (${FREQ_NAME[b.series.frequency]}, ${visits} visits created)` : ""}`],
+      ["Service", `${b.serviceName}${b.series && b.series.frequency !== "once" ? ` (${planName(b.series!)}, ${visits} visits created)` : ""}`],
       ["When", `${longDate(b.date)} at ${b.time} (${b.options.hours}h)`],
       ["Also available", (b.altTimes ?? []).join(", ") || "—"],
       ["Address", [b.address.street, b.address.unit, b.address.postcode].filter(Boolean).join(", ")],

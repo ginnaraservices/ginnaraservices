@@ -72,6 +72,8 @@ export interface BookingOptions {
   access: "home" | "keys" | "concierge";
   /** Chosen fixed-price option for services with packages */
   packageId?: string;
+  /** Weekly plans only: 2 or 3 cleanings a week, each on its own day (a linked weekly plan per day) */
+  perWeek?: 2 | 3;
 }
 
 export interface PriceBreakdown {
@@ -157,7 +159,16 @@ export interface Booking {
   /** Who cancelled, how and when */
   cancellation?: { at: string; by: CancelledBy; byName?: string; type: CancellationType; reason?: string; hoursBefore: number; prevStatus: BookingStatus; prevProId?: string; fullRefundOverride?: boolean; feeUncollected?: boolean; reasonCode?: "payment_not_received_before_cutoff" };
   /** Set on each visit of a repeat (weekly / fortnightly / monthly) booking */
-  series?: { id: string; index: number; frequency: Frequency };
+  series?: {
+    id: string;
+    index: number;
+    frequency: Frequency;
+    /** 2 or 3 times a week: the linked plans (one per day) share this group id */
+    groupId?: string;
+    perWeek?: number;
+    /** First booking of a 2–3 times a week plan: every cleaning day, e.g. "Monday 09:00" */
+    days?: string[];
+  };
   /** How many times the customer has moved this booking, and their last reason */
   rescheduleCount?: number;
   /** Length changed after booking (Change hours) */
@@ -187,6 +198,9 @@ export interface BookingSeries {
   time: string;
   /** Highest visit number created so far */
   lastIndex: number;
+  /** 2 or 3 times a week: one plan per day, linked by this id (the first day's plan id) */
+  groupId?: string;
+  perWeek?: number;
   active: boolean;
   /** The regular partner, used for newly created visits when they're free */
   proId?: string;

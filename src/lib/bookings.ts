@@ -12,6 +12,8 @@ export interface BookingDraft {
   date: string;
   time: string;
   altTimes: string[];
+  /** 2–3 times a week: the other cleaning days of the first week, each with its own start time */
+  extraDays: { date: string; time: string }[];
   forWhom: "me" | "loved";
   customer: { name: string; email: string; phone: string };
   recipient: { name: string; phone: string };
@@ -32,6 +34,7 @@ export const emptyDraft = (): BookingDraft => ({
   date: "",
   time: "",
   altTimes: [],
+  extraDays: [],
   forWhom: "me",
   customer: { name: "", email: "", phone: "" },
   recipient: { name: "", phone: "" },

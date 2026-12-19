@@ -9,7 +9,7 @@ import { BOOKING_WINDOW_DAYS, slotBookable } from "@/lib/availability";
 import { canReschedule, POLICY, type Settlement } from "@/lib/policy";
 import { cancelOne, cancelPlan, cancelUnpaid, chargeDue, completeFinished, notifyAdmins, OTHER_ACCOUNT, previewOne, previewPlan, type Preview } from "@/lib/cancellation-server";
 import { emailBookingCreated, emailCancelled, emailPlanCancelled } from "@/lib/email/notify";
-import { FREQ_NAME } from "@/lib/series";
+import { planName } from "@/lib/series";
 import { topUpAll } from "@/lib/series-server";
 import { finishTopUp, quoteHours, startCustomerHours, type HoursChanged, type HoursQuote, type HoursStart } from "@/lib/hours-server";
 
@@ -27,7 +27,7 @@ export async function createBookingAction(draft: BookingDraft): Promise<{ ok: tr
   try {
     await notifyAdmins(
       "New booking",
-      booking.series ? `${booking.customer.name} booked ${booking.serviceName} (${FREQ_NAME[booking.options.frequency as BookingSeries["frequency"]].toLowerCase()}) starting ${booking.date} at ${booking.time} (${booking.ref}) — ${visits} visits created, each needs a cleaner.` : `${booking.customer.name} booked ${booking.serviceName} for ${booking.date} at ${booking.time} (${booking.ref}).`,
+      booking.series ? `${booking.customer.name} booked ${booking.serviceName} (${planName(booking.options).toLowerCase()}) starting ${booking.date} at ${booking.time} (${booking.ref}) — ${visits} visits created, each needs a cleaner.` : `${booking.customer.name} booked ${booking.serviceName} for ${booking.date} at ${booking.time} (${booking.ref}).`,
     );
     emailBookingCreated(booking, visits);
   } catch {
@@ -84,7 +84,7 @@ export async function cancelBookingAction(ref: string, reason = ""): Promise<{ o
     const r = await cancelOne(ref, me.actor, { reason, customerId: me.user.id });
     if (!r.ok) return fail(r.message);
     const b = r.booking;
-    await notifyAdmins("Booking cancelled by customer", `${me.actor.name} cancelled ${ref}${b.series ? ` (one visit of their ${FREQ_NAME[b.series.frequency as BookingSeries["frequency"]].toLowerCase()} plan — the plan continues)` : ""}, ${Math.max(0, Math.floor(r.settlement.hours))}h before start: ${outcomeText(r.settlement)}.${reason ? ` Reason: “${reason.slice(0, 200)}”.` : ""}`);
+    await notifyAdmins("Booking cancelled by customer", `${me.actor.name} cancelled ${ref}${b.series ? ` (one visit of their ${planName(b.series!).toLowerCase()} plan — the plan continues)` : ""}, ${Math.max(0, Math.floor(r.settlement.hours))}h before start: ${outcomeText(r.settlement)}.${reason ? ` Reason: “${reason.slice(0, 200)}”.` : ""}`);
     emailCancelled(b);
     return { ok: true, booking: b, preview: await previewFromBooking(b, r.settlement) };
   } catch (e) {
@@ -130,7 +130,7 @@ export async function planCancelPreviewAction(seriesId: string) {
   const r = await previewPlan(seriesId, { customerId: me.user.id });
   if (!r.ok) return { ok: false as const, error: r.message };
   if (!r.series.active) return { ok: false as const, error: "This plan has already been cancelled." };
-  return { ok: true as const, rows: r.rows, totals: r.totals, completed: r.completed, alreadyCancelled: r.alreadyCancelled, frequency: r.series.frequency };
+  return { ok: true as const, rows: r.rows, totals: r.totals, completed: r.completed, alreadyCancelled: r.alreadyCancelled, frequency: r.series.frequency, perWeek: r.series.perWeek };
 }
 
 /** Customer stops their whole weekly / fortnightly plan */
@@ -143,7 +143,7 @@ export async function cancelPlanAction(seriesId: string, reason = ""): Promise<{
     const refundPence = r.cancelled.reduce((t, c) => t + c.settlement.refundPence, 0);
     const fees = r.cancelled.reduce((t, c) => t + c.settlement.feePence, 0);
     if (r.wasActive || r.cancelled.length) {
-      await notifyAdmins("Repeat plan cancelled by customer", `${me.actor.name} cancelled their ${FREQ_NAME[r.series.frequency].toLowerCase()} plan (${seriesId}): ${r.cancelled.length} upcoming visit(s) cancelled. Refunds pending ${money(refundPence)}, fees ${money(fees)}.${r.problems.length ? ` Problems: ${r.problems.join("; ")}` : ""}${reason ? ` Reason: “${reason.slice(0, 200)}”.` : ""}`);
+      await notifyAdmins("Repeat plan cancelled by customer", `${me.actor.name} cancelled their ${planName(r.series).toLowerCase()} plan (${seriesId}): ${r.cancelled.length} upcoming visit(s) cancelled. Refunds pending ${money(refundPence)}, fees ${money(fees)}.${r.problems.length ? ` Problems: ${r.problems.join("; ")}` : ""}${reason ? ` Reason: “${reason.slice(0, 200)}”.` : ""}`);
     }
     if (r.wasActive || r.cancelled.length)
       emailPlanCancelled(

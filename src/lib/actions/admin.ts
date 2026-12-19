@@ -12,7 +12,7 @@ import { offerEmail } from "@/lib/email/templates";
 import { oneClickUrl, unsubscribeUrl } from "@/lib/email/unsubscribe";
 import { EMAIL_KINDS, type EmailLogEntry } from "@/lib/email/kinds";
 import type { BookingSeries, RefundRecord } from "@/types";
-import { FREQ_NAME } from "@/lib/series";
+import { planName } from "@/lib/series";
 import { randomUUID } from "node:crypto";
 import { PARTNER_PANEL } from "@/lib/features";
 import { z } from "zod";
@@ -269,7 +269,7 @@ export async function adminCancelPlanAction(seriesId: string, reason: string, fu
     const r = await cancelPlan(seriesId, adminActor(admin), { reason, fullRefund });
     if (!r.ok) return { ok: false as const, error: r.message };
     const refund = r.cancelled.reduce((t, c) => t + c.settlement.refundPence, 0);
-    await record(admin, `Cancelled ${FREQ_NAME[r.series.frequency].toLowerCase()} plan ${seriesId}: ${r.cancelled.length} visit(s), refunds ${pounds(refund)}`, seriesId);
+    await record(admin, `Cancelled ${planName(r.series).toLowerCase()} plan ${seriesId}: ${r.cancelled.length} visit(s), refunds ${pounds(refund)}`, seriesId);
     if (r.problems.length) await notifyAdmins("Plan cancellation needs attention", `${seriesId}: ${r.problems.join("; ")}`);
     if (r.wasActive || r.cancelled.length) emailPlanCancelled(r.series, r.cancelled.map((c) => c.booking), { reason }, r.problems);
     return { ok: true as const, bookings: r.cancelled.map((c) => c.booking), refundPence: refund, problems: r.problems };
