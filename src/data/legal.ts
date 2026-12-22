@@ -10,7 +10,7 @@ export const LEGAL = {
   companyNumber: "",
   /** Registered or trading address (UK law asks for a geographic address) */
   address: "",
-  email: "ginnaraservices@gmail.com",
+  email: "hello@ginnaraservices.co.uk",
   phone: "+44 7346 739006",
   updated: "9 December 2026",
 };

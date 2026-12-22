@@ -924,6 +924,7 @@ export function BookingFlow() {
 /* ---------------- Sub-components ---------------- */
 function AddressStep({ value, onChange, previous, error, onSubmit, onPickPrevious, checking }: { value: string; onChange: (v: string) => void; previous: string[]; error: string; onSubmit: () => void; onPickPrevious: (v: string) => void; checking?: boolean }) {
   const areas = useStore("locations").filter((l) => l.active).map((l) => l.name);
+  const { supportEmail } = useStore("settings");
   const [focused, setFocused] = useState(false);
   const q = value.trim().toLowerCase();
   const suggestions = q.length >= 2 ? DEMO_ADDRESSES.filter((a) => isCovered(a.match(/[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}/)?.[0] ?? "") && q.split(/[\s,]+/).filter(Boolean).every((tok) => a.toLowerCase().includes(tok))).slice(0, 5) : [];
@@ -996,7 +997,7 @@ function AddressStep({ value, onChange, previous, error, onSubmit, onPickPreviou
         <p className="mt-6 text-center text-xs text-muted">We currently cover: {areas.join(", ")}.</p>
         <p className="mt-3 text-center text-sm text-ink-soft">
           Prefer to book by phone? Call <a href="tel:+447346739006" className="font-semibold text-ink underline">+44 7346 739006</a> or email{" "}
-          <a href="mailto:ginnaraservices@gmail.com" className="font-semibold text-ink underline">ginnaraservices@gmail.com</a>
+          <a href={`mailto:${supportEmail}`} className="font-semibold text-ink underline">{supportEmail}</a>
         </p>
       </form>
     </>

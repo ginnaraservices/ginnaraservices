@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   fortnightlyDiscount: 5,
   monthlyDiscount: 0,
   suppliesPerHour: 2,
-  supportEmail: "ginnaraservices@gmail.com",
+  supportEmail: "hello@ginnaraservices.co.uk",
   supportPhone: "+44 7346 739006",
   businessName: "Ginnara Cleaning Service",
   website: "ginnaraservices.co.uk",
