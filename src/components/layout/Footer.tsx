@@ -57,7 +57,7 @@ export function Footer() {
             </div>
           </div>
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8 gap-y-7 sm:grid-cols-3">
-            <LinkColumn title="Services" links={[...services.slice(0, 5).map((s): [string, string] => [serviceHref(s.slug), s.name.replace(" Cleaning", "")]), ["/domestic-cleaning", "All services"]]} />
+            <LinkColumn title="Services" links={[...services.map((s): [string, string] => [serviceHref(s.slug), s.name]), ["/domestic-cleaning", "All services"]]} />
             <LinkColumn
               title="Company"
               links={[
